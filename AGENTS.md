@@ -1009,7 +1009,13 @@ in memory (`packages/server/src/agents/`), so they end when it stops.
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | Pull requests and pushes to `main` | Installs Node.js 26.13.1 and pnpm 12.21.0 with a frozen lockfile, then runs type check, lint, unit tests, build, the Chromium end-to-end harness and the token benchmark (its table goes to the job summary). |
+| `.github/workflows/ci.yml`, job `Checks` | Pull requests and pushes to `main` | Installs Node.js 26.13.1 and pnpm 12.21.0 with a frozen lockfile, then runs type check, lint, unit tests, build, the Chromium end-to-end harness and the token benchmark (its table goes to the job summary). A ruleset on `main` requires this job by name. |
+| `.github/workflows/ci.yml`, jobs `macOS` and `Windows` | Same | Install, type check, unit tests and build, then `scripts/ci-install-check.mjs`: it packs `packages/helper`, runs `setup --print`, `setup` and `uninstall` through `npx --package <tarball>` from a folder outside the repository with a temporary HOME (and `LOCALAPPDATA` on Windows), and checks the helper folder, launchers, `install.json`, the native host manifest (on Windows the HKCU key, read with `reg query`) and that all of it is gone after `uninstall`. No browser runs there. |
+| `.github/workflows/ci.yml`, jobs `Helper on Node 20` and `Helper on Node 22` | Same | Builds the helper with the pinned Node, then runs the same script with Node 20 or 22 on PATH, since the helper promises Node 20 or newer. |
+
+The unit tests that need a POSIX shell, file modes, process groups or `/proc` (T3 is checked through it, so there is no T3 off Linux) are skipped on the systems that lack them (`it.skipIf`, `describe.skipIf`). On Windows that leaves unchecked: direct runs of Claude Code and Codex (the fake CLIs are shell scripts), stopping them, and reading a claim file, which `takeClaimFile` refuses there because Node reports no private mode (`not-private`), so a direct run on Windows gets no shared tabs.
+
+Third-party actions are pinned to full commit SHAs with the version in a comment; Dependabot raises the updates.
 
 ## Reference projects
 
