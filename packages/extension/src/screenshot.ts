@@ -7,10 +7,10 @@ import { tabHiddenFromOwner } from './visibility';
 const JPEG_QUALITY = 85;
 /**
  * How long a capture of a tab the owner cannot see may take. A page the browser draws gives its frame in tens of
- * milliseconds to about two seconds; one it does not draw may give none, and the browser then holds the capture for its
- * own 15 seconds. A tab the owner can see keeps that limit.
+ * milliseconds to a little over three seconds on a loaded machine; one it does not draw may give none, and the browser then
+ * holds the capture for its own 15 seconds. A tab the owner can see keeps that limit.
  */
-export const HIDDEN_CAPTURE_TIMEOUT_MS = 3_000;
+export const HIDDEN_CAPTURE_TIMEOUT_MS = 4_000;
 
 interface LayoutMetrics {
   cssVisualViewport: { clientWidth: number; clientHeight: number };
