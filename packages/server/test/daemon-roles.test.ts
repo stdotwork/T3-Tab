@@ -72,7 +72,7 @@ describe('the extension role', () => {
     expect(await opens(daemon.extensionToken, 'https://example.com')).toBe(false);
     expect(await opens(daemon.token)).toBe(true);
     expect(await readFile(join(stateDir, 'daemon.json'), 'utf8')).not.toContain(daemon.extensionToken);
-    expect((await stat(join(stateDir, 'extension.json'))).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') expect((await stat(join(stateDir, 'extension.json'))).mode & 0o777).toBe(0o600);
     expect(await readFile(join(stateDir, 'extension.json'), 'utf8')).toContain(daemon.extensionToken);
   });
 });

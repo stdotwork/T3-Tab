@@ -29,7 +29,7 @@ describe('background daemon', () => {
     const statePath = join(directory, 'daemon.json');
     const state = JSON.parse(await readFile(statePath, 'utf8'));
     expect(state.token).toEqual(expect.any(String));
-    expect((await stat(statePath)).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') expect((await stat(statePath)).mode & 0o777).toBe(0o600);
 
     const url = `http://127.0.0.1:${daemon.port}/health`;
     const authorized = await fetch(url, { headers: { authorization: `Bearer ${daemon.token}` } });

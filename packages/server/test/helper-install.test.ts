@@ -228,7 +228,7 @@ describe('setup and uninstall on Linux (run in a temporary home)', () => {
     const layout = helperLayout(currentHost({ HOME: home }, 'linux'));
     expect(await readFile(layout.cli, 'utf8')).toContain('console.log("bundle")');
     expect(await readFile(layout.launcher, 'utf8')).toContain(`exec "$NODE" '${layout.cli}' "$@"`);
-    expect((await stat(layout.hostLauncher)).mode & 0o111).not.toBe(0);
+    if (process.platform !== 'win32') expect((await stat(layout.hostLauncher)).mode & 0o111).not.toBe(0);
     const manifestPaths = result.registrations.map((entry) => entry.manifestPath);
     expect(manifestPaths).toEqual([
       join(home, '.config/chromium/NativeMessagingHosts/com.t3tab.native.json'),

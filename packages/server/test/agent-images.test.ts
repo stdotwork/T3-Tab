@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -72,9 +72,11 @@ describe('images for a direct run', () => {
 
   it("writes Codex's images to private files and removes them with their folder", async () => {
     const files = await writeImageFiles(root, parseImages([image(PNG, 'image/png'), image(JPEG, 'image/jpeg', 'b.jpg')]));
-    expect(files.paths.map((path) => path.split('/').at(-1))).toEqual(['image-1.png', 'image-2.jpg']);
-    for (const path of files.paths) expect((await stat(path)).mode & 0o777).toBe(0o600);
-    expect((await stat(join(root, 'images'))).mode & 0o777).toBe(0o700);
+    expect(files.paths.map((path) => basename(path))).toEqual(['image-1.png', 'image-2.jpg']);
+    if (process.platform !== 'win32') {
+      for (const path of files.paths) expect((await stat(path)).mode & 0o777).toBe(0o600);
+      expect((await stat(join(root, 'images'))).mode & 0o777).toBe(0o700);
+    }
     expect((await readFile(files.paths[1] as string)).equals(JPEG)).toBe(true);
     await files.remove();
     for (const path of files.paths) expect(existsSync(path)).toBe(false);

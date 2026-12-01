@@ -34,7 +34,8 @@ describe('findExecutable', () => {
     expect(await findExecutable('codex-missing-xyz', { PATH: bin, HOME: home })).toBeUndefined();
   });
 
-  it('skips a file that is not executable', async () => {
+  // Windows has no executable bit.
+  it.skipIf(process.platform === 'win32')('skips a file that is not executable', async () => {
     const bin = join(root, 'bin');
     await mkdir(bin);
     await writeFile(join(bin, 'claude'), 'x');
