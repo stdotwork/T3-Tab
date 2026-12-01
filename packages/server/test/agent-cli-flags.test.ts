@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -100,12 +100,14 @@ describe('a custom Codex provider', () => {
   }, 30_000);
 });
 
-describe('finding a CLI to ask for its help', () => {
+// The fake CLIs and the version-manager shim are shell scripts and symbolic links, which Windows does not run.
+describe.skipIf(process.platform === 'win32')('finding a CLI to ask for its help', () => {
   let root: string;
   let marker: string;
 
   beforeAll(async () => {
-    root = await mkdtemp(join(tmpdir(), 't3-tab-cli-shim-'));
+    // The resolved path comes back through realpath, which differs from the temporary folder on macOS (/var -> /private/var).
+    root = await realpath(await mkdtemp(join(tmpdir(), 't3-tab-cli-shim-')));
     marker = join(root, 'downloaded');
   });
 

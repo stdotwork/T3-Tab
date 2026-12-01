@@ -500,7 +500,7 @@ describe('direct turn claims', () => {
     await make2(agents).send(started.id, 'More', FRESH);
     await waitFor(() => view(started.id).status === 'idle' && view(started.id).messages.length === 4, 'second turn');
     expect(seen.map((entry) => entry.code)).toEqual([CLAIM, FRESH]);
-    expect(seen.map((entry) => entry.mode)).toEqual([0o600, 0o600]);
+    if (process.platform !== 'win32') expect(seen.map((entry) => entry.mode)).toEqual([0o600, 0o600]);
     expect(seen[0]?.path).not.toBe(seen[1]?.path);
     await waitFor(() => seen.every((entry) => !existsSync(entry.path)), 'the claim files to go');
   });
@@ -734,7 +734,8 @@ describe('stopping processes', () => {
 
   const spawnReal: Spawn = (command, args, options) => realSpawn(command, args, options);
 
-  it('kills a direct run and its children that ignore SIGTERM, and marks it timed out', async () => {
+  // These four start shell-script CLIs and signal process groups, which Windows has neither of.
+  it.skipIf(process.platform === 'win32')('kills a direct run and its children that ignore SIGTERM, and marks it timed out', async () => {
     const { pidsFile } = await stubborn('claude');
     agents = new Agents({
       env: { PATH: bin, HOME: home, PIDS_FILE: pidsFile },
@@ -750,7 +751,7 @@ describe('stopping processes', () => {
     await waitFor(() => pids.every((pid) => !alive(pid)), 'both processes to die');
   });
 
-  it('kills a running direct run on shutdown and waits for it', async () => {
+  it.skipIf(process.platform === 'win32')('kills a running direct run on shutdown and waits for it', async () => {
     const { pidsFile } = await stubborn('claude');
     agents = new Agents({ env: { PATH: bin, HOME: home, PIDS_FILE: pidsFile }, server: { command: 'node', args: [] }, spawn: spawnReal, graceMs: 150 });
     const started = await agents.start({ via: 'claude', message: 'Hi', claim: CLAIM });
@@ -791,7 +792,7 @@ describe('stopping processes', () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
-  it('kills a short command that ignores SIGTERM when it times out', async () => {
+  it.skipIf(process.platform === 'win32')('kills a short command that ignores SIGTERM when it times out', async () => {
     const { command, pidsFile } = await stubborn('t3');
     const pending = run(spawnReal, command, [], { env: { PATH: bin, HOME: home, PIDS_FILE: pidsFile }, timeoutMs: 300, graceMs: 100 });
     const pids = await pidsFrom(pidsFile);
@@ -938,7 +939,7 @@ describe('stopping a direct run from the panel', () => {
     await chmod(command, 0o755);
   }
 
-  it('stops the process, goes back to idle, and says it was stopped rather than failed', async () => {
+  it.skipIf(process.platform === 'win32')('stops the process, goes back to idle, and says it was stopped rather than failed', async () => {
     await sleeper();
     agents = new Agents({ env: { PATH: bin, HOME: home }, server: { command: 'node', args: [] }, spawn: spawnReal, graceMs: 500 });
     const started = await agents.start({ via: 'claude', message: 'Hi', claim: CLAIM });
@@ -997,7 +998,7 @@ describe('direct runs with images', () => {
     };
     const started = await make().start({ via: 'codex', message: 'Look', claim: CLAIM, images });
     await waitFor(() => view(started.id).status === 'idle', 'idle');
-    expect(seen?.mode).toBe(0o600);
+    if (process.platform !== 'win32') expect(seen?.mode).toBe(0o600);
     expect(seen?.bytes.equals(PNG)).toBe(true);
     expect(calls[0]?.stdin).toBe('Look');
     await waitFor(() => !existsSync(seen?.path ?? ''), 'the image files removed');

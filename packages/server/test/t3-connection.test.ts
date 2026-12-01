@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import { confirmedFetch } from '../src/agents/t3-connection.js';
 
-describe('the checked connection to T3', () => {
+// T3 is checked through /proc, so on any other platform nothing is ever sent (`confirmedFetch`).
+describe.skipIf(process.platform !== 'linux')('the checked connection to T3', () => {
   async function listening(host: string, handler: Parameters<typeof createServer>[1]): Promise<{ port: number; close(): Promise<void> }> {
     const server = createServer(handler);
     await new Promise<void>((resolve, reject) => {

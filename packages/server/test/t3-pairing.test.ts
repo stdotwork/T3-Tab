@@ -85,7 +85,12 @@ const DPOP = 'aaa.bbb.ccc';
 const TOKEN_ANSWER = { access_token: 'ACCESS1', expires_in: 3600, token_type: 'DPoP' };
 const mintsCredential = `printf '{"id":"p1","credential":"${CREDENTIAL}","label":"x","scopes":[],"expiresAt":"2026-11-23T00:05:00.000Z"}'`;
 
-describe('pairing the panel with T3 Code', () => {
+// The checked connection to T3 reads /proc: on any other platform nothing is sent, so these run on Linux only. The tests
+// that only run a fake `t3` shell script run on macOS too, and not on Windows.
+const linux = process.platform === 'linux';
+const posixShell = process.platform !== 'win32';
+
+describe.skipIf(!linux)('pairing the panel with T3 Code', () => {
   it('mints a five-minute credential, spends it itself on the checked connection and returns only the session', async () => {
     const origin = await runningT3();
     postAnswer = { status: 200, body: TOKEN_ANSWER };
@@ -161,7 +166,7 @@ describe('pairing the panel with T3 Code', () => {
   });
 });
 
-describe('the panel\'s T3 session requests', () => {
+describe.skipIf(!linux)('the panel\'s T3 session requests', () => {
   it('sends a renewal to the token endpoint with the proof, the old token as subject, and returns the new token', async () => {
     const origin = await runningT3();
     postAnswer = { status: 200, body: { access_token: 'ACCESS2', expires_in: 100 } };
@@ -270,7 +275,7 @@ describe('the panel\'s T3 session requests', () => {
   });
 });
 
-describe('a thread\'s runtime mode', () => {
+describe.skipIf(!posixShell)('a thread\'s runtime mode', () => {
   it('runs t3 thread show for that thread only and returns the mode it printed', async () => {
     const log = await fakeT3(`printf '{"thread":{"id":"th1","runtimeMode":"full-access"},"messages":[]}'`);
     expect(await new T3PanelPairing({ env }).threadMode('th1')).toEqual({ runtimeMode: 'full-access' });
@@ -297,7 +302,7 @@ describe('a thread\'s runtime mode', () => {
   });
 });
 
-describe('ending the panel\'s T3 sessions', () => {
+describe.skipIf(!posixShell)('ending the panel\'s T3 sessions', () => {
   const session = (sessionId: string, label: string): unknown => ({ sessionId, client: { label }, scopes: [] });
 
   it('revokes exactly the sessions the panel opened', async () => {

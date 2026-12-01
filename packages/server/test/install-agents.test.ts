@@ -42,7 +42,7 @@ case "$2" in
     printf '\\n[mcp_servers.%s]\\ncommand = "%s"\\nargs = [%s]\\n' "$name" "$cmd" "\${args#, }" >> "$file"
     ;;
   remove)
-    [ -f "$file" ] && sed -i "/^\\[mcp_servers\\.$3\\]/,\\$d" "$file"
+    [ -f "$file" ] && sed "/^\\[mcp_servers\\.$3\\]/,\\$d" "$file" > "$file.new" && mv "$file.new" "$file"
     ;;
 esac
 `;
@@ -81,7 +81,8 @@ describe('adding and removing Codex', () => {
     expect(tables(await readFile(join(codexHome, 'config.toml'), 'utf8'))['t3-tab']).toBeUndefined();
   });
 
-  it('through `codex mcp add`: finds the entry under CODEX_HOME and adds the timeout key, once', async () => {
+  // The fake `codex` is a shell script, which Windows does not run.
+  it.skipIf(process.platform === 'win32')('through `codex mcp add`: finds the entry under CODEX_HOME and adds the timeout key, once', async () => {
     await fakeCodex();
     await mkdir(codexHome, { recursive: true });
     await writeFile(join(codexHome, 'config.toml'), '# mine\nmodel = "gpt-5"\n\n[mcp_servers.other]\ncommand = "o"\n');

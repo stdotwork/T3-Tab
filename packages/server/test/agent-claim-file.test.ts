@@ -19,13 +19,17 @@ afterEach(async () => {
 });
 
 describe('claim files', () => {
-  it('writes the code readable only by the owner, inside a private folder', async () => {
+  // POSIX permission bits, owners and named pipes do not exist on Windows. takeClaimFile refuses every file there as
+  // not private (Node reports mode 0o666), so the tests that need it to read one are POSIX only.
+  const posix = it.skipIf(process.platform === 'win32');
+
+  posix('writes the code readable only by the owner, inside a private folder', async () => {
     const file = await writeClaimFile(root, CODE);
     expect((await stat(file.path)).mode & 0o777).toBe(0o600);
     expect((await stat(dirname(file.path))).mode & 0o777).toBe(0o700);
   });
 
-  it('gives the code once and deletes the file', async () => {
+  posix('gives the code once and deletes the file', async () => {
     const file = await writeClaimFile(root, CODE);
     expect(await takeClaimFile(file.path)).toEqual({ code: CODE });
     expect(await readdir(dirname(file.path))).toEqual([]);
@@ -38,14 +42,14 @@ describe('claim files', () => {
     await expect(stat(dirname(file.path))).rejects.toThrow();
   });
 
-  it('refuses a file other users can read', async () => {
+  posix('refuses a file other users can read', async () => {
     const path = join(root, 'claim');
     await writeFile(path, CODE, { mode: 0o600 });
     await chmod(path, 0o644);
     expect(await takeClaimFile(path)).toEqual({ problem: 'not-private' });
   });
 
-  it('refuses a symbolic link', async () => {
+  posix('refuses a symbolic link', async () => {
     const target = join(root, 'target');
     await writeFile(target, CODE, { mode: 0o600 });
     const path = join(root, 'claim');
@@ -53,13 +57,13 @@ describe('claim files', () => {
     expect(await takeClaimFile(path)).toEqual({ problem: 'not-a-file' });
   });
 
-  it('refuses content that is not a claim code', async () => {
+  posix('refuses content that is not a claim code', async () => {
     const path = join(root, 'claim');
     await writeFile(path, 'not a code', { mode: 0o600 });
     expect(await takeClaimFile(path)).toEqual({ problem: 'invalid' });
   });
 
-  it('refuses a file another user owns', async () => {
+  posix('refuses a file another user owns', async () => {
     const path = join(root, 'claim');
     await writeFile(path, CODE, { mode: 0o600 });
     const uid = vi.spyOn(process, 'getuid').mockReturnValue((process.getuid?.() ?? 0) + 1);
@@ -76,7 +80,7 @@ describe('claim files', () => {
     expect(await takeClaimFile(path)).toEqual({ problem: 'not-a-file' });
   });
 
-  it('refuses a named pipe without waiting for a writer', async () => {
+  posix('refuses a named pipe without waiting for a writer', async () => {
     const path = join(root, 'claim');
     execFileSync('mkfifo', ['-m', '600', path]);
     expect(await takeClaimFile(path)).toEqual({ problem: 'not-a-file' });
