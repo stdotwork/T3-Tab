@@ -41,6 +41,16 @@ T3-Tab is Apache-2.0 licensed. Files copied or adapted from another project are 
   of T3 Code's `threadSettled` module, and `DropOverlay` in `Composer.tsx` follows T3 Code's workspace drop overlay (its
   dashed frame, centred line and wording); all are rewritten from T3 Code's built client (nightly 0.1.12, 2026-11-24).
 
+## Shiki
+
+- Source: https://github.com/shikijs/shiki (npm package `shiki` 4.6.0, used as a dependency, not copied)
+- Licence: MIT, Copyright (c) 2021 Pine Wu, Copyright (c) 2023 Anthony Fu (shipped inside the package)
+- Use: `packages/extension/entrypoints/sidepanel/lib/highlight.ts` imports its core, JavaScript regex engine and
+  grammars. The grammars are TextMate grammars from their own projects, each under its own licence, which the package
+  lists. The look of the code block (a bar with the language and a copy button above the code) follows T3 Code's
+  `MarkdownCodeBlock` (`apps/web/src/components/chat/MarkdownCodeBlock.tsx` in https://github.com/pingdotgg/t3code,
+  read only; no code copied).
+
 ## Lucide
 
 - Source: https://github.com/lucide-icons/lucide, icon path data (`alert-circle`, `arrow-left`, `arrow-up`, `chevron-right`, `globe`, `log-in`, `log-out`, `plus`, `refresh-cw`, `settings`, `shield-alert`, `x`)
