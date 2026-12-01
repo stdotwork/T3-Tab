@@ -59,7 +59,9 @@ started with its own `--user-data-dir` finds it once `setup` names that folder. 
 dialogs itself and makes hidden tabs act focused: dialogs, background input, another extension's frame
 (`e2e/fixtures/frame-injector`), `run_js` parsing, plain-text diffs, image refs, same-origin frames, and password inputs under other ARIA roles and text fields masked by `-webkit-text-security` staying redacted in `read`, `find`, a diff and an `act` reply, with the names built from them (a button, link, heading, label, `aria-labelledby` and a script's `ariaLabelledByElements`, open and closed shadow roots, 205 referrers), a 260-character value, show-password toggles by `autocomplete`, a short value that must not scrub other names, secrets in hidden, `aria-hidden`, `display:none`, `visibility:hidden` and closed-dialog content, fields under the roles link, checkbox and switch, a secret passed on through a label and a button, one echoed in the page's text, split over one element per character, upper-cased or taken from a hidden field no name was built from, a password a GET form puts in the address, also of a new tab it opens, of a tab a link opened earlier that the form names as its target, and of a new tab a `select`'s change sends the form into (the reply header, a read and `tabs list` leave it out), and a page of 3,000 masked fields with 200 buttons named from them read in bounded time. `e2e/checks-agent-tools.mjs`, in such a browser too, checks that `tabs open` asks before anything loads and opens behind the owner's tab, that its reply carries the page (drawn by script too) and is the baseline of the next `read`, that `read` and `goto` with a url open a tab in an empty session behind the same prompt and take `find`, that `read` with the address of a tab the session has reads that tab without loading it again and opens a new tab for any other address, leaving the first where it was, that a load's reply leaves out a page too long for it (a page of long text without reading it) and a page a redirect took to an unapproved origin and names a dialog the page opened, that every tool works on that hidden tab, that the session's group is created collapsed and a click, a scroll and a screenshot work in it while it stays collapsed, that a new tab leaves a group the owner expanded open and the owner's own groups as they were, redirects, `find` past a display cut, link addresses, key spellings, `goto`, `back`, `forward` and a `reload` that never resends a form, the `depth` mark, that an `act` reply names the tabs a click opened (with the page on an allowed site, by origin only on one
 set to ask or after a redirect to one, as loading while blank), an `act` with `find`, that a long page is read as an outline that keeps its form, that the `act` sending that form to
-a page that flags its field shows the flag and the error, and that `full` then gets the whole view, and that an action leaves no global in the page. Then it launches headless Playwright Chromium with that built extension, starts the real native host and
+a page that flags its field shows the flag and the error, and that `full` then gets the whole view, that `read` shows `time`, `date`, `datetime-local`, `month`, `week`, `color` and
+`range` inputs as one field each, that `fill` (and a click then a `type`) sets each whole with `input` and `change`, and that a
+value in another format fails in one line and leaves the field as it was, and that an action leaves no global in the page. Then it launches headless Playwright Chromium with that built extension, starts the real native host and
 two MCP clients, and checks the loopback link and the browser tools against a local test site (a form,
 links and a section that appears on a click): `tabs`, `read` with its diff, `find` and ref subtrees, and
 `screenshot`, `act` and `run_js`. It also checks session tab groups, socket-bound session ids, tab sharing,
@@ -370,7 +372,14 @@ holds on the tab, or a site set to `read` or `allow`, from one read of the site'
 asking anyone; Full access alone never gives it, since it lets a request through without recording the origin. The error
 then only says to read the page. It resolves refs to backend DOM node ids,
 runs its steps through Chrome DevTools Protocol input and DOM commands, and settles after a click, a key press, a
-scroll, a hover, a wait and the last step by waiting for network, DOM and layout activity to stay quiet. A `fill`, `type` or
+scroll, a hover, a wait and the last step by waiting for network, DOM and layout activity to stay quiet. An input the
+browser draws as its own control (`time`, `date`, `datetime-local`, `month`, `week`, `color`, `range`) takes no inserted
+text, so `fill`, and `type` into one (with its ref, or after a click on it has focused one of its parts), sets its value
+whole in the format its `value` uses (`19:30`, `2026-12-01`, `2026-12-01T19:30`, `2026-12`, `2026-W49`, `#ff8800`, `70`)
+through the input's own setter and sends `input` and `change` (`field-values.ts`). A value in another format, or one the
+browser empties (`25:00`), fails the step in one line that says the format, and leaves the field as it was. `read` prints
+such an input as one field with its value, `e14 inputtime "Delivery time" value="19:30"`, without the hour, day or year
+spinbuttons and the picker button the browser draws inside it (`VALUE_ONLY_CHILDREN` in `format.ts`). A `fill`, `type` or
 `select` between other steps does not settle on its own: the batch settles once before the next step of the kinds above. The
 settle ends after 150 ms of quiet, so a check the page runs within about 150 ms of the field change (a short debounce) is in
 before the click, and a longer one may not be: the agent adds a `wait` step, which the `act` description says. A field step settles at once when a document was
@@ -522,7 +531,7 @@ and says how many more there were (`(N more matches; narrow the query)`).
 
 **Redacted fields** (`packages/extension/src/password.ts`, called from `readPage` on the raw tree, before `slimAxNodes` trims
 it). Every node that holds a value, and every field the reader prints a value for (textbox, searchbox, combobox, spinbutton,
-slider), is checked, whatever its ARIA role: one `DOM.resolveNode` each into T3-Tab's own isolated world, so a page cannot change
+slider, and a date, time or color input), is checked, whatever its ARIA role: one `DOM.resolveNode` each into T3-Tab's own isolated world, so a page cannot change
 what `type`, `autocomplete` or `getComputedStyle` answer, then one `Runtime.callFunctionOn` per batch of 25, which also reads
 the value the field really holds. The value is removed and the line renders as `value=<redacted>`, with no length, when the field is:
 - a password input (the check is the element's `type`, not its role);

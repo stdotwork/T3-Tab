@@ -56,9 +56,14 @@ const INTERACTIVE = new Set([
   'time',
   'textfield',
 ]);
-const VALUE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton', 'slider', 'textfield']);
-/** Their text content is their value, which the line already shows. */
-const VALUE_ONLY_CHILDREN = new Set(['textbox', 'searchbox', 'spinbutton', 'textfield']);
+/** A date, time, month, week or color input: one field whose value is written as its `value` is (`2026-12-01`, `19:30`). */
+const DRAWN_INPUTS = ['date', 'datetime', 'inputtime', 'colorwell'];
+const VALUE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton', 'slider', 'textfield', ...DRAWN_INPUTS]);
+/**
+ * Their text content is their value, which the line already shows. A drawn input's parts (its hour, day or year
+ * spinbuttons, its picker button) are its value too: `fill` sets it whole on the input's own ref.
+ */
+const VALUE_ONLY_CHILDREN = new Set(['textbox', 'searchbox', 'spinbutton', 'textfield', ...DRAWN_INPUTS]);
 /** Shown with a ref when they have a name (and always in `all` mode for the landmarks). */
 const CONTAINERS = new Set([
   'form',

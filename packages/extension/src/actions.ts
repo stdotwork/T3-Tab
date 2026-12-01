@@ -15,6 +15,7 @@ import {
   sendCommand,
   setRecoveryOrigin,
 } from './cdp';
+import { formatChecks, formatError, SET_VALUE_IN, setFocusedValueExpression, type SetValueResult } from './field-values';
 import { readPage, rememberPageSecrets } from './page';
 import { originOf } from './permissions';
 import { scrollWithWheel } from './scroll';
@@ -334,7 +335,8 @@ async function runElementStep(tabId: number, step: ActStep, backendId: number, r
       if (!('fill' in step)) return;
       await scrollElementIntoView(tabId, backendId, ref);
       await focusElement(tabId, backendId, ref);
-      await selectContents(tabId, backendId, ref);
+      // A date, a time, a color or a range takes its value whole; any other field is selected for the text to replace.
+      if ((await setValueOrSelect(tabId, backendId, ref, step.fill.value)) === 'set') return;
       if (step.fill.value === '') await pressKey(tabId, 'Backspace');
       else await sendCommand(tabId, 'Input.insertText', { text: step.fill.value });
       return;
@@ -344,6 +346,9 @@ async function runElementStep(tabId: number, step: ActStep, backendId: number, r
         await scrollElementIntoView(tabId, backendId, ref);
         await focusElement(tabId, backendId, ref);
       }
+      // A date, a time, a color or a range takes the text as its whole value; it is the focused element after a click
+      // on one of its parts as well as after a focus.
+      if ((await setFocusedValue(tabId, step.type.text, step.type.ref === undefined ? 'The focused field' : ref)) === 'set') return;
       await sendCommand(tabId, 'Input.insertText', { text: step.type.text });
       return;
     case 'select':
@@ -363,6 +368,9 @@ async function runPageStep(tabId: number, step: ActStep): Promise<void> {
   switch (actionOf(step)) {
     case 'type':
       if (!('type' in step)) return;
+      // Typed into the focused element: a date, a time, a color or a range there (a click on one of its parts focuses it)
+      // takes the text as its whole value.
+      if ((await setFocusedValue(tabId, step.type.text, 'The focused field')) === 'set') return;
       await sendCommand(tabId, 'Input.insertText', { text: step.type.text });
       return;
     case 'press':
@@ -436,7 +444,12 @@ async function focusElement(tabId: number, backendId: number, ref: string): Prom
   }
 }
 
-async function selectContents(tabId: number, backendId: number, ref: string): Promise<void> {
+/**
+ * Sets the value of an input the browser draws as its own control (`field-values.ts`), or, when the element takes text,
+ * focuses it and selects what it holds for the text that replaces it. Fails with the format the input takes
+ * when the value does not fit it.
+ */
+async function setValueOrSelect(tabId: number, backendId: number, ref: string, value: string): Promise<'set' | 'text'> {
   let resolved: ResolvedNode;
   try {
     resolved = await sendCommand<ResolvedNode>(tabId, 'DOM.resolveNode', { backendNodeId: backendId });
@@ -445,22 +458,33 @@ async function selectContents(tabId: number, backendId: number, ref: string): Pr
   }
   const objectId = resolved.object?.objectId;
   if (objectId === undefined) throw staleRef(ref, 'the element has no JavaScript object');
-  await sendCommand(tabId, 'Runtime.callFunctionOn', {
+  const wanted = value.trim();
+  const answer = await sendCommand<EvaluateResult>(tabId, 'Runtime.callFunctionOn', {
     objectId,
-    functionDeclaration: `function () {
-      if (typeof this.focus === 'function') this.focus();
-      if (typeof this.select === 'function') {
-        this.select();
-        return;
-      }
-      const selection = getSelection();
-      if (selection === null) return;
-      const range = document.createRange();
-      range.selectNodeContents(this);
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }`,
+    functionDeclaration: SET_VALUE_IN,
+    arguments: [{ value: formatChecks(wanted) }, { value: wanted }, { value: true }],
+    returnByValue: true,
   });
+  return setValueOutcome(answer, ref, wanted);
+}
+
+/** `setValueOrSelect` for the focused element, for a `type` step; `name` is what its error calls the field. */
+async function setFocusedValue(tabId: number, value: string, name: string): Promise<'set' | 'text'> {
+  const wanted = value.trim();
+  const answer = await sendCommand<EvaluateResult>(tabId, 'Runtime.evaluate', {
+    expression: setFocusedValueExpression(wanted),
+    returnByValue: true,
+  });
+  return setValueOutcome(answer, name, wanted);
+}
+
+function setValueOutcome(answer: EvaluateResult, ref: string, wanted: string): 'set' | 'text' {
+  if (answer.exceptionDetails !== undefined) {
+    throw new Error(answer.exceptionDetails.exception?.description ?? answer.exceptionDetails.text ?? 'JavaScript failed');
+  }
+  const result = answer.result?.value as SetValueResult | undefined;
+  if (result !== undefined && 'refused' in result) throw new Error(formatError(ref, result.refused, wanted));
+  return result !== undefined && 'set' in result ? 'set' : 'text';
 }
 
 async function selectOption(tabId: number, backendId: number, ref: string, value: string): Promise<void> {
