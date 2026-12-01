@@ -397,7 +397,8 @@ function limitJson(text: string): string {
 }
 
 function tabLine(tab: TabInfo): string {
-  const current = tab.active ? ' [current]' : '';
+  // The owner marked the tab as theirs in the side panel: it can be read, not acted on or moved, until they hand it back.
+  const current = `${tab.active ? ' [current]' : ''}${tab.ownerUsing === true ? ' [owner using]' : ''}`;
   if (tab.needsApproval === true) return `${tab.id}${current} [needs approval] ${truncate(tab.url, MAX_TAB_URL)}`;
   return `${tab.id}${current} ${truncate(tab.title, MAX_TAB_TITLE)} — ${truncate(tab.url, MAX_TAB_URL)}`;
 }

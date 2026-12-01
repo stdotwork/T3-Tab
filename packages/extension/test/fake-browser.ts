@@ -181,8 +181,23 @@ export class FakeBrowser {
         },
       },
       webNavigation: { onCommitted: { addListener: () => undefined } },
+      // Session storage that starts empty: the owner-use marks are read before every act and in every tab list.
+      storage: { session: this.sessionStorage() },
     };
     (globalThis as unknown as { chrome: unknown }).chrome = fake;
+  }
+
+  private sessionStorage() {
+    const data: Record<string, unknown> = {};
+    return {
+      get: async (keys: string | string[]) => Object.fromEntries([keys].flat().filter((key) => key in data).map((key) => [key, structuredClone(data[key])])),
+      set: async (values: Record<string, unknown>) => {
+        for (const [key, value] of Object.entries(values)) data[key] = structuredClone(value);
+      },
+      remove: async (keys: string | string[]) => {
+        for (const key of [keys].flat()) delete data[key];
+      },
+    };
   }
 
   private async command(tabId: number, method: string, params?: Record<string, unknown>): Promise<unknown> {

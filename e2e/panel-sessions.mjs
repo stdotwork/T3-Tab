@@ -8,7 +8,7 @@ import { join, dirname } from 'node:path';
 import { createServer } from 'node:http';
 
 import { checkApprovalKeys } from './checks-approval-keys.mjs';
-import { checkLayout, layoutProblems } from './checks-layout.mjs';
+import { checkLayout, layoutProblems, ownerChipProblems } from './checks-layout.mjs';
 import { assert, closeServer, connectMcp, listen, panelRequest, rootDir, sleep, text } from './harness.mjs';
 
 /**
@@ -189,6 +189,28 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
   await livePanel.locator('.thread-row').filter({ hasText: 'Between turns' }).click();
   const heldChip = livePanel.locator('.tab-chip').filter({ hasText: 'T3-Tab E2E' });
   await heldChip.waitFor();
+  // The conversation holds this tab, so the owner can mark it as theirs; the thread then shows it as theirs until handed back.
+  await livePanel.locator('.composer-chips .owner-use').filter({ hasText: "I'm using this tab" }).click();
+  await livePanel.locator('.composer-chips .owner-use').filter({ hasText: 'Hand back' }).waitFor();
+  await heldChip.getByText("You're using this", { exact: true }).waitFor();
+  assert((await panelRequest(serviceWorker, { type: 'panel.state', tabId })).ownerUsing.includes(tabId), 'The panel control did not mark the tab');
+  const ownerLayout = [];
+  for (const width of [320, 360, 400]) {
+    await livePanel.setViewportSize({ width, height: 760 });
+    for (const scheme of ['light', 'dark']) {
+      await livePanel.emulateMedia({ colorScheme: scheme });
+      await sleep(150);
+      ownerLayout.push(...(await ownerChipProblems(livePanel, `thread-owner-using @${width} ${scheme}`, 'Hand back')), ...(await layoutProblems(livePanel, `thread-owner-using @${width} ${scheme}`)));
+    }
+  }
+  await livePanel.setViewportSize({ width: 360, height: 800 });
+  await livePanel.emulateMedia({ colorScheme: 'light' });
+  assert(ownerLayout.length === 0, `The thread with a tab the owner is using:\n${ownerLayout.join('\n')}`);
+  await livePanel.locator('.composer-chips .owner-use').filter({ hasText: 'Hand back' }).click();
+  await livePanel.locator('.composer-chips .owner-use').filter({ hasText: "I'm using this tab" }).waitFor();
+  assert((await heldChip.getByText("You're using this").count()) === 0, 'The thread still shows the tab as the owner\'s after hand back');
+  assert(!(await panelRequest(serviceWorker, { type: 'panel.state', tabId })).ownerUsing.includes(tabId), 'Hand back left the mark');
+  console.log('Panel: "I\'m using this tab" marked the conversation\'s tab, the thread showed "You\'re using this", and Hand back cleared it');
   await heldChip.getByRole('button', { name: 'Remove "T3-Tab E2E" from this conversation' }).click();
   await livePanel.locator('.tab-chip').getByText('No tabs shared', { exact: true }).waitFor();
   state = await panelRequest(serviceWorker, { type: 'panel.agents', tabId });

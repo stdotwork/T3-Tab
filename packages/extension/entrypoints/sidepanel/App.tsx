@@ -5,7 +5,7 @@ import type { PanelTab, TabThread } from '../../src/panel';
 
 import { ApprovalStack } from './Approval';
 import { approvalInline, QuestionCard, QueuedMessages, T3ApprovalCard, t3CardId, Timeline } from './Thread';
-import { Composer, dictateInto, TabChip, ThreadModelPicker, useComposerAttachments } from './Composer';
+import { Composer, dictateInto, OwnerUseChip, TabChip, ThreadModelPicker, useComposerAttachments } from './Composer';
 import { useDictation } from './Dictation';
 import { askerName, Banner, bindClaim, TopBar, useCatalog, useNeedsOwner, useT3, withdrawClaim, type Screen } from './Frame';
 import { NewThread } from './NewThread';
@@ -14,7 +14,7 @@ import { ThreadList } from './ThreadList';
 import { errorText, panel } from './lib/api';
 import { projectName } from './lib/new-thread';
 import { choiceLabel } from './lib/catalog';
-import { headlessRender, refreshRunsNow, startPolling, useLive, useShareTargets, useTabStored, type LiveState } from './lib/store';
+import { headlessRender, refreshRunsNow, setOwnerUsing, startPolling, useLive, useShareTargets, useTabStored, type LiveState } from './lib/store';
 import { t3, type T3State } from './lib/t3-client';
 import { directThreadView, type ThreadView } from './lib/thread-model';
 
@@ -216,6 +216,7 @@ function ThreadScreen({ screen, live, state, onNav }: { screen: Extract<Screen, 
                   key={entry.id}
                   title={entry.title}
                   state="held"
+                  ownerUsing={live.ownerUsing.includes(entry.id)}
                   removeLabel={`Remove "${entry.title}" from this conversation`}
                   onToggle={() =>
                     void guard(async () => {
@@ -227,6 +228,9 @@ function ThreadScreen({ screen, live, state, onNav }: { screen: Extract<Screen, 
               ))}
               {shareable ? <TabChip title={tab.title} state={shareTab ? 'pending' : 'off'} tabs={targets.tabs} group={targets.groupTitle} nextMessage onToggle={() => setShareTab(!shareTab)} /> : null}
               {heldTabs.length === 0 && !shareable ? <span className="tab-chip off static">No tabs shared</span> : null}
+              {tab !== undefined && (live.currentTabHeld || live.ownerUsing.includes(tab.id)) ? (
+                <OwnerUseChip using={live.ownerUsing.includes(tab.id)} onToggle={() => void guard(async () => await setOwnerUsing(tab.id, !live.ownerUsing.includes(tab.id)))} />
+              ) : null}
             </>
           }
           picker={

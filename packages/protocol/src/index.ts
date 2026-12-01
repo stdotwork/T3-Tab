@@ -95,6 +95,8 @@ export interface TabInfo {
    * only that origin, until a read, an action or the owner approves it.
    */
   needsApproval?: true;
+  /** Set, in `tabs.list` only, while the owner marked the tab as theirs in the side panel: act, run_js and loads refuse. */
+  ownerUsing?: true;
 }
 
 /** One accessibility node, trimmed in the extension to what the page reader needs. */
@@ -250,6 +252,11 @@ export interface LoadOptions {
 /** What a tool that needs a tab says when the session has none. */
 export const NO_TAB_MESSAGE =
   'No tab in this session. read or tabs open with a url opens one, or ask the owner to share one from the T3-Tab panel.';
+
+/** What act, run_js and a load that moves a tab say while the owner marked that tab as theirs in the side panel. */
+export function ownerUsingMessage(tabId: number): string {
+  return `The owner is using tab ${tabId}; ask them to hand it back, or work in another tab.`;
+}
 
 /** Requests the background program sends to the extension, with their params and results. */
 export interface BrowserMethods {

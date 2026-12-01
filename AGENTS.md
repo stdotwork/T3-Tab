@@ -65,7 +65,10 @@ in a later read, `find` or `tabs list`, or in any message the extension's worker
 set to ask or after a redirect to one, as loading while blank), an `act` with `find`, that a long page is read as an outline that keeps its form, that the `act` sending that form to
 a page that flags its field shows the flag and the error, and that `full` then gets the whole view, that `read` shows `time`, `date`, `datetime-local`, `month`, `week`, `color` and
 `range` inputs as one field each, that `fill` (and a click then a `type`) sets each whole with `input` and `change`, and that a
-value in another format fails in one line and leaves the field as it was, and that an action leaves no global in the page. Then it launches headless Playwright Chromium with that built extension, starts the real native host and
+value in another format fails in one line and leaves the field as it was, that a tab the owner marked as theirs (through
+`panel.ownerUse`) refuses `act`, `run_js`, `goto`, `reload` and `back` with the one line and asks nothing, still reads and
+takes a screenshot, shows `[owner using]` in `tabs list`, stops a batch that was running at its next step, acts again once
+handed back and loses its mark when it closes, and that an action leaves no global in the page. Then it launches headless Playwright Chromium with that built extension, starts the real native host and
 two MCP clients, and checks the loopback link and the browser tools against a local test site (a form,
 links and a section that appears on a click): `tabs`, `read` with its diff, `find` and ref subtrees, and
 `screenshot`, `act` and `run_js`. It also checks session tab groups, socket-bound session ids, tab sharing,
@@ -88,7 +91,9 @@ used one are refused; T3 stopped and T3 missing are reported; direct Claude Code
 their isolating flags, read the tab, and are resumed with the session id they printed and a new claim code;
 a direct run that opens a tab gets an expanded group, and a T3 thread's agent that opens a tab before it claims gets a collapsed one (the panel opened on that tab names it on the chip and lists the session under "Using the browser"), which opens when the claim arrives;
 Full access is confirmed with a fake T3 per request with no live panel, and an unbound claim, a lowered mode or a stopped T3 prompts; a tab the owner unshares during a direct turn is not shared with the next turn, and neither is one removed
-between turns with the conversation's Remove button; a missing, world-readable or replaced claim file warns in
+between turns with the conversation's Remove button, and before that removal the thread's "I'm using this tab" marks the tab,
+its chip says "You're using this" (measured as the layout check measures the control, at 320, 360 and 400 px in light and
+dark) and Hand back clears it; a missing, world-readable or replaced claim file warns in
 the conversation and in the agent's first tool reply. The thread list, given T3 threads as one shell snapshot, shows T3's
 sidebar sections in T3's order (pinned, active, then the Working, Snoozed and Settled shelves), leaves archived threads
 out, ends each row in its provider's logo (none when T3 lists no such provider) and names no machine, and the threads button carries a dot only while a thread waits on the owner's answer or approval. The composer
@@ -102,7 +107,9 @@ screen (direct, with no mic, and T3, with the mic, with and without a project), 
 thread waiting on an approval (at its work-log row and above the composer), a running thread (its composer's Stop at the size of the icons beside it), three browser prompts on the new-thread
 screen (one a `goto` on another tab), two cards asking the owner for a value (`fill` with `secret`; one with a long field
 name, one on another tab), the new-thread screen's setup card (helper missing) and Connect row (T3 Code
-running, not connected) drawn on the headless panel, Settings and a theme sheet at 320, 360 and 400 px in light and dark (and the sheet opened from each scheme, which must open on that scheme's tab with every panel role unchanged and its fields painted with the panel's surface and border), and measures visible ink (SVG strokes and fills, text glyphs
+running, not connected) drawn on the headless panel, the new-thread screen on a tab an agent holds with "I'm using this
+tab" and then "Hand back" beside a long tab chip (each one whole line of the chip's 24 px, its icon and words on one
+centre line, inside the row of chips), Settings and a theme sheet at 320, 360 and 400 px in light and dark (and the sheet opened from each scheme, which must open on that scheme's tab with every panel role unchanged and its fields painted with the panel's surface and border), and measures visible ink (SVG strokes and fills, text glyphs
 on their baseline, painted boxes), never padding boxes. It also fails when an open popover or menu (the model and project pickers) has a background that is not opaque, or when the element at a grid of points inside it is not the popover, which is how the hero's "or start without a project" line painting over the open project list is caught (the hero's lines are moved with `translate`, which makes each a stacking context, so `.hero-picker` carries its own `z-index`). It fails when a bar's or the composer row's first and last
 controls sit at ink distances from its edges more than 1 px apart, when the composer's send circle is not as far from
 the frame's foot as from its side, when the composer's controls are not one size or their ink (and the model chip's
@@ -731,6 +738,18 @@ page a `press Enter` submits to, is fine. CDP input cannot be aimed at one docum
 such a page is reported, not prevented. A tab that moves while approval is pending or between
 steps is refused until its new origin is approved. Site setting writes are serialised.
 
+The owner can mark a tab an agent holds as theirs while they work in it ("I'm using this tab" in the side panel,
+`owner-use.ts`; the tab ids in `chrome.storage.session` under `ownerUsing`, a mark dropped when its tab closes and moved
+when `tabs.onReplaced` swaps the tab). While it is marked, `act`, `run_js` and a load that moves the tab (`goto`, `back`,
+`forward`, `reload`) refuse at once, before any prompt, with one line (`ownerUsingMessage` in the protocol package): `The
+owner is using tab <id>; ask them to hand it back, or work in another tab.` The check runs again after every permission
+wait and before every `act` step, where the origin check runs, so a batch already running stops at its next step with
+that line as the step's failure; a step already sent is not taken back. A `fill` with `secret` in such a batch fails the
+same way before the owner is asked for its value. `read`, `find` and `screenshot` still work, `tabs
+open` is unaffected (a new tab is not the owner's), and so are `tabs switch` and `tabs close`. `tabs list` shows the tab
+as `<id> [owner using] <title> — <url>` (after `[current]`, before `[needs approval]`), only to sessions that hold it. The
+mark stays until the owner hands the tab back with the same control.
+
 Every browser tool refuses `chrome:`, `brave:`, `edge:`, `devtools:`, `chrome-extension:`,
 `view-source:`, the Chrome Web Store and other non-HTTP(S) pages. The side panel lives in
 `packages/extension/entrypoints/sidepanel` (React: a new-thread screen, which carries the setup card until the helper
@@ -770,6 +789,9 @@ up only when the dock would otherwise cover it, in a panel too short for both (`
 The tab chip shows what the next message shares before it is sent: the tab, or the whole tab group when the owner made
 that group. In a thread, a tab waiting for the next message is outlined and says so, and a tab already shared is filled;
 a tab not shared is the button "Share this tab", the chip's shape outlined in the line colour with a plus.
+When an agent session or a conversation holds the panel's tab (`currentTabHeld` in `panel.state`), or the tab is marked, the
+chips end in the button "I'm using this tab", outlined like "Share this tab" with a hand; pressed (`panel.ownerUse`), it is filled and says
+"Hand back", and in a thread the tab's chip says "You're using this" until the owner hands it back.
 The Threads screen is T3's sidebar: the search row, then the threads, each row ending in its provider's logo. Under it, where
 T3's sidebar keeps its own status, "Using the browser" lists every connected agent session in one slim row, named by its T3
 thread when it has one and otherwise by its agent, with how many tabs it holds and a toggle that shares the current tab

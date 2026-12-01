@@ -1,5 +1,5 @@
 import type { AgentImage } from '@t3-tab/protocol';
-import { Check, ChevronUp, FileText, Globe, Lock, Paperclip, PenLine, Plus, Search, ShieldCheck, ShieldOff, X } from 'lucide-react';
+import { Check, ChevronUp, FileText, Globe, Hand, Lock, Paperclip, PenLine, Plus, Search, ShieldCheck, ShieldOff, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -298,6 +298,7 @@ export function TabChip({
   tabs,
   group,
   nextMessage,
+  ownerUsing,
 }: {
   title: string;
   state: 'held' | 'pending' | 'off';
@@ -308,6 +309,8 @@ export function TabChip({
   group?: string | undefined;
   /** In a running conversation: say that it goes with the next message, unlike the tabs already shared. */
   nextMessage?: boolean;
+  /** The owner marked this tab as theirs: agents may read it, not act on it, until it is handed back. */
+  ownerUsing?: boolean;
 }): ReactNode {
   const count = tabs?.length ?? 1;
   const noun = count > 1 ? `these ${count} tabs` : 'this tab';
@@ -326,10 +329,30 @@ export function TabChip({
       <Globe size={ICON.xs} aria-hidden="true" />
       <span className="tab-chip-title">{name}</span>
       {state === 'pending' && nextMessage === true ? <small>next message</small> : null}
+      {ownerUsing === true ? <small>You're using this</small> : null}
       <button type="button" aria-label={removeLabel ?? (count > 1 ? "Don't share these tabs" : "Don't share this tab")} onClick={onToggle}>
         <X size={ICON.xs} aria-hidden="true" />
       </button>
     </span>
+  );
+}
+
+/**
+ * "I'm using this tab", on a tab an agent holds: the owner marks it as theirs while they work in it, and agents may still
+ * read it but not act on it or move it, until the owner hands it back.
+ */
+export function OwnerUseChip({ using, onToggle }: { using: boolean; onToggle: () => void }): ReactNode {
+  return (
+    <button
+      type="button"
+      className={using ? 'tab-chip owner-use on' : 'tab-chip off owner-use'}
+      aria-pressed={using}
+      onClick={onToggle}
+      title={using ? "Agents can read this tab but not act on it or move it. Hand it back when you're done." : 'Stop agents acting on this tab while you work in it'}
+    >
+      <Hand size={ICON.xs} aria-hidden="true" />
+      <span>{using ? 'Hand back' : "I'm using this tab"}</span>
+    </button>
   );
 }
 

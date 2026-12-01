@@ -2,7 +2,7 @@ import type { AgentConversation } from '@t3-tab/protocol';
 import { Check, FolderPlus, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
-import { Composer, dictateInto, ModelPicker, TabChip, useComposerAttachments } from './Composer';
+import { Composer, dictateInto, ModelPicker, OwnerUseChip, TabChip, useComposerAttachments } from './Composer';
 import { useDictation } from './Dictation';
 import { askerName, Banner, bindClaim, TopBar, useCatalog, useNeedsOwner, withdrawClaim, type Screen } from './Frame';
 import { ApprovalStack } from './Approval';
@@ -10,7 +10,7 @@ import { promptCardId, PromptCards, secretCardId } from './PromptCards';
 import { errorText, panel } from './lib/api';
 import { resolveChoice, selectionFor, type Choice } from './lib/catalog';
 import { DEFAULT_PROJECT_KEY, NO_PROJECT, pickableProjects, resolveProject } from './lib/new-thread';
-import { refreshRunsNow, useShareTargets, useStored, useTabStored, type LiveState } from './lib/store';
+import { refreshRunsNow, setOwnerUsing, useShareTargets, useStored, useTabStored, type LiveState } from './lib/store';
 import { useT3Connect } from './lib/t3-connect';
 import { helperReady, SETUP_WAIT, SetupCard, T3ConnectRow } from './Setup';
 import { t3, type Project, type T3State } from './lib/t3-client';
@@ -180,6 +180,15 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
   const tab = live.currentTab;
   const shareable = tab !== undefined && /^https?:/.test(tab.url);
   const targets = useShareTargets(tab, live.changes);
+  // An agent holds this tab: the owner can mark it as theirs while they work in it. A marked tab keeps the control, so it can
+  // always be handed back.
+  const ownerUsing = tab !== undefined && live.ownerUsing.includes(tab.id);
+  const ownerControl = tab !== undefined && (live.currentTabHeld || ownerUsing);
+  const toggleOwnerUse = async (): Promise<void> => {
+    if (tab === undefined) return;
+    setError(undefined);
+    await setOwnerUsing(tab.id, !ownerUsing).catch((failure: unknown) => setError(errorText(failure)));
+  };
   const needsYou = useNeedsOwner(live, state);
   // No setup screen: until the helper connects, one card above the composer says what to run, and the composer stays usable.
   const setupCard = !helperReady(live);
@@ -285,7 +294,14 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
           waiting={setupCard ? SETUP_WAIT : undefined}
           autoFocus
           placeholder="Ask anything"
-          chip={shareable ? <TabChip title={tab.title} state={shareTab ? 'pending' : 'off'} tabs={targets.tabs} group={targets.groupTitle} onToggle={() => setShareTab(!shareTab)} /> : null}
+          chip={
+            shareable || ownerControl ? (
+              <>
+                {shareable ? <TabChip title={tab.title} state={shareTab ? 'pending' : 'off'} tabs={targets.tabs} group={targets.groupTitle} onToggle={() => setShareTab(!shareTab)} /> : null}
+                {ownerControl ? <OwnerUseChip using={ownerUsing} onToggle={() => void toggleOwnerUse()} /> : null}
+              </>
+            ) : null
+          }
           picker={
             // Nothing to name until an agent is known (the helper is still on its way, or found none): no chip, rather
             // than one that reads as a fault.
