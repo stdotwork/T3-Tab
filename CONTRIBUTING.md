@@ -32,6 +32,20 @@ Chromium-based browser. `pnpm bench:compare` and `pnpm bench:agent` compare T3-T
 
 CI runs these on every pull request.
 
+## Releases
+
+A release is a tag. The workflow only drafts a GitHub release; it publishes nothing to npm or a browser store.
+
+1. On a branch, run `node scripts/set-version.mjs 0.2.0` (it writes the version into every `package.json`, the
+   extension manifest and the MCP server's name line), and open a pull request. `node scripts/check-versions.mjs`
+   runs in CI and fails when any of them disagree.
+2. After it is merged, tag the merge commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. A version
+   with a dash (`0.2.0-rc.1`) makes a pre-release; the extension manifest keeps only its numeric part.
+3. The `Release` workflow checks the tag against every version, runs the same checks as CI, builds, and drafts a
+   release with `t3-tab-extension-<version>.zip`, the packed helper `t3-tab-<version>.tgz`, `SHA256SUMS` and
+   generated notes. Read the draft, edit the notes, and publish it from the GitHub page. A tag that fails a check
+   drafts nothing: fix it on a branch, delete the tag (`git push origin :v0.2.0`) and tag again.
+
 ## Rules for browser and agent tests
 
 - Run browsers headless, or on another machine. Never run a test on your own desktop display or in your own
