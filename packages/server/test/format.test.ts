@@ -35,6 +35,25 @@ describe('tree to text', () => {
     expect(renderTree(nodes, new RefTable(), { all: true })).toEqual(['"Hello world"', 'e1 link "Read more about cats"']);
   });
 
+  it('prints a date, time or color input as one field with its value, without the parts the browser draws in it', () => {
+    const nodes = [
+      ax(1, 'RootWebArea', '', [2, 7, 8]),
+      ax(2, 'InputTime', 'Delivery time', [3], { value: '19:30', props: { required: true } }),
+      ax(3, 'generic', '', [4, 5, 6]),
+      ax(4, 'spinbutton', 'Hours Hours', [], { value: '7' }),
+      ax(5, 'spinbutton', 'Minutes Minutes', [], { value: '30' }),
+      ax(6, 'button', 'Show time picker Show time picker'),
+      ax(7, 'Date', 'Day', [9]),
+      ax(9, 'spinbutton', 'Day Day', [], { value: '0' }),
+      ax(8, 'ColorWell', 'Colour', [], { value: '#ff8800' }),
+    ];
+    expect(renderTree(nodes, new RefTable(), { all: false })).toEqual([
+      'e1 inputtime "Delivery time" value="19:30" [required]',
+      'e2 date "Day"',
+      'e3 colorwell "Colour" value="#ff8800"',
+    ]);
+  });
+
   it('prints state flags', () => {
     const nodes = [
       ax(1, 'RootWebArea', '', [2, 3, 4, 5, 6]),

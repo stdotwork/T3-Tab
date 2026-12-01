@@ -7,7 +7,19 @@ const MAX_PAGE_TEXT = 2_000_000;
 const MIN_NAME = 300;
 const MAX_VALUE = 200;
 /** The roles whose value the reader prints; no other node's value leaves the extension. */
-export const VALUE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton', 'slider', 'textfield']);
+export const VALUE_ROLES = new Set([
+  'textbox',
+  'searchbox',
+  'combobox',
+  'spinbutton',
+  'slider',
+  'textfield',
+  // A date, time, month, week or color input: its value as its `value` writes it (`2026-12-01`, `19:30`, `#ff8800`).
+  'date',
+  'datetime',
+  'inputtime',
+  'colorwell',
+]);
 const MAX_URL = 500;
 const MAX_NODES = 60_000;
 /** The only accessibility properties the reader prints. */

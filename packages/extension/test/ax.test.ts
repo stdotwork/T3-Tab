@@ -37,13 +37,19 @@ describe('slimming the accessibility tree', () => {
 
   it('keeps the value only of the roles the reader prints one for', () => {
     const node = (role: string) => ({ nodeId: role, role: { value: role }, name: { value: 'N' }, value: { value: '4242' }, childIds: [] });
-    const kept = slimAxNodes(['textbox', 'searchbox', 'combobox', 'spinbutton', 'slider', 'button', 'checkbox', 'RootWebArea'].map(node));
+    const kept = slimAxNodes(
+      ['textbox', 'searchbox', 'combobox', 'spinbutton', 'slider', 'Date', 'DateTime', 'InputTime', 'ColorWell', 'button', 'checkbox', 'RootWebArea'].map(node),
+    );
     expect(kept.map((item) => [item.role, item.value])).toEqual([
       ['textbox', '4242'],
       ['searchbox', '4242'],
       ['combobox', '4242'],
       ['spinbutton', '4242'],
       ['slider', '4242'],
+      ['Date', '4242'],
+      ['DateTime', '4242'],
+      ['InputTime', '4242'],
+      ['ColorWell', '4242'],
       ['button', undefined],
       ['checkbox', undefined],
       ['RootWebArea', undefined],

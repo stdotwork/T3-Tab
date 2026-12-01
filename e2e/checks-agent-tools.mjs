@@ -60,6 +60,14 @@ const PAGES = {
     'Debounced',
     '<label>Code <input id="code" oninput="clearTimeout(window.later); window.later = setTimeout(() => { send.disabled = false }, 100)"></label><button id="send" disabled onclick="fetch(\'/submitted\')">Send</button>',
   ),
+  '/when': page(
+    'When',
+    '<form>' +
+      [['Delivery time', 'time'], ['Day', 'date'], ['Starts', 'datetime-local'], ['Month', 'month'], ['Week', 'week'], ['Colour', 'color'], ['Volume', 'range']]
+        .map(([label, type]) => `<p><label>${label} <input type="${type}" name="${type}" oninput="seen.textContent += 'i:${type} '" onchange="seen.textContent += 'c:${type} '"></label></p>`)
+        .join('') +
+      '<button type="button">Order</button></form><p id="seen"></p>',
+  ),
   '/slow-field': page(
     'Slow field',
     '<label>Code <input id="code" oninput="fetch(\'/hint\').then(() => { hint.textContent = \'checked\' })"></label><button onclick="seen.textContent = hint.textContent">Send</button><p id="hint">unchecked</p><p id="seen">nothing</p>',
@@ -637,6 +645,43 @@ export async function checkAgentTools() {
       assert(!acted.error, `act: ${acted.text}`);
       for (let attempt = 0; attempt < 40 && hits.allowed.filter((hit) => hit === '/submitted').length === before; attempt += 1) await sleep(50);
       assert(hits.allowed.filter((hit) => hit === '/submitted').length === before + 1, 'the click ran before the page enabled Send, so nothing was sent');
+      await closeTab(tab);
+    });
+
+    await check('fill sets a time, a date, a month, a week, a color and a range input whole, and a wrong format fails in one line', async () => {
+      const { tab, text: loaded } = await openAllowedPage('/when');
+      assert(!loaded.includes('spinbutton') && !loaded.includes('picker'), `a drawn input's parts are listed: ${loaded}`);
+      const fields = [
+        ['inputtime "Delivery time"', '19:30', 'time'],
+        ['date "Day"', '2026-12-01', 'date'],
+        ['datetime "Starts"', '2026-12-01T19:30', 'datetime-local'],
+        ['datetime "Month"', '2026-12', 'month'],
+        ['datetime "Week"', '2026-W49', 'week'],
+        ['colorwell "Colour"', '#ff8800', 'color'],
+        ['slider "Volume"', '70', 'range'],
+      ].map(([line, value, type]) => ({ ref: refFor(loaded, line), value, type }));
+      assert(fields.every((field) => field.ref !== undefined), `not every input is one field with a ref: ${loaded}`);
+      const filled = await call('act', { tab, steps: fields.map(({ ref, value }) => ({ action: 'fill', ref, text: value })) });
+      assert(!filled.error && filled.text.includes(`Set ${fields.map((field) => field.ref).join(', ')}.`), `act: ${filled.text}`);
+      const values = await call('run_js', { tab, expression: "[...document.querySelectorAll('input')].map((input) => input.value).join(' ') + ' | ' + seen.textContent.trim()" });
+      const events = fields.map(({ type }) => `i:${type} c:${type}`).join(' ');
+      assert(values.text === JSON.stringify(`${fields.map((field) => field.value).join(' ')} | ${events}`), `values or events: ${values.text}`);
+      const read = await call('read', { tab, ref: fields[0].ref });
+      assert(read.text.includes(`${fields[0].ref} inputtime "Delivery time" value="19:30"`), `read does not show the value: ${read.text}`);
+
+      const time = fields[0].ref;
+      const wrong = await call('act', { tab, steps: [{ action: 'fill', ref: time, text: '7:30 pm' }] });
+      assert(wrong.error && wrong.text.includes(`Step 1 (fill) failed: ${time} is a time input and takes a time as HH:MM, 24-hour, such as 19:30;`), `a malformed time: ${wrong.text}`);
+      const outOfRange = await call('act', { tab, steps: [{ action: 'fill', ref: time, text: '25:00' }] });
+      assert(outOfRange.error && outOfRange.text.includes('HH:MM'), `a time the browser refuses: ${outOfRange.text}`);
+      const kept = await call('run_js', { tab, expression: "document.querySelector('input[type=time]').value" });
+      assert(kept.text === '"19:30"', `a refused value changed the field: ${kept.text}`);
+
+      // The way agents first tried it: click the field (one of its parts takes focus), then type.
+      const typed = await call('act', { tab, steps: [{ action: 'click', ref: time }, { action: 'type', text: '08:15' }, { action: 'type', ref: fields[1].ref, text: '2027-01-02' }] });
+      assert(!typed.error, `act: ${typed.text}`);
+      const after = await call('run_js', { tab, expression: "document.querySelector('input[type=time]').value + ' ' + document.querySelector('input[type=date]').value" });
+      assert(after.text === '"08:15 2027-01-02"', `click and type, or type with a ref: ${after.text}`);
       await closeTab(tab);
     });
 

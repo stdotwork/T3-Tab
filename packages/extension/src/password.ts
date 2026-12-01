@@ -44,7 +44,7 @@ class BudgetExceeded extends Error {}
  * nodes to keep.
  *
  * Every node that holds a value, and every field the reader prints a value for (textbox, searchbox, combobox, spinbutton,
- * slider), is checked with `inspect`: whatever its role, a field that is a password input, masked, or marked secret by its
+ * slider, and a date, time or color input), is checked with `inspect`: whatever its role, a field that is a password input, masked, or marked secret by its
  * `autocomplete` has its value removed (the line renders as `value=<redacted>`, with no length) and loses its children,
  * which hold the bullets the browser draws. A run of password bullets as a value is redacted without asking. A field that
  * cannot be checked is redacted too, and its value is looked for like a secret's. The nodes inside any element a name was
