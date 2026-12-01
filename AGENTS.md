@@ -555,7 +555,8 @@ prevent it. `clearForeignFrames` (`foreign-frames.ts`) points those frames at `a
 shadow roots, and the debugger attaches again. This is the only use of the `scripting` permission and `<all_urls>`
 host access, and it runs only while the tab is on the origin the running tool call was approved for. Refs stay valid
 after a reattach only when the main document's loader id is unchanged and `chrome.webNavigation` saw no top-frame
-commit in between. Input that was in flight when the debugger dropped is not sent again.
+commit in between. Input that was in flight when the debugger dropped is not sent again; only the reattach is retried, since
+the frame can drop the debugger again during the reattach.
 
 `find` matches case-insensitive literal text by default. Passing `regex: true` (accepted, not listed) opts into a regular
 expression of at most 200 characters; it runs in a worker that is terminated after 500 ms. It prints the first 20 matches

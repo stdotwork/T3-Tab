@@ -242,7 +242,10 @@ export async function checkRealUse() {
       );
       assert(!filled.error, `fill: ${filled.text}`);
       assert((await read(tab)).text.includes('value="ada"'), 'read after the frame appeared');
-      assert((await call('screenshot', { tab })).error === false, 'screenshot after the frame appeared');
+      // In front: a background tab left idle may draw no frame within the capture's 3 seconds, frame or not.
+      assert(!(await call('tabs', { action: 'switch', tab })).error, 'switch after the frame appeared');
+      const shot = await call('screenshot', { tab });
+      assert(shot.error === false, `screenshot after the frame appeared: ${shot.text}`);
       const clicked = await act(tab, { action: 'click', ref: refFor(first.text, 'button "Log in"') });
       assert(!clicked.error, `click with a ref from before the frame: ${clicked.text}`);
       assert((await js(tab, 'location.pathname')) === '"/secure"', 'the form was not submitted');

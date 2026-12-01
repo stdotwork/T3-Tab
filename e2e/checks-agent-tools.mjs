@@ -776,10 +776,11 @@ export async function checkAgentTools() {
       assert(hits.allowed.length === before, `a refused call reached the site: ${hits.allowed.slice(before).join(' ')}`);
       const read = await call('read', { tab, find: 'Count' });
       assert(!read.error && read.text.includes('button "Count"'), `read on a tab the owner is using: ${read.text}`);
-      const shot = await call('screenshot', { tab });
-      assert(shot.content.some((item) => item.type === 'image'), `screenshot on a tab the owner is using: ${shot.text}`);
+      // In front, so the screenshot does not depend on a background tab drawing a frame in time.
       const switched = await call('tabs', { action: 'switch', tab });
       assert(!switched.error && switched.text.startsWith(`Switched to tab ${tab}`), `switch on a tab the owner is using: ${switched.text}`);
+      const shot = await call('screenshot', { tab });
+      assert(shot.content.some((item) => item.type === 'image'), `screenshot on a tab the owner is using: ${shot.text}`);
       const list = await call('tabs', {});
       assert(new RegExp(`^${tab}( \\[current\\])? \\[owner using\\] Count — `, 'm').test(list.text), `the list does not mark the tab: ${list.text}`);
       const counted = await call('run_js', { tab, expression: 'n.textContent' });

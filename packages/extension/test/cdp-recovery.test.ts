@@ -118,6 +118,29 @@ describe('debugger recovery', () => {
     expect(browser.executeScript).toHaveBeenCalledTimes(1);
   });
 
+  it('reports in-flight input as sent once when the frame drops the debugger again during the reattach', async () => {
+    (cdp as { setRecoveryOrigin?: (tab: number, origin: string) => void }).setRecoveryOrigin?.(TAB, 'http://a.test');
+    let frameCommitted = false;
+    let dropped = false;
+    browser.state.reply = (method) => {
+      // The key brings the frame in: the debugger drops while the key is in flight.
+      if (method === 'Input.dispatchKeyEvent' && !frameCommitted) {
+        frameCommitted = true;
+        browser.fire('detach', { tabId: TAB }, 'target_closed');
+        return Promise.reject(new Error('Detached while handling command.'));
+      }
+      // The first reattach lands before the frame has committed, which then drops the debugger again.
+      if (method === 'Page.enable' && frameCommitted && !dropped) {
+        dropped = true;
+        return Promise.reject(new Error(FOREIGN));
+      }
+      return undefined;
+    };
+    await expect(cdp.sendCommand(TAB, 'Input.dispatchKeyEvent', { type: 'keyDown', key: '/' })).resolves.toEqual({});
+    expect(dropped).toBe(true);
+    expect(browser.state.sent.filter((command) => command.method === 'Input.dispatchKeyEvent')).toHaveLength(1);
+  });
+
   it('turns focus emulation off after a dialog that opened during the release', async () => {
     const release = await cdp.holdInputFocus(TAB);
     browser.state.reply = (method, params) => {
