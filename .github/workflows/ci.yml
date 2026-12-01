@@ -96,11 +96,9 @@ jobs:
         run: pnpm test
 
       - name: Build
-        if: ${{ !cancelled() }}
         run: pnpm build
 
       - name: Install and uninstall the packed helper
-        if: ${{ !cancelled() }}
         run: node scripts/ci-install-check.mjs
 
   # The helper promises Node 20 or newer. It is built with the pinned Node, then packed, installed and removed with the

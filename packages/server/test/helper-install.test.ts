@@ -191,7 +191,9 @@ describe('browsers running with their own profile folder', () => {
   });
 });
 
-describe('setup and uninstall on Linux (run in a temporary home)', () => {
+// Plays the Linux case on the real file system with POSIX paths (a Windows temporary folder is not a POSIX one), so it is not run on Windows;
+// the Windows case is `scripts/ci-install-check.mjs` in CI.
+describe.skipIf(process.platform === 'win32')('setup and uninstall on Linux (run in a temporary home)', () => {
   let home: string;
   let bundle: string;
   const lines: string[] = [];
@@ -228,7 +230,7 @@ describe('setup and uninstall on Linux (run in a temporary home)', () => {
     const layout = helperLayout(currentHost({ HOME: home }, 'linux'));
     expect(await readFile(layout.cli, 'utf8')).toContain('console.log("bundle")');
     expect(await readFile(layout.launcher, 'utf8')).toContain(`exec "$NODE" '${layout.cli}' "$@"`);
-    if (process.platform !== 'win32') expect((await stat(layout.hostLauncher)).mode & 0o111).not.toBe(0);
+    expect((await stat(layout.hostLauncher)).mode & 0o111).not.toBe(0);
     const manifestPaths = result.registrations.map((entry) => entry.manifestPath);
     expect(manifestPaths).toEqual([
       join(home, '.config/chromium/NativeMessagingHosts/com.t3tab.native.json'),
