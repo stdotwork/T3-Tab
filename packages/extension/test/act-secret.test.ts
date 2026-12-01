@@ -4,6 +4,9 @@ import type { ActStep, PageActionResult } from '@t3-tab/protocol';
 
 import { actOnPage, type AskSecret } from '../src/actions';
 import { documentEpoch, ensureAttached, initCdp } from '../src/cdp';
+import { ownerUsingMessage } from '@t3-tab/protocol';
+
+import { setOwnerUsing } from '../src/owner-use';
 import { knownSecrets } from '../src/secret-text';
 import type { StoredSession } from '../src/sessions';
 import { FakeBrowser } from './fake-browser';
@@ -79,6 +82,23 @@ describe('a fill whose value the owner enters', () => {
     expect(result.failure).toEqual({ step: 1, action: 'fill', error: 'The owner declined to enter the value on http://a.test.' });
     expect(typed()).toEqual([]);
     expect(browser.commands.some((command) => command.method === 'Input.dispatchMouseEvent')).toBe(false);
+  });
+
+  it('does not ask the owner for a value on a tab they took while the batch ran', async () => {
+    const asked: number[] = [];
+    browser.beforeCommand = async (id, method) => {
+      if (id !== tabId || method !== 'Input.dispatchMouseEvent') return;
+      browser.beforeCommand = undefined;
+      await setOwnerUsing(tabId, true);
+    };
+    const result = await run([{ click: { ref: 'e1' } }, { fill: { ref: 'e2', secret: true } }], async (index) => {
+      asked.push(index);
+      return 'Owner-Secret-42';
+    });
+    await setOwnerUsing(tabId, false);
+    expect(result.failure).toEqual({ step: 2, action: 'fill', error: ownerUsingMessage(tabId) });
+    expect(asked).toEqual([]);
+    expect(typed()).toEqual([]);
   });
 
   it('fails when nobody can be asked', async () => {

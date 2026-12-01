@@ -275,6 +275,14 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
   - `act` stops a batch if a step other than `wait` leaves the page on another origin (checked after
     input and again after settling). CDP input cannot target a single document, so input that
     reached a navigating page is reported rather than prevented.
+- **The owner can take a tab for a while without taking it away.** While the owner works in a tab an agent holds, they
+  mark it "I'm using this tab" in the side panel. Until they hand it back, `act`, `run_js` and the loads that move the tab
+  (`goto`, `back`, `forward`, `reload`) refuse at once with one line that says to ask for it back or work in another tab;
+  `tabs list` marks the tab `[owner using]`. Reads and screenshots still work, so the agent can follow what the owner does,
+  and `tabs open` is unaffected, since a new tab is not the owner's. The check runs where the origin checks run, so a batch
+  already running stops at its next step. Unsharing the tab was the alternative, but it drops the session's approvals and
+  the tab with them, and a session-opened tab cannot be unshared at all. The idea is T3 Code's "take control" for its
+  preview browser. The mark is kept per tab in the extension's session storage and goes when the tab closes.
 - **Prompt UI safeguards.** Prompts name the tab id and title, keep arrival order, cap waiting
   prompts at three per session, accept messages only from the real side-panel sender, and lock
   buttons for 500 ms when a prompt appears or rows shift above it.

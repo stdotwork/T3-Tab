@@ -15,6 +15,7 @@ import {
 } from './cdp';
 
 import { joinTree } from './opened-tabs';
+import { ownerUsingTabs } from './owner-use';
 import { originOf, restrictedPageError, type SitePermission } from './permissions';
 import { knownSecrets, rememberSecrets, scrubReported } from './secret-text';
 import { settlePage } from './settle';
@@ -55,7 +56,13 @@ export async function listTabs(session: StoredSession, siteSetting: SiteSetting)
   ]);
   const usable = usableSessionTabs(session, tabs);
   const currentId = currentSessionTab(session, usable, front[0]?.id)?.id;
-  return await Promise.all(usable.map(async (tab) => await describeTab(session, tab, tab.id === currentId, siteSetting)));
+  const owned = await ownerUsingTabs();
+  return await Promise.all(
+    usable.map(async (tab) => {
+      const info = await describeTab(session, tab, tab.id === currentId, siteSetting);
+      return tab.id !== undefined && owned.includes(tab.id) ? { ...info, ownerUsing: true } : info;
+    }),
+  );
 }
 
 /**

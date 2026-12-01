@@ -23,6 +23,7 @@ import {
   type SitePermission,
   type StoredSitePermission,
 } from './permissions';
+import { ownerUsingTabs, setOwnerUsing } from './owner-use';
 import { claimStore, permissionPrompts, secretRequests, sessionStore, siteStore } from './runtime';
 import type { SecretRequest } from './secret-fill';
 import { canSessionUseTab, type StoredSession } from './sessions';
@@ -51,6 +52,10 @@ export interface PanelState {
   sites: StoredSitePermission[];
   /** The last requests let through without a prompt because the thread has full access in T3 Code. */
   autoAllowed: AutoAllowed[];
+  /** True when an agent session or a conversation holds the panel's tab, so the owner can mark it as theirs. */
+  currentTabHeld?: boolean;
+  /** The tabs the owner marked as theirs ("I'm using this tab"): agents may read them, not act on or move them. */
+  ownerUsing: number[];
 }
 
 /** What the panel's agent section shows: which agents can run, the tabs a start would share and the conversations. */
@@ -98,6 +103,7 @@ export type PanelRequest =
   | { type: 'panel.shareTargets'; tabId?: number }
   | { type: 'panel.shareTab'; sessionId: string; tabId?: number }
   | { type: 'panel.unshareTab'; sessionId: string; tabId?: number }
+  | { type: 'panel.ownerUse'; tabId?: number; using: boolean }
   | { type: 'panel.decide'; promptId: string; decision: PermissionDecision }
   /** The owner's value for a `fill` with `secret`: it goes into the page from here and to nothing else. */
   | { type: 'panel.secretFill'; requestId: string; value: string }
@@ -172,6 +178,11 @@ export async function handlePanelRequest(
     await claimStore.forgetTab(request.sessionId, tab.id);
     return { ok: true };
   }
+  if (request.type === 'panel.ownerUse') {
+    const tab = await panelTab(request.tabId);
+    await setOwnerUsing(tab.id, request.using);
+    return { ok: true };
+  }
   if (request.type === 'panel.decide') {
     await permissionPrompts.decide(request.promptId, request.decision);
     return { ok: true };
@@ -189,11 +200,12 @@ export async function handlePanelRequest(
 }
 
 async function panelState(tabId: number | undefined): Promise<PanelState> {
-  const [sessions, pending, sites, currentTab] = await Promise.all([
+  const [sessions, pending, sites, currentTab, ownerUsing] = await Promise.all([
     sessionStore.list(),
     Promise.resolve(permissionPrompts.list()),
     siteStore.list(),
     panelTab(tabId).catch(() => undefined),
+    ownerUsingTabs(),
   ]);
   let visibleSites = sites;
   if (currentTab !== undefined) {
@@ -204,7 +216,24 @@ async function panelState(tabId: number | undefined): Promise<PanelState> {
     }
   }
   const tabThread = currentTab === undefined ? undefined : await threadOnTab(currentTab.id, sessions).catch(() => undefined);
-  return { sessions, pending, secrets: secretRequests.list(), sites: visibleSites, currentTab, autoAllowed: permissionPrompts.autoAllowed(), ...(tabThread === undefined ? {} : { tabThread }) };
+  const currentTabHeld = currentTab !== undefined && (tabThread !== undefined || (await heldBySession(currentTab.id, sessions)));
+  return {
+    sessions,
+    pending,
+    secrets: secretRequests.list(),
+    sites: visibleSites,
+    currentTab,
+    autoAllowed: permissionPrompts.autoAllowed(),
+    ownerUsing,
+    ...(currentTabHeld ? { currentTabHeld } : {}),
+    ...(tabThread === undefined ? {} : { tabThread }),
+  };
+}
+
+/** Whether any agent session can use the tab: one the owner shared with it, or one in its tab group. */
+async function heldBySession(tabId: number, sessions: StoredSession[]): Promise<boolean> {
+  const tab = await chrome.tabs.get(tabId).catch(() => undefined);
+  return tab !== undefined && sessions.some((session) => canSessionUseTab(session, tab));
 }
 
 /** The thread whose session can use this tab, or whose conversation the owner shared it with. */
@@ -424,6 +453,11 @@ function parsePanelRequest(value: unknown): PanelRequest {
   }
   if (candidate.type === 'panel.agentRemoveTab' && typeof candidate.id === 'string' && Number.isInteger(candidate.tabId)) {
     return { type: 'panel.agentRemoveTab', id: candidate.id, tabId: candidate.tabId as number };
+  }
+  if (candidate.type === 'panel.ownerUse' && typeof candidate.using === 'boolean') {
+    return Number.isInteger(candidate.tabId)
+      ? { type: 'panel.ownerUse', tabId: candidate.tabId as number, using: candidate.using }
+      : { type: 'panel.ownerUse', using: candidate.using };
   }
   if (
     candidate.type === 'panel.decide' &&

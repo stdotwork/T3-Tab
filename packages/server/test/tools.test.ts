@@ -54,6 +54,18 @@ describe('tabs tool', () => {
     ]);
   });
 
+  it('marks a tab the owner is using in the list', async () => {
+    const owned: TabInfo = { id: 7, title: 'Mail', url: 'http://mail.test/', active: true, ownerUsing: true };
+    const hidden: TabInfo = { id: 8, title: '', url: 'http://other.test', active: false, needsApproval: true, ownerUsing: true };
+    const link = fakeBrowser({ 'tabs.list': () => ({ tabs: [owned, hidden, second] }) });
+    expect(await runTool(link, SESSION, 'tabs', {})).toEqual([
+      {
+        type: 'text',
+        text: '7 [current] [owner using] Mail — http://mail.test/\n8 [owner using] [needs approval] http://other.test\n9 Second — http://localhost/b',
+      },
+    ]);
+  });
+
   it('shows only the origin and that approval is needed for a tab the session has not approved', async () => {
     const hidden: TabInfo = { id: 7, title: '', url: 'http://mail.test', active: true, needsApproval: true };
     const link = fakeBrowser({

@@ -48,11 +48,15 @@ export interface LiveState {
   sessions: StoredSession[];
   autoAllowed: AutoAllowed[];
   conversations: AgentConversation[];
+  /** An agent session or a conversation holds this panel's tab, so the owner can mark it as theirs. */
+  currentTabHeld: boolean;
+  /** The tabs the owner marked as theirs: agents may read them, not act on or move them, until handed back. */
+  ownerUsing: number[];
   /** Goes up whenever the worker or its stored state says something changed, for views that fetch on change. */
   changes: number;
 }
 
-let live: LiveState = { loaded: false, helper: { connected: false }, prompts: [], secrets: [], sites: [], sessions: [], autoAllowed: [], conversations: [], changes: 0 };
+let live: LiveState = { loaded: false, helper: { connected: false }, prompts: [], secrets: [], sites: [], sessions: [], autoAllowed: [], conversations: [], currentTabHeld: false, ownerUsing: [], changes: 0 };
 const listeners = new Set<() => void>();
 
 const same = (left: unknown, right: unknown): boolean => left === right || JSON.stringify(left) === JSON.stringify(right);
@@ -71,13 +75,36 @@ export const fixedTabId = fixedTab === null || !Number.isInteger(Number(fixedTab
 /** The end-to-end run draws the panel from state it supplies, so no poll overwrites it. */
 export const headlessRender = params.get('headless') === '1';
 
+/** What `panel.state` answers, as far as the live state takes it. */
+interface PanelStateReply {
+  currentTab?: PanelTab;
+  pending: PermissionPrompt[];
+  secrets?: SecretRequest[];
+  sites: StoredSitePermission[];
+  sessions?: StoredSession[];
+  autoAllowed?: AutoAllowed[];
+  currentTabHeld?: boolean;
+  ownerUsing?: number[];
+}
+
+/** Whether the panel's tab is held, and which tabs the owner is using; a worker of an earlier build sends neither. */
+function ownerUseOf(state: PanelStateReply): Pick<LiveState, 'currentTabHeld' | 'ownerUsing'> {
+  return { currentTabHeld: state.currentTabHeld === true, ownerUsing: (state.ownerUsing ?? []).filter((id) => Number.isInteger(id)) };
+}
+
+/** Marks the panel's tab as the owner's, or hands it back, and shows the answer at once. */
+export async function setOwnerUsing(tabId: number, using: boolean): Promise<void> {
+  await panel({ type: 'panel.ownerUse', tabId, using });
+  await refreshPanelState();
+}
+
 async function refreshPanelState(): Promise<void> {
   try {
-    const state = await panel<{ currentTab?: PanelTab; tabThread?: TabThread; pending: PermissionPrompt[]; secrets?: SecretRequest[]; sites: StoredSitePermission[]; sessions?: StoredSession[]; autoAllowed?: AutoAllowed[] }>({
+    const state = await panel<PanelStateReply & { tabThread?: TabThread }>({
       type: 'panel.state',
       ...(fixedTabId === undefined ? {} : { tabId: fixedTabId }),
     });
-    const next: Partial<LiveState> = { prompts: state.pending, secrets: state.secrets ?? [], sites: state.sites, sessions: state.sessions ?? [], autoAllowed: state.autoAllowed ?? [], tabLoaded: true };
+    const next: Partial<LiveState> = { ...ownerUseOf(state), prompts: state.pending, secrets: state.secrets ?? [], sites: state.sites, sessions: state.sessions ?? [], autoAllowed: state.autoAllowed ?? [], tabLoaded: true };
     if (state.currentTab !== undefined) next.currentTab = state.currentTab;
     if (state.tabThread !== undefined) next.tabThread = state.tabThread;
     merge(next);
@@ -291,8 +318,8 @@ export async function refreshRunsNow(): Promise<void> {
   if (started) schedulePolls();
 }
 
-export function applyHeadlessState(state: { currentTab?: PanelTab; pending: PermissionPrompt[]; secrets?: SecretRequest[]; sites: StoredSitePermission[]; sessions?: StoredSession[]; autoAllowed?: AutoAllowed[]; helper?: HelperState; setup?: SetupState | null }): void {
-  const next: Partial<LiveState> = { prompts: state.pending, secrets: state.secrets ?? [], sites: state.sites, sessions: state.sessions ?? [], autoAllowed: state.autoAllowed ?? [], loaded: true, tabLoaded: true };
+export function applyHeadlessState(state: PanelStateReply & { helper?: HelperState; setup?: SetupState | null }): void {
+  const next: Partial<LiveState> = { ...ownerUseOf(state), prompts: state.pending, secrets: state.secrets ?? [], sites: state.sites, sessions: state.sessions ?? [], autoAllowed: state.autoAllowed ?? [], loaded: true, tabLoaded: true };
   if (state.currentTab !== undefined) next.currentTab = state.currentTab;
   // The harness reads this state from a worker that is linked to the helper, so the helper counts as connected unless the
   // state says otherwise (as it does to draw the setup card).

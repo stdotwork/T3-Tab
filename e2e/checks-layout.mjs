@@ -19,6 +19,8 @@
 // - the new-thread screen's setup card (helper missing) or Connect row (T3 Code running, not connected) is not in the
 //   composer's column above it and below the heading, cuts off any of its content, is over 260 px tall, or, for the
 //   Connect row, is more than one line or 42 px;
+// - the owner's "I'm using this tab" control (and "Hand back") is not one whole line of a tab chip's height with its
+//   icon and words on one centre line, or a chip or a chip's note runs out of the row of tab chips (`ownerChipProblems`);
 // - the new-thread heading sits at different heights on the states it walks at one width and scheme (direct, a draft
 //   that wraps, the setup card with and without a draft, the Connect row, T3 with no project, with a project, with its
 //   picker open and reconnecting with the banner) by more than 1 px, or asks anything but T3's two questions: "What
@@ -364,6 +366,65 @@ async function setupCardProblems(page, where, kinds) {
   return out;
 }
 
+/** The height of a tab chip, which the owner's "I'm using this tab" control shares. */
+const CHIP_HEIGHT = 24;
+
+/**
+ * The owner's "I'm using this tab" control, in the composer's row of tab chips: there, saying `label`, one line of
+ * CHIP_HEIGHT px like the chips beside it, its words whole and its icon and words on one centre line, inside the row's
+ * column; and every chip's small note ("next message", "You're using this") whole and inside its chip.
+ */
+export async function ownerChipProblems(page, where, label) {
+  await page.evaluate(installInkSource());
+  const found = await page.evaluate(() => {
+    const row = document.querySelector('.composer-chips');
+    if (row === null) return null;
+    const style = getComputedStyle(row);
+    const box = row.getBoundingClientRect();
+    const inner = { left: box.left + Number.parseFloat(style.paddingLeft), right: box.right - Number.parseFloat(style.paddingRight) };
+    const control = row.querySelector('.owner-use');
+    const chips = [...row.children].map((chip) => {
+      const rect = chip.getBoundingClientRect();
+      return { name: chip.textContent, height: Math.round(rect.height * 10) / 10, left: rect.left, right: rect.right };
+    });
+    const notes = [...row.querySelectorAll('.tab-chip small')].map((note) => {
+      const rect = note.getBoundingClientRect();
+      const chip = note.closest('.tab-chip').getBoundingClientRect();
+      return { text: note.textContent, cut: note.scrollWidth > note.clientWidth + 1, outside: rect.left < chip.left - 0.5 || rect.right > chip.right + 0.5 };
+    });
+    if (control === null) return { inner, chips, notes, control: null };
+    const words = control.querySelector('span');
+    const icon = window.__ink(control.querySelector('svg'));
+    const text = window.__ink(words);
+    return {
+      inner,
+      chips,
+      notes,
+      control: {
+        label: words.textContent,
+        pressed: control.getAttribute('aria-pressed'),
+        lines: words.getClientRects().length,
+        cut: words.scrollWidth > words.clientWidth + 1 || control.scrollWidth > control.clientWidth + 1,
+        centres: icon === null || text === null ? null : [(icon.top + icon.bottom) / 2, (text.top + text.bottom) / 2],
+      },
+    };
+  });
+  if (found === null) return [`${where}: no row of tab chips`];
+  const out = [];
+  if (found.control === null) return [`${where}: no "${label}" control among the tab chips`];
+  const { control } = found;
+  if (control.label !== label) out.push(`${where}: the owner's control says "${control.label}", expected "${label}"`);
+  if (control.pressed !== String(label === 'Hand back')) out.push(`${where}: the owner's control has aria-pressed ${control.pressed}`);
+  if (control.lines !== 1 || control.cut) out.push(`${where}: "${control.label}" is not one whole line`);
+  if (control.centres !== null && Math.abs(control.centres[0] - control.centres[1]) > TOLERANCE) out.push(`${where}: "${control.label}" icon and words off one centre line (${control.centres.map(fixed).join(' / ')})`);
+  for (const chip of found.chips) {
+    if (Math.abs(chip.height - CHIP_HEIGHT) > TOLERANCE) out.push(`${where}: the chip "${chip.name}" is ${fixed(chip.height)} px tall, not ${CHIP_HEIGHT}`);
+    if (chip.left < found.inner.left - 0.5 || chip.right > found.inner.right + 0.5) out.push(`${where}: the chip "${chip.name}" runs past the row (${fixed(chip.left)}–${fixed(chip.right)}, row ${fixed(found.inner.left)}–${fixed(found.inner.right)})`);
+  }
+  for (const note of found.notes) if (note.cut || note.outside) out.push(`${where}: the note "${note.text}" is cut off or outside its chip`);
+  return out;
+}
+
 /**
  * The new-thread heading as it stood on each walked screen, per width and scheme: every one must be at one height, and ask
  * the question for its state (`expect.heading`).
@@ -522,6 +583,10 @@ async function checkScreen(page, screen, shotsDir, bars, expect, headings, codeC
         failures.push(...code.out);
         (codeColours[scheme] ??= new Set()).add(code.colours);
         measured += 3;
+      }
+      if (expect?.ownerChip !== undefined) {
+        failures.push(...(await ownerChipProblems(page, `${screen} @${width} ${scheme}`, expect.ownerChip)));
+        measured += 1;
       }
       if (shotsDir !== undefined) await page.screenshot({ path: join(shotsDir, `layout-${screen}-${width}-${scheme}.png`), animations: 'disabled' });
     }
@@ -793,9 +858,9 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   });
   await page.locator('.composer-row .send-btn.stop').waitFor();
   // Turned off, the current tab's chip is a button that looks like one: the chip's outline, not a line of grey text.
-  const shareChip = page.locator('.composer-chips .tab-chip').first();
+  const shareChip = page.locator('.composer-chips .tab-chip:not(.owner-use)').first();
   if ((await shareChip.count()) > 0 && !(await shareChip.evaluate((chip) => chip.classList.contains('off')))) await shareChip.getByRole('button').click();
-  const offChip = page.locator('.composer-chips button.tab-chip.off');
+  const offChip = page.locator('.composer-chips button.tab-chip.off:not(.owner-use)');
   await offChip.waitFor();
   const outline = await offChip.evaluate((chip) => getComputedStyle(chip).boxShadow);
   assert(outline !== 'none' && /inset/.test(outline), `"Share this tab" has no outline: ${outline}`);
@@ -884,6 +949,18 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
     // A click is the owner's own: its failure shows the error.
     await connectButton.click();
     await panelPage.locator('.setup-card.connect-row .problem').waitFor();
+    // A tab an agent holds: the owner's "I'm using this tab" beside the tab chip, then, marked, "Hand back". A long title
+    // fills the row, so the control has to keep its line beside or under the chip.
+    const held = { id: 4242, title: 'Cable Shop – USB-C cables, braided and basic, every length in stock', url: 'http://127.0.0.1:41889/' };
+    await render({ helper: { connected: true }, setup: null, currentTab: held, currentTabHeld: true, ownerUsing: [] });
+    await panelPage.locator('.composer-chips .owner-use').filter({ hasText: "I'm using this tab" }).waitFor();
+    await runOn('home-owner-control', { ownerChip: "I'm using this tab", heading: WORK_ON });
+    await render({ helper: { connected: true }, setup: null, currentTab: held, currentTabHeld: true, ownerUsing: [held.id] });
+    await panelPage.locator('.composer-chips .owner-use').filter({ hasText: 'Hand back' }).waitFor();
+    await runOn('home-owner-using', { ownerChip: 'Hand back', heading: WORK_ON });
+    // Nothing holds the tab: no control.
+    await render({ helper: { connected: true }, setup: null, currentTab: held, currentTabHeld: false, ownerUsing: [] });
+    await panelPage.locator('.composer-chips .owner-use').waitFor({ state: 'detached' });
     await render({ helper: { connected: true }, setup: null });
   }
 

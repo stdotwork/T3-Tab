@@ -15,6 +15,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 import { initCdp } from '../src/cdp';
 import { handleDaemonReply, noteDaemonClose, noteDaemonProblem, noteSocketClosed, setDaemonConnector, setDaemonSocket } from '../src/daemon-link';
 import { forgetClosedTab, loadOpenerTrees, noteOpenedTab, replaceTreeTab } from '../src/opened-tabs';
+import { forgetOwnerUse, replaceOwnerUseTab } from '../src/owner-use';
 import { forgetOwnerFilled } from '../src/page';
 import { handlePanelRequest } from '../src/panel';
 import { isSidePanelSender } from '../src/panel-security';
@@ -177,6 +178,7 @@ export default defineBackground(() => {
   chrome.tabs.onRemoved.addListener((tabId) => forgetSecrets(tabId));
   chrome.tabs.onRemoved.addListener((tabId) => forgetOwnerFilled(tabId));
   chrome.tabs.onRemoved.addListener((tabId) => forgetClosedTab(tabId));
+  chrome.tabs.onRemoved.addListener((tabId) => void forgetOwnerUse(tabId).catch(() => undefined));
   // After the listener above, so a tab that closes while the stored trees load is not added.
   void loadOpenerTrees();
   chrome.tabs.onRemoved.addListener((tabId) => void forgetPanelTab(tabId).catch(() => undefined));
@@ -184,6 +186,8 @@ export default defineBackground(() => {
   chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
     replaceTreeTab(addedTabId, removedTabId);
     replaceSecretsTab(addedTabId, removedTabId);
+    // The owner sees one tab: a mark on the one swapped out stays on the one that took its place.
+    void replaceOwnerUseTab(addedTabId, removedTabId).catch(() => undefined);
   });
   // A form sent into a tab of a tree of openers can have put any of the tree's secret values in the page it loaded.
   chrome.webNavigation.onCommitted.addListener((details) => noteCommitted(details));

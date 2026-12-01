@@ -21,6 +21,7 @@ import { originOf } from './permissions';
 import { scrollWithWheel } from './scroll';
 import { rememberSecrets, scrubKnown, scrubReported } from './secret-text';
 import type { StoredSession } from './sessions';
+import { assertNotOwnerUsing, OwnerUsingError } from './owner-use';
 import { isHttp, loadFailure, resolveSessionTab } from './tabs';
 import { settlePage, sleep } from './settle';
 
@@ -106,6 +107,8 @@ export async function actOnPage(
       activeSession = await reloadSession();
       await assertActAccess(activeSession, tabId, expectedOrigin);
     } catch (error) {
+      // The page is where it was, and the owner took the tab: the next step's own check stops the batch there.
+      if (error instanceof OwnerUsingError) return;
       throw new Error(
         `Step ${stepNumber} (${action}) left the page outside the approved session origin: ${messageOf(error)}`,
       );
@@ -166,6 +169,8 @@ export async function actOnPage(
       const askable = documentEpoch(tabId) === expectedEpoch && backendIds[index] !== undefined && backendIds[index] !== null;
       if ('fill' in step && 'secret' in step.fill && openDialog(tabId) === undefined && askable) {
         if (askSecret === undefined) throw new Error('The owner cannot be asked for this value');
+        // A tab the owner took while the batch ran: the step stops here, without asking them for a value.
+        await assertNotOwnerUsing(tabId);
         secretValue = await askSecret(index);
         // Remembered before it is typed, so the page's reads, title and address hide it whatever happens next.
         rememberSecrets(tabId, [secretValue]);
@@ -344,6 +349,8 @@ async function assertActAccess(session: StoredSession, tabId: number, expectedOr
       `The page moved from ${expectedOrigin} to ${actual ?? 'an unknown origin'}. Read the new page and approve it before acting there.`,
     );
   }
+  // The owner took the tab while the batch ran: it stops at its next step.
+  await assertNotOwnerUsing(tabId);
 }
 
 async function runElementStep(tabId: number, step: ActStep, backendId: number, ref: string): Promise<void> {

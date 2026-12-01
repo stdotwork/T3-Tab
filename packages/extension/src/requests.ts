@@ -16,6 +16,7 @@ import { ensureAttached, setRecoveryOrigin } from './cdp';
 import { evaluatePage } from './evaluate';
 import { openedMark, openedSince, type OpenedTab } from './opened-tabs';
 import { readPage } from './page';
+import { assertNotOwnerUsing } from './owner-use';
 import { originOf, promptAddress, restrictedPageError, type AuthorizeResult, type PromptTab } from './permissions';
 import { claimStore, permissionPrompts, secretRequests, sessionStore, siteStore } from './runtime';
 import { captureViewport } from './screenshot';
@@ -127,6 +128,8 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
     }
     case 'page.act': {
       let tab = await resolveSessionTab(session, request.params.tab);
+      // The owner is working in this tab: refused at once, before anyone is asked.
+      await assertNotOwnerUsing(tab.id ?? -1);
       const origin = tabOrigin(tab);
       await sessionStore.observeTabOrigin(tab.id ?? -1, origin);
       // What the batch does, as the MCP server described it from its own redacted read, for the prompt to name; only when
@@ -139,6 +142,8 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
       tab = await resolveSessionTab(currentSession, tab.id);
       assertSameOrigin(tab, origin);
       const tabId = tab.id ?? -1;
+      // Again after the wait: the owner may have taken the tab while the prompt was open. Each step checks it too.
+      await assertNotOwnerUsing(tabId);
       const mark = openedMark();
       const page = await actOnPage(
         currentSession,
@@ -160,6 +165,7 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
     }
     case 'page.eval': {
       let tab = await resolveSessionTab(session, request.params.tab);
+      await assertNotOwnerUsing(tab.id ?? -1);
       const origin = tabOrigin(tab);
       await sessionStore.observeTabOrigin(tab.id ?? -1, origin);
       const pass = await permissionPrompts.authorize(origin, 'run_js', session, promptTab(tab));
@@ -168,6 +174,7 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
       const currentSession = await registeredSession(session);
       tab = await resolveSessionTab(currentSession, tab.id);
       assertSameOrigin(tab, origin);
+      await assertNotOwnerUsing(tab.id ?? -1);
       return await evaluatePage(currentSession, tab.id, request.params.expression, origin, async () =>
         await registeredSession(session),
       );
@@ -404,6 +411,8 @@ async function navigateTab(
   }
   const tab = await resolveSessionTab(session, params.tab);
   const tabId = tab.id ?? -1;
+  // A load that moves a tab the owner is working in is refused at once, before anyone is asked.
+  await assertNotOwnerUsing(tabId);
   const origin = tabOrigin(tab);
   await sessionStore.observeTabOrigin(tabId, origin);
   const approved = await sessionStore.hasApprovedOrigin(session.id, tabId, origin);
@@ -428,6 +437,7 @@ async function navigateTab(
   const current = await resolveSessionTab(await registeredSession(session), tabId);
   // Only a move from the page that was asked about: the tab may have gone elsewhere while the prompt waited.
   assertSameOrigin(current, origin);
+  await assertNotOwnerUsing(tabId);
   let landing: Landing;
   if (action === 'goto') landing = await loadAddress(tabId, url);
   else if (action === 'reload') landing = await reloadTab(tabId, current.url ?? url);

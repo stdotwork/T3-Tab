@@ -154,6 +154,10 @@ ul { list-style: none; margin: 0; padding: 0; }
 .tab-chip.off:not(.static) { padding: 0 8px 0 6px; box-shadow: inset 0 0 0 1px var(--line); }
 .tab-chip.off.static { cursor: default; }
 .tab-chip.off:not(.static):hover { color: var(--fg); background: var(--hover); }
+/* I'm using this tab: off, the outlined button above; on, filled like a held tab, with Hand back. */
+.tab-chip.owner-use { flex: none; white-space: nowrap; }
+.tab-chip.owner-use.on { padding: 0 8px 0 6px; }
+.tab-chip.owner-use.on:hover { background: color-mix(in srgb, var(--app-theme-accent-surface) 88%, var(--fg)); }
 
 .picker { position: relative; min-width: 0; }
 /* Its logo and words share the row's centre line (useInkAlign). */

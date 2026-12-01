@@ -78,6 +78,7 @@ const PAGES = {
   '/contained': '<!doctype html><html><head><title>Contained</title></head><body><div style="height:6000px">tall page</div><div id="box" style="position:fixed;inset:0;overflow:auto;overscroll-behavior:contain"><div style="height:3000px">long content</div></div><script>box.scrollTop = box.scrollHeight</script></body></html>',
   '/inner': '<!doctype html><html><head><title>Inner</title><style>html,body{margin:0;overflow:hidden}</style></head><body><div id="box" style="position:fixed;inset:0;overflow:auto"><div style="height:6000px">inner scroller</div></div></body></html>',
   '/two': page('Two', '<p>second</p>'),
+  '/count': page('Count', '<button onclick="fetch(\'/pressed\'); n.textContent = Number(n.textContent) + 1">Count</button><p id="n">0</p>'),
 };
 
 export async function checkAgentTools() {
@@ -748,6 +749,66 @@ export async function checkAgentTools() {
       const full = await call('read', { tab, full: true });
       assert(full.text.includes('link "Item 200"') && !full.text.includes('Outline of a long page'), `a full read of the long page: ${full.text.slice(-400)}`);
       await closeTab(tab);
+    });
+
+    await check('a tab the owner is using refuses act, run_js and loads, still reads, and a running batch stops at its next step', async () => {
+      const { tab, text: loaded } = await openAllowedPage('/count');
+      const button = refFor(loaded, 'button "Count"');
+      const ownerUse = (using) => browser.panel({ type: 'panel.ownerUse', tabId: tab, using });
+      const line = `The owner is using tab ${tab}; ask them to hand it back, or work in another tab.`;
+      const panelState = await browser.panel({ type: 'panel.state', tabId: tab });
+      assert(panelState.currentTabHeld === true, `the panel does not see the session's tab as held: ${JSON.stringify(panelState.currentTabHeld)}`);
+      await ownerUse(true);
+      assert((await browser.panel({ type: 'panel.state', tabId: tab })).ownerUsing.includes(tab), 'the panel does not report the mark');
+      const before = hits.allowed.length;
+      for (const [name, args] of [
+        ['act', { tab, steps: [{ action: 'click', ref: button }] }],
+        ['run_js', { tab, expression: 'document.title' }],
+        ['tabs', { action: 'goto', tab, url: `${urls.allowed}/one` }],
+        ['tabs', { action: 'reload', tab }],
+        ['tabs', { action: 'back', tab }],
+      ]) {
+        const refused = await call(name, args);
+        assert(refused.error && refused.text === line, `${name} ${args.action ?? ''} on a tab the owner is using: ${refused.text}`);
+      }
+      assert((await pending()).length === 0, 'a refused call asked the owner');
+      assert(hits.allowed.length === before, `a refused call reached the site: ${hits.allowed.slice(before).join(' ')}`);
+      const read = await call('read', { tab, find: 'Count' });
+      assert(!read.error && read.text.includes('button "Count"'), `read on a tab the owner is using: ${read.text}`);
+      const shot = await call('screenshot', { tab });
+      assert(shot.content.some((item) => item.type === 'image'), `screenshot on a tab the owner is using: ${shot.text}`);
+      const list = await call('tabs', {});
+      assert(new RegExp(`^${tab}( \\[current\\])? \\[owner using\\] Count — `, 'm').test(list.text), `the list does not mark the tab: ${list.text}`);
+      const counted = await call('run_js', { tab, expression: 'n.textContent' });
+      assert(counted.text === line, `run_js ran: ${counted.text}`);
+
+      // Handed back, the agent acts again; then a batch that is running when the owner takes the tab stops at its next step.
+      await ownerUse(false);
+      const listed = await call('tabs', {});
+      assert(!listed.text.includes('[owner using]'), `the mark stayed after hand back: ${listed.text}`);
+      const acted = await call('act', { tab, steps: [{ action: 'click', ref: button }] });
+      assert(!acted.error && acted.text.includes('"1"'), `act after hand back: ${acted.text}`);
+      const presses = () => hits.allowed.filter((path) => path === '/pressed').length;
+      const pressed = presses();
+      const batch = call('act', { tab, steps: [{ action: 'click', ref: button }, { action: 'wait', ms: 3000 }, { action: 'click', ref: button }] });
+      for (let attempt = 0; attempt < 100 && presses() === pressed; attempt += 1) await sleep(20);
+      assert(presses() === pressed + 1, 'the first click of the batch did not reach the page');
+      await ownerUse(true);
+      const stopped = await batch;
+      assert(stopped.text.includes(`Step 3 (click) failed: ${line}`), `the running batch did not stop at its next step: ${stopped.text}`);
+      assert(stopped.text.includes('"2"') && presses() === pressed + 1, `the batch clicked after the owner took the tab: ${stopped.text}`);
+      await ownerUse(false);
+      const again = await call('run_js', { tab, expression: 'n.textContent' });
+      assert(again.text === '"2"', `run_js after hand back: ${again.text}`);
+      // The mark goes with the tab.
+      await ownerUse(true);
+      await closeTab(tab);
+      let marks = [tab];
+      for (let attempt = 0; attempt < 50 && marks.includes(tab); attempt += 1) {
+        await sleep(20);
+        marks = (await browser.panel({ type: 'panel.state' })).ownerUsing;
+      }
+      assert(!marks.includes(tab), `a closed tab kept its mark: ${JSON.stringify(marks)}`);
     });
 
     await check('depth marks elements with more inside', async () => {
