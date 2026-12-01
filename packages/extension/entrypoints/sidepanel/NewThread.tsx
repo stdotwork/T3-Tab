@@ -2,13 +2,14 @@ import type { AgentConversation } from '@t3-tab/protocol';
 import { Check, FolderPlus, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
-import { Composer, dictateInto, ModelPicker, OwnerUseChip, TabChip, useComposerAttachments } from './Composer';
+import { Composer, dictateInto, ModelPicker, OwnerUseChip, TabChip, useComposerAttachments, useElementPicks } from './Composer';
 import { useDictation } from './Dictation';
 import { askerName, Banner, bindClaim, TopBar, useCatalog, useNeedsOwner, withdrawClaim, type Screen } from './Frame';
 import { ApprovalStack } from './Approval';
 import { promptCardId, PromptCards, secretCardId } from './PromptCards';
 import { errorText, panel } from './lib/api';
 import { resolveChoice, selectionFor, type Choice } from './lib/catalog';
+import { directElementsText, elementFiles, elementImages, t3Context, t3References } from './lib/element-context';
 import { DEFAULT_PROJECT_KEY, NO_PROJECT, pickableProjects, resolveProject } from './lib/new-thread';
 import { refreshRunsNow, setOwnerUsing, useShareTargets, useStored, useTabStored, type LiveState } from './lib/store';
 import { useT3Connect } from './lib/t3-connect';
@@ -172,6 +173,7 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  const [pickProblem, setPickProblem] = useState<string>();
   const choice = resolveChoice(catalog.providers, savedChoice);
   const projects = pickableProjects(state.projects, state.scratchRoot);
   const noProject = state.scratchRoot !== undefined;
@@ -200,6 +202,7 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
   useSteadyHero(hero, dock);
   const target = useMemo(() => (catalog.source === 't3' ? ({ kind: 't3' } as const) : ({ kind: 'direct', agent: provider?.name ?? 'this agent' } as const)), [catalog.source, provider?.name]);
   const attachments = useComposerAttachments(target);
+  const picks = useElementPicks(live, setPickProblem);
   const dictation = useDictation(state, (spoken) => setText(dictateInto(latestText.current, spoken)), setNotice);
   // T3's two questions: what to work on with no project, what to build in one. A direct run has no project, so it asks
   // what T3 asks then, and the first screen keeps its question when T3 connects (a new tab starts in no project).
@@ -220,7 +223,7 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
         if (projectId === undefined) throw new Error('Choose a project first.');
         let code: string | undefined;
         let note = '';
-        if (shareTab && shareable) {
+        if ((shareTab || picks.items.length > 0) && shareable) {
           const claim = await panel<{ code: string; note: string }>({ type: 'panel.t3Claim', tabId: tab.id });
           code = claim.code;
           note = claim.note;
@@ -228,8 +231,8 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
         let threadId: string;
         let uploaded: Awaited<ReturnType<typeof attachments.forT3>> = [];
         try {
-          uploaded = await attachments.forT3();
-          threadId = await t3.launchThread({ projectId, model: selectionFor(choice), runtimeMode, text: `${message}${note}`, attachments: uploaded });
+          uploaded = await attachments.forT3(elementFiles(picks.items));
+          threadId = await t3.launchThread({ projectId, model: selectionFor(choice), runtimeMode, text: `${message}${t3References(picks.items)}${note}`, attachments: uploaded, context: t3Context(picks.items) });
         } catch (failure) {
           for (const attachment of uploaded) await t3.discardAttachment(attachment.id);
           if (code !== undefined) await withdrawClaim(code);
@@ -238,21 +241,23 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
         if (code !== undefined) await bindClaim(code, threadId);
         setText('');
         attachments.clear();
+        picks.clear();
         onOpen({ name: 'thread', id: threadId, source: 't3' });
       } else {
-        const images = await attachments.forDirect();
+        const images = [...(await attachments.forDirect()), ...elementImages(picks.items)];
         const { conversation } = await panel<{ conversation: AgentConversation }>({
           type: 'panel.agentStart',
           via: choice.provider,
-          message,
+          message: `${message}${directElementsText(picks.items)}`,
           ...(folder === '' ? {} : { project: folder }),
           ...(choice.model === '' ? {} : { model: choice.model }),
           ...(tab === undefined ? {} : { tabId: tab.id }),
-          ...(shareTab && shareable ? {} : { noTabs: true }),
+          ...((shareTab || picks.items.length > 0) && shareable ? {} : { noTabs: true }),
           ...(images.length === 0 ? {} : { images }),
         });
         setText('');
         attachments.clear();
+        picks.clear();
         await refreshRunsNow();
         onOpen({ name: 'thread', id: conversation.id, source: 'direct' });
       }
@@ -316,7 +321,8 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
           }
           attachments={attachments}
           dictation={dictation}
-          notice={notice}
+          notice={notice ?? pickProblem}
+          pick={picks}
         />
       </div>
     </div>

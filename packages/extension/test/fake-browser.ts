@@ -135,6 +135,11 @@ export class FakeBrowser {
     this.emit(tabId, 'Page.javascriptDialogOpening', { type: 'alert', message, url: this.mustTab(tabId).url, defaultPrompt: '' });
   }
 
+  /** Any other event the debugger reports for the tab, such as the element picker's. */
+  event(tabId: number, method: string, params: unknown): void {
+    this.emit(tabId, method, params);
+  }
+
   /** A network request the page started, as the debugger reports it. */
   request(tabId: number): void {
     this.emit(tabId, 'Network.requestWillBeSent', { type: 'XHR', loaderId: 'x', request: { method: 'GET' } });

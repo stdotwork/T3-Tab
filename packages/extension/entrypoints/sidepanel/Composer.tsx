@@ -1,12 +1,18 @@
 import type { AgentImage } from '@t3-tab/protocol';
-import { Check, ChevronUp, FileText, Globe, Hand, Lock, Paperclip, PenLine, Plus, Search, ShieldCheck, ShieldOff, X } from 'lucide-react';
+import { Check, ChevronUp, FileText, Globe, Hand, Lock, MousePointerSquareDashed, Paperclip, PenLine, Plus, Search, ShieldCheck, ShieldOff, SquareDashedMousePointer, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+import type { PickState } from '../../src/element-pick';
+import { PICK_PORT } from '../../src/pick-port';
+
 import { MicButton, type Dictation } from './Dictation';
+import { errorText, panel } from './lib/api';
 import { acceptFor, attachmentProblems, draftAttachment, fileBase64, transferFiles, type AttachmentTarget, type DraftAttachment } from './lib/attachments';
 import { choiceLabel, isModelName, reasoningOption, RUNTIME_MODES, type Choice, type PickerProvider } from './lib/catalog';
+import { linkLabel, newElementKey, type DraftElement } from './lib/element-context';
 import { compactModelName } from './lib/model-short-name';
+import { refreshPanel, type LiveState } from './lib/store';
 import { t3, type ChatAttachment } from './lib/t3-client';
 import { insertDictation } from './lib/voice';
 import { GLYPH_STROKE, ICON, ProviderIcon, useDismiss, useInkAlign } from './ui';
@@ -369,6 +375,32 @@ function AttachmentChip({ attachment, problem, onRemove }: { attachment: DraftAt
   );
 }
 
+/** A picked element above the text: its crop, or a pointer, and its name; its lines as `read` prints them on hover. */
+function ElementChip({ draft, onRemove }: { draft: DraftElement; onRemove: () => void }): ReactNode {
+  const { element } = draft;
+  const image = element.image;
+  const label = linkLabel(element.label);
+  return (
+    <span className="file-chip element-chip" title={[label, ...element.lines, element.url].join('\n')} data-element-chip>
+      {image === undefined ? <MousePointerSquareDashed size={ICON.xs} aria-hidden="true" /> : <img src={`data:${image.mimeType};base64,${image.data}`} alt="" />}
+      <span className="file-chip-name">{label}</span>
+      <button type="button" aria-label={`Remove ${label}`} onClick={onRemove}>
+        <X size={ICON.xs} aria-hidden="true" />
+      </button>
+    </span>
+  );
+}
+
+/** "Pick element": the owner points at an element of this panel's tab, and the next message carries it. */
+export interface ComposerPick {
+  /** The tab shows a page an element can be picked on. */
+  available: boolean;
+  picking: boolean;
+  items: readonly DraftElement[];
+  onToggle: () => void;
+  onRemove: (key: string) => void;
+}
+
 export interface ComposerAttachments {
   items: readonly DraftAttachment[];
   /** Why an attachment cannot go with this message, by key. */
@@ -482,6 +514,7 @@ export function Composer({
   dictation,
   notice,
   waiting,
+  pick,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -501,6 +534,7 @@ export function Composer({
   notice?: string | undefined;
   /** What Send waits for, and the line on screen that says so (the setup card's), which Send points to while it waits. */
   waiting?: { text: string; describedBy: string } | undefined;
+  pick?: ComposerPick | undefined;
 }): ReactNode {
   const input = useRef<HTMLTextAreaElement>(null);
   // The paperclip's and send's ink sit the composer's inset from its edges, and every control's ink stands on one line.
@@ -514,7 +548,7 @@ export function Composer({
     element.style.height = `${Math.min(element.scrollHeight, 200)}px`;
   }, [value]);
   const problems = attachments?.problems.size ?? 0;
-  const canSend = value.trim() !== '' && busy !== true && problems === 0 && dictation?.phase !== 'finishing';
+  const canSend = value.trim() !== '' && busy !== true && pick?.picking !== true && problems === 0 && dictation?.phase !== 'finishing';
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
@@ -548,9 +582,10 @@ export function Composer({
           if (canSend) onSend();
         }}
       >
-        {chips || (attachments?.items.length ?? 0) > 0 ? (
+        {chips || (attachments?.items.length ?? 0) > 0 || (pick?.items.length ?? 0) > 0 ? (
           <div className="composer-chips">
             {chip}
+            {pick?.items.map((item) => <ElementChip key={item.key} draft={item} onRemove={() => pick.onRemove(item.key)} />)}
             {attachments?.items.map((item) => <AttachmentChip key={item.key} attachment={item} problem={attachments.problems.get(item.key)} onRemove={() => attachments.onRemove(item.key)} />)}
           </div>
         ) : null}
@@ -585,6 +620,20 @@ export function Composer({
                 }}
               />
             </>
+          )}
+          {pick === undefined ? null : (
+            <button
+              type="button"
+              className={pick.picking ? 'composer-icon active' : 'composer-icon'}
+              data-ink="box"
+              aria-label={pick.picking ? 'Stop picking' : 'Pick element'}
+              aria-pressed={pick.picking}
+              title={pick.picking ? 'Click an element in the page, or press Escape to stop' : pick.available ? 'Pick an element in this tab' : 'Elements can be picked on web pages only'}
+              disabled={!pick.available && !pick.picking}
+              onClick={pick.onToggle}
+            >
+              <SquareDashedMousePointer size={ICON.md} strokeWidth={GLYPH_STROKE} aria-hidden="true" />
+            </button>
           )}
           <span className="composer-spacer" />
           {picker}
@@ -621,7 +670,7 @@ export function dictateInto(value: string, text: string): string {
 }
 
 /** The composer's attached files for one draft, checked against what the agent it goes to can take. */
-export function useComposerAttachments(target: AttachmentTarget): ComposerAttachments & { clear: () => void; forT3: () => Promise<ChatAttachment[]>; forDirect: () => Promise<AgentImage[]> } {
+export function useComposerAttachments(target: AttachmentTarget): ComposerAttachments & { clear: () => void; forT3: (extra?: readonly File[]) => Promise<ChatAttachment[]>; forDirect: () => Promise<AgentImage[]> } {
   const [items, setItems] = useState<DraftAttachment[]>([]);
   const previews = useRef(new Set<string>());
   useEffect(() => {
@@ -664,10 +713,10 @@ export function useComposerAttachments(target: AttachmentTarget): ComposerAttach
         return [];
       }),
     /** Uploads each file to T3, as its own composer does before sending; a failure takes back what was uploaded. */
-    forT3: async () => {
+    forT3: async (extra = []) => {
       const uploaded: ChatAttachment[] = [];
       try {
-        for (const item of items) uploaded.push(await t3.uploadAttachment(item));
+        for (const item of [...items, ...extra.map((file) => draftAttachment(file, crypto.randomUUID()))]) uploaded.push(await t3.uploadAttachment(item));
       } catch (error) {
         for (const done of uploaded) await t3.discardAttachment(done.id);
         throw error;
@@ -675,5 +724,61 @@ export function useComposerAttachments(target: AttachmentTarget): ComposerAttach
       return uploaded;
     },
     forDirect: async () => await Promise.all(items.map(async (item) => ({ name: item.name, mimeType: item.mimeType, data: await fileBase64(item.file) }))),
+  };
+}
+
+/**
+ * The elements picked for one draft. The worker runs the browser's picker on the panel's tab and holds what it picked
+ * until this takes it; a port held open while picking lets the worker turn the picker off if the panel goes away.
+ */
+export function useElementPicks(live: LiveState, onProblem: (text: string | undefined) => void): ComposerPick & { clear: () => void } {
+  const [items, setItems] = useState<DraftElement[]>([]);
+  const tab = live.currentTab;
+  const picking = live.pick === 'picking' || live.pick === 'capturing';
+  const available = tab !== undefined && /^https?:/.test(tab.url);
+  const problem = useRef(onProblem);
+  problem.current = onProblem;
+  useEffect(() => {
+    if (tab === undefined || (live.pick !== 'picked' && live.pick !== 'failed')) return;
+    let active = true;
+    void panel<PickState>({ type: 'panel.pickTake', tabId: tab.id })
+      .then((state) => {
+        if (!active) return;
+        if (state.state === 'picked') setItems((current) => [...current, { key: newElementKey(), element: state.element }]);
+        if (state.state === 'failed') problem.current(state.error);
+      })
+      .catch(() => undefined)
+      .finally(() => void refreshPanel());
+    return () => {
+      active = false;
+    };
+  }, [live.pick, tab?.id]);
+  useEffect(() => {
+    if (!picking || tab === undefined) return;
+    const port = chrome.runtime?.connect?.({ name: `${PICK_PORT}${tab.id}` });
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      void panel({ type: 'panel.pickCancel', tabId: tab.id }).finally(() => void refreshPanel());
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      port?.disconnect();
+    };
+  }, [picking, tab?.id]);
+  return {
+    available,
+    picking,
+    items,
+    onToggle: () => {
+      if (tab === undefined) return;
+      problem.current(undefined);
+      void panel({ type: picking ? 'panel.pickCancel' : 'panel.pickStart', tabId: tab.id })
+        .catch((failure: unknown) => problem.current(errorText(failure)))
+        .finally(() => void refreshPanel());
+    },
+    onRemove: (key) => setItems((current) => current.filter((item) => item.key !== key)),
+    clear: () => setItems([]),
   };
 }

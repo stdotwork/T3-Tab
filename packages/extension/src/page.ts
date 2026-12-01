@@ -16,9 +16,17 @@ export async function readPage(
 ): Promise<PageReadResult> {
   const initial = await resolveSessionTab(session, tab);
   const tabId = initial.id ?? -1;
+  return await readTab(tabId, expectedOrigin, async () => await resolveSessionTab(await reloadSession(), tabId));
+}
+
+/**
+ * Reads a tab's page as `read` does, redacted, for the origin given; `currentTab` gives the tab as it is now, through
+ * whatever check the caller makes (a session's membership, or none for the owner's own pick).
+ */
+export async function readTab(tabId: number, expectedOrigin: string, currentTab: () => Promise<chrome.tabs.Tab>): Promise<PageReadResult> {
   setRecoveryOrigin(tabId, expectedOrigin);
   await ensureAttached(tabId);
-  const before = await resolveSessionTab(await reloadSession(), tabId);
+  const before = await currentTab();
   assertOrigin(before, expectedOrigin);
   // Taken before the tree: a navigation during the read then shows up as a new value on the next one.
   const epoch = documentEpoch(tabId);
@@ -28,7 +36,7 @@ export async function readPage(
   }
   const tree = await sendCommand<{ nodes?: unknown }>(tabId, 'Accessibility.getFullAXTree');
   const withFrames = await addSameOriginFrames(tabId, tree.nodes, frames, expectedOrigin);
-  const after = await resolveSessionTab(await reloadSession(), tabId);
+  const after = await currentTab();
   assertOrigin(after, expectedOrigin);
   const restricted = await restrictToOriginFrames(withFrames, {
       origin: expectedOrigin,

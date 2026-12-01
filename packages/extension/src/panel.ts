@@ -11,6 +11,7 @@ import {
   type T3SessionReply,
 } from '@t3-tab/protocol';
 
+import { cancelPick, pickState, startPick, takePick, type PickState } from './element-pick';
 import { newClaimCode, removeConversationTab, T3_CONVERSATION_PREFIX, type ClaimTab } from './claims';
 import { BUILD_ID } from './build-id';
 import { askDaemon, daemonLinkState, type HelperState } from './daemon-link';
@@ -56,6 +57,8 @@ export interface PanelState {
   currentTabHeld?: boolean;
   /** The tabs the owner marked as theirs ("I'm using this tab"): agents may read them, not act on or move them. */
   ownerUsing: number[];
+  /** Where "Pick element" is on the panel's tab; `panel.pickTake` hands over what it picked. */
+  pick?: PickState['state'];
 }
 
 /** What the panel's agent section shows: which agents can run, the tabs a start would share and the conversations. */
@@ -108,7 +111,11 @@ export type PanelRequest =
   /** The owner's value for a `fill` with `secret`: it goes into the page from here and to nothing else. */
   | { type: 'panel.secretFill'; requestId: string; value: string }
   | { type: 'panel.secretDecline'; requestId: string }
-  | { type: 'panel.setSite'; origin: string; setting: SitePermission };
+  | { type: 'panel.setSite'; origin: string; setting: SitePermission }
+  /** "Pick element" on the panel's tab: the browser's own picker, then the element as `panel.pickTake` hands it over. */
+  | { type: 'panel.pickStart'; tabId?: number }
+  | { type: 'panel.pickCancel'; tabId?: number }
+  | { type: 'panel.pickTake'; tabId?: number };
 
 /** The extension API the side panel uses; the end-to-end harness calls the same messages. */
 export async function handlePanelRequest(
@@ -125,9 +132,16 @@ export async function handlePanelRequest(
   | T3SessionReply
   | T3ClaimResult
   | { revoked: number }
+  | PickState
   | { ok: true }
 > {
   const request = parsePanelRequest(value);
+  if (request.type === 'panel.pickStart') {
+    const tab = await panelTab(request.tabId);
+    return await startPick(tab.id, tab.url);
+  }
+  if (request.type === 'panel.pickCancel') return await cancelPick((await panelTab(request.tabId)).id);
+  if (request.type === 'panel.pickTake') return takePick((await panelTab(request.tabId)).id);
   if (request.type === 'panel.state') return await panelState(request.tabId);
   if (request.type === 'panel.helper') return await daemonLinkState();
   if (request.type === 'panel.build') return { buildId: BUILD_ID };
@@ -217,6 +231,7 @@ async function panelState(tabId: number | undefined): Promise<PanelState> {
   }
   const tabThread = currentTab === undefined ? undefined : await threadOnTab(currentTab.id, sessions).catch(() => undefined);
   const currentTabHeld = currentTab !== undefined && (tabThread !== undefined || (await heldBySession(currentTab.id, sessions)));
+  const pick = currentTab === undefined ? 'idle' : pickState(currentTab.id).state;
   return {
     sessions,
     pending,
@@ -226,6 +241,7 @@ async function panelState(tabId: number | undefined): Promise<PanelState> {
     autoAllowed: permissionPrompts.autoAllowed(),
     ownerUsing,
     ...(currentTabHeld ? { currentTabHeld } : {}),
+    ...(pick === 'idle' ? {} : { pick }),
     ...(tabThread === undefined ? {} : { tabThread }),
   };
 }
@@ -471,6 +487,9 @@ function parsePanelRequest(value: unknown): PanelRequest {
   }
   if (candidate.type === 'panel.secretFill' && typeof candidate.requestId === 'string' && typeof candidate.value === 'string') {
     return { type: 'panel.secretFill', requestId: candidate.requestId, value: candidate.value };
+  }
+  if (candidate.type === 'panel.pickStart' || candidate.type === 'panel.pickCancel' || candidate.type === 'panel.pickTake') {
+    return Number.isInteger(candidate.tabId) ? { type: candidate.type, tabId: candidate.tabId as number } : { type: candidate.type };
   }
   if (candidate.type === 'panel.secretDecline' && typeof candidate.requestId === 'string') {
     return { type: 'panel.secretDecline', requestId: candidate.requestId };
