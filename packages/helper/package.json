@@ -22,6 +22,6 @@
   },
   "devDependencies": {
     "@t3-tab/server": "workspace:*",
-    "rolldown": "1.2.19"
+    "rolldown": "1.3.4"
   }
 }
