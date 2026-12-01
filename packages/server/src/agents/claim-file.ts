@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
 import { lstat, mkdir, mkdtemp, open, realpath, rm, unlink, writeFile } from 'node:fs/promises';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
 
 import type { ClaimFileProblem } from '@t3-tab/protocol';
@@ -46,12 +46,20 @@ async function currentUserSid(run: WindowsCommand): Promise<string> {
 }
 
 /**
- * On Windows a new folder takes its parent's access list, and file modes mean nothing. The run folder drops what it
- * inherited and grants this user alone full control, for itself and what is made inside it.
+ * On Windows file modes mean nothing, and a new folder may carry entries of its own besides what it inherits, so
+ * `icacls /inheritance:r` is not enough. The run folder gets an exact access list instead, applied with
+ * `icacls /restore` from a file in `icacls /save`'s format (UTF-16LE: the folder's name, then its security descriptor):
+ * protected from inheritance, with one entry, full control for this user, for itself and what is made inside it.
  */
 async function restrictToCurrentUser(folder: string, run: WindowsCommand): Promise<void> {
   const sid = await currentUserSid(run);
-  await run('icacls', [folder, '/inheritance:r', '/grant:r', `*${sid}:(OI)(CI)F`]);
+  const aclFile = `${folder}.acl`;
+  await writeFile(aclFile, Buffer.from(`${basename(folder)}\r\nD:P(A;OICI;FA;;;${sid})\r\n`, 'utf16le'), { flag: 'wx' });
+  try {
+    await run('icacls', [dirname(folder), '/restore', aclFile]);
+  } finally {
+    await rm(aclFile, { force: true });
+  }
 }
 
 /**

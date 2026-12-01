@@ -986,9 +986,11 @@ in memory (`packages/server/src/agents/`), so they end when it stops.
     warning and the tool call still runs without the tabs. If the MCP server cannot use the file (missing, readable
     by others, another owner, not a regular file, or no valid code), it reports that to the daemon, the
     conversation shows a warning, and the agent's first browser tool reply says it has no shared tabs.
-  - Windows has no file modes (Node reports every file as readable by all) and no `O_NOFOLLOW`. There the daemon
-    makes each turn's folder private with `icacls <folder> /inheritance:r /grant:r *<SID>:(OI)(CI)F`, the SID being
-    the owner's from `whoami /user`, before it writes the code, and fails the turn's start if that fails. The MCP
+  - Windows has no file modes (Node reports every file as readable by all) and no `O_NOFOLLOW`. There, before it writes the code,
+    the daemon gives each turn's folder an exact access list: protected from inheritance, with one entry, full control
+    for the owner's SID from `whoami /user` (`D:P(A;OICI;FA;;;<SID>)`, applied with `icacls <claims> /restore <file>`).
+    `icacls /inheritance:r` alone is not enough: on the Windows CI runner a new folder carries SYSTEM, Administrators
+    and the user as entries of its own, not marked inherited. If that fails, the turn does not start. The MCP
     server takes the file only when `lstat` shows a regular file (not a link), its real path is `claim` in a `run-`
     folder of `claims` under the state folder (`%USERPROFILE%\.local\state\t3-tab` unless `XDG_STATE_HOME` is set),
     and the file it opened has the device and file index `lstat` saw; it skips the mode check. Elsewhere the checks

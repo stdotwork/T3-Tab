@@ -1,7 +1,7 @@
-import { chmod, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -129,19 +129,30 @@ describe('claim files', () => {
       expect(await takeClaimFile(link, { claimsFolder: dirname(dirname(file.path)), platform: 'win32' })).toEqual({ problem: 'not-a-file' });
     });
 
-    it('makes each run folder private to the current user before writing the code', async () => {
+    it('gives each run folder an access list of the current user alone before writing the code', async () => {
       const calls: string[][] = [];
+      let acl = '';
+      let filesWhenRestricted: string[] = [];
       const file = await writeClaimFile(root, CODE, {
         platform: 'win32',
         run: async (command, args) => {
           calls.push([command, ...args]);
+          if (command === 'icacls') {
+            const aclFile = args[2] as string;
+            acl = (await readFile(aclFile)).toString('utf16le');
+            filesWhenRestricted = await readdir(aclFile.replace(/\.acl$/, ''));
+          }
           return command === 'whoami' ? '"host\\ada","S-1-5-21-1-2-3-1001"\r\n' : '';
         },
       });
+      const folder = dirname(file.path);
       expect(calls).toEqual([
         ['whoami', '/user', '/fo', 'csv', '/nh'],
-        ['icacls', dirname(file.path), '/inheritance:r', '/grant:r', '*S-1-5-21-1-2-3-1001:(OI)(CI)F'],
+        ['icacls', claimsFolder(root), '/restore', `${folder}.acl`],
       ]);
+      expect(acl).toBe(`${basename(folder)}\r\nD:P(A;OICI;FA;;;S-1-5-21-1-2-3-1001)\r\n`);
+      expect(filesWhenRestricted).toEqual([]);
+      expect(await readdir(claimsFolder(root))).toEqual([basename(folder)]);
     });
 
     it('writes no code and leaves no folder when the folder cannot be made private', async () => {
