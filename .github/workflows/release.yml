@@ -1,0 +1,93 @@
+name: Release
+
+# Pushing a tag like v0.2.0 checks the build and makes a DRAFT GitHub release with the extension zip, the packed
+# helper and SHA256SUMS. It publishes nothing: no npm, no browser store, no secrets. The owner reviews the draft and
+# publishes it by hand. See "Releases" in CONTRIBUTING.md.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Draft release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # to create the draft release, nothing else
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.21.0
+
+      - name: Install Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.13.1
+          cache: pnpm
+
+      - name: Check every version number matches the tag
+        run: node scripts/check-versions.mjs "$TAG"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: End-to-end
+        run: pnpm e2e
+
+      - name: Token benchmark
+        run: pnpm bench
+
+      - name: Collect the release files
+        run: |
+          version="${TAG#v}"
+          out="$RUNNER_TEMP/release"
+          mkdir -p "$out"
+          (cd packages/extension/.output/chrome-mv3 && zip -q -r -X "$out/t3-tab-extension-$version.zip" .)
+          (cd packages/helper && npm pack --silent --pack-destination "$out")
+          (cd "$out" && sha256sum "t3-tab-extension-$version.zip" "t3-tab-$version.tgz" > SHA256SUMS && cat SHA256SUMS)
+          ls -l "$out"
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${TAG#v}"
+          out="$RUNNER_TEMP/release"
+          flags=()
+          case "$version" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" \
+            "$out/t3-tab-extension-$version.zip" \
+            "$out/t3-tab-$version.tgz" \
+            "$out/SHA256SUMS" \
+            --draft --verify-tag --generate-notes \
+            --title "T3-Tab $version" \
+            "${flags[@]}"
