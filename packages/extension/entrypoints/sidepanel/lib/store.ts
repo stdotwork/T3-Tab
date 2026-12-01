@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { PermissionPrompt, StoredSitePermission } from '../../../src/permissions';
 import type { SecretRequest } from '../../../src/secret-fill';
+import type { PickState } from '../../../src/element-pick';
 import type { PanelTab, TabThread } from '../../../src/panel';
 import type { StoredSession } from '../../../src/sessions';
 import { BUILD_ID } from '../../../src/build-id';
@@ -30,6 +31,9 @@ export interface AutoAllowed {
 /** Whether the extension's service worker is the same build as this panel. `reloading`: it is not, and the extension is being reloaded. `stuck`: it is not, and a reload did not fix it. */
 export type WorkerBuild = 'current' | 'reloading' | 'stuck';
 
+/** Where "Pick element" is on the panel's tab. */
+export type PickPhase = PickState['state'];
+
 export interface LiveState {
   build?: WorkerBuild;
   loaded: boolean;
@@ -52,11 +56,13 @@ export interface LiveState {
   currentTabHeld: boolean;
   /** The tabs the owner marked as theirs: agents may read them, not act on or move them, until handed back. */
   ownerUsing: number[];
+  /** Where "Pick element" is on this panel's tab. */
+  pick: PickPhase;
   /** Goes up whenever the worker or its stored state says something changed, for views that fetch on change. */
   changes: number;
 }
 
-let live: LiveState = { loaded: false, helper: { connected: false }, prompts: [], secrets: [], sites: [], sessions: [], autoAllowed: [], conversations: [], currentTabHeld: false, ownerUsing: [], changes: 0 };
+let live: LiveState = { loaded: false, helper: { connected: false }, prompts: [], secrets: [], sites: [], sessions: [], autoAllowed: [], conversations: [], currentTabHeld: false, ownerUsing: [], pick: 'idle', changes: 0 };
 const listeners = new Set<() => void>();
 
 const same = (left: unknown, right: unknown): boolean => left === right || JSON.stringify(left) === JSON.stringify(right);
@@ -85,11 +91,12 @@ interface PanelStateReply {
   autoAllowed?: AutoAllowed[];
   currentTabHeld?: boolean;
   ownerUsing?: number[];
+  pick?: PickPhase;
 }
 
 /** Whether the panel's tab is held, and which tabs the owner is using; a worker of an earlier build sends neither. */
-function ownerUseOf(state: PanelStateReply): Pick<LiveState, 'currentTabHeld' | 'ownerUsing'> {
-  return { currentTabHeld: state.currentTabHeld === true, ownerUsing: (state.ownerUsing ?? []).filter((id) => Number.isInteger(id)) };
+function ownerUseOf(state: PanelStateReply): Pick<LiveState, 'currentTabHeld' | 'ownerUsing' | 'pick'> {
+  return { currentTabHeld: state.currentTabHeld === true, ownerUsing: (state.ownerUsing ?? []).filter((id) => Number.isInteger(id)), pick: state.pick ?? 'idle' };
 }
 
 /** Marks the panel's tab as the owner's, or hands it back, and shows the answer at once. */

@@ -5,7 +5,7 @@ import type { PanelTab, TabThread } from '../../src/panel';
 
 import { ApprovalStack } from './Approval';
 import { approvalInline, QuestionCard, QueuedMessages, T3ApprovalCard, t3CardId, Timeline } from './Thread';
-import { Composer, dictateInto, OwnerUseChip, TabChip, ThreadModelPicker, useComposerAttachments } from './Composer';
+import { Composer, dictateInto, OwnerUseChip, TabChip, ThreadModelPicker, useComposerAttachments, useElementPicks } from './Composer';
 import { useDictation } from './Dictation';
 import { askerName, Banner, bindClaim, TopBar, useCatalog, useNeedsOwner, useT3, withdrawClaim, type Screen } from './Frame';
 import { NewThread } from './NewThread';
@@ -14,6 +14,7 @@ import { ThreadList } from './ThreadList';
 import { errorText, panel } from './lib/api';
 import { projectName } from './lib/new-thread';
 import { choiceLabel } from './lib/catalog';
+import { directElementsText, elementFiles, elementImages, t3Context, t3References } from './lib/element-context';
 import { headlessRender, refreshRunsNow, setOwnerUsing, startPolling, useLive, useShareTargets, useTabStored, type LiveState } from './lib/store';
 import { t3, type T3State } from './lib/t3-client';
 import { directThreadView, type ThreadView } from './lib/thread-model';
@@ -69,11 +70,13 @@ function ThreadScreen({ screen, live, state, onNav }: { screen: Extract<Screen, 
   const catalog = useCatalog(live, state);
   const [shareTab, setShareTab] = useState(false);
   const [notice, setNotice] = useState<string>();
+  const [pickProblem, setPickProblem] = useState<string>();
   const latestText = useRef(text);
   latestText.current = text;
   const directAgent = view?.provider === 'codex' ? 'Codex' : 'Claude Code';
   const target = useMemo(() => (screen.source === 't3' ? ({ kind: 't3' } as const) : ({ kind: 'direct', agent: directAgent } as const)), [screen.source, directAgent]);
   const attachments = useComposerAttachments(target);
+  const picks = useElementPicks(live, setPickProblem);
   const dictation = useDictation(state, (spoken) => setText(dictateInto(latestText.current, spoken)), setNotice);
   const tab = live.currentTab;
   const loadTabs = useCallback(async (): Promise<void> => {
@@ -103,15 +106,15 @@ function ThreadScreen({ screen, live, state, onNav }: { screen: Extract<Screen, 
       if (screen.source === 't3') {
         let note = '';
         let code: string | undefined;
-        if (shareTab && shareable) {
+        if ((shareTab || picks.items.length > 0) && shareable) {
           const claim = await panel<{ code: string; note: string }>({ type: 'panel.t3Claim', tabId: tab.id });
           code = claim.code;
           note = claim.note;
         }
         let uploaded: Awaited<ReturnType<typeof attachments.forT3>> = [];
         try {
-          uploaded = await attachments.forT3();
-          await t3.sendMessage(screen.id, `${message}${note}`, view.running, uploaded);
+          uploaded = await attachments.forT3(elementFiles(picks.items));
+          await t3.sendMessage(screen.id, `${message}${t3References(picks.items)}${note}`, view.running, uploaded, t3Context(picks.items));
         } catch (failure) {
           for (const attachment of uploaded) await t3.discardAttachment(attachment.id);
           if (code !== undefined) await withdrawClaim(code);
@@ -120,12 +123,13 @@ function ThreadScreen({ screen, live, state, onNav }: { screen: Extract<Screen, 
         if (code !== undefined) await bindClaim(code, screen.id);
         setShareTab(false);
       } else {
-        const images = await attachments.forDirect();
-        await panel({ type: 'panel.agentSend', id: screen.id, message, ...(images.length === 0 ? {} : { images }) });
+        const images = [...(await attachments.forDirect()), ...elementImages(picks.items)];
+        await panel({ type: 'panel.agentSend', id: screen.id, message: `${message}${directElementsText(picks.items)}`, ...(images.length === 0 ? {} : { images }) });
         await refreshRunsNow();
       }
       setText('');
       attachments.clear();
+      picks.clear();
     });
     setBusy(false);
   };
@@ -254,7 +258,8 @@ function ThreadScreen({ screen, live, state, onNav }: { screen: Extract<Screen, 
           }
           attachments={attachments}
           dictation={dictation}
-          notice={notice}
+          notice={notice ?? pickProblem}
+          pick={picks}
         />
       </div>
     </div>

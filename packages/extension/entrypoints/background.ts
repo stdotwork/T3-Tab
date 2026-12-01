@@ -13,6 +13,8 @@ import {
 import { defineBackground } from 'wxt/utils/define-background';
 
 import { initCdp } from '../src/cdp';
+import { cancelPick, initElementPick } from '../src/element-pick';
+import { pickPortTab } from '../src/pick-port';
 import { handleDaemonReply, noteDaemonClose, noteDaemonProblem, noteSocketClosed, setDaemonConnector, setDaemonSocket } from '../src/daemon-link';
 import { forgetClosedTab, loadOpenerTrees, noteOpenedTab, replaceTreeTab } from '../src/opened-tabs';
 import { forgetOwnerUse, replaceOwnerUseTab } from '../src/owner-use';
@@ -143,6 +145,8 @@ export default defineBackground(() => {
 
   setDaemonConnector(() => void connect());
   initCdp();
+  // Open panels ask again at once when a pick starts, ends or is captured.
+  initElementPick(() => void Promise.resolve(chrome.runtime.sendMessage({ type: 'panel.changed' })).catch(() => undefined));
   // The headless harness cannot open a real side panel; it calls the same panel function from the worker.
   (globalThis as typeof globalThis & { __t3tabHandlePanelRequest?: typeof handlePanelRequest }).__t3tabHandlePanelRequest =
     handlePanelRequest;
@@ -161,6 +165,12 @@ export default defineBackground(() => {
         sendResponse({ ok: false, error: error instanceof Error ? error.message : String(error) }),
       );
     return true;
+  });
+  // A panel that closes or reloads while picking leaves no picker on the page.
+  chrome.runtime.onConnect.addListener((port) => {
+    const tabId = pickPortTab(port.name);
+    if (tabId === undefined || port.sender === undefined || !isSidePanelSender(port.sender, chrome.runtime.id)) return;
+    port.onDisconnect.addListener(() => void cancelPick(tabId).catch(() => undefined));
   });
   chrome.tabs.onCreated.addListener(() => reportTabCount());
   // The browser names the tab a new tab was opened from; only that tab's session may adopt it.

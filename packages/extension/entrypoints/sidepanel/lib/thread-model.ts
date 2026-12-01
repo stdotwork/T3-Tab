@@ -5,6 +5,8 @@
 import type { ActAction, ActStepSummary, ActTarget, AgentConversation, AgentItem } from '@t3-tab/protocol';
 import { actStepsText, withoutClaimNote } from '@t3-tab/protocol';
 
+import { withoutContextLinks } from './element-context';
+
 /** A step's kind, which picks its icon: T3's kinds, then one per browser tool (`page-*`). */
 export type WorkIcon =
   | 'thinking'
@@ -605,7 +607,7 @@ export function t3ThreadView(projection: T3Projection, replies: ReadonlyMap<stri
       if (item.runId != null && queuedIds.has(item.runId)) continue;
       settle();
       const at = asTime(item.startedAt) ?? asTime(item.updatedAt);
-      rows.push({ kind: 'user', id: item.id, text: withoutClaimNote(item.text ?? '').trim(), ...(at === undefined ? {} : { at }) });
+      rows.push({ kind: 'user', id: item.id, text: withoutContextLinks(withoutClaimNote(item.text ?? '')).trim(), ...(at === undefined ? {} : { at }) });
       continue;
     }
     if (item.type === 'assistant_message') {
@@ -650,7 +652,7 @@ export function t3ThreadView(projection: T3Projection, replies: ReadonlyMap<stri
     rows,
     queued: queuedRuns.map((run) => {
       const message = projection.messages?.find((entry) => entry.id === run.userMessageId);
-      return { runId: run.id, text: withoutClaimNote(message?.context?.guest?.text ?? message?.text ?? 'Queued message').trim(), held: run.queueHeld === true };
+      return { runId: run.id, text: withoutContextLinks(withoutClaimNote(message?.context?.guest?.text ?? message?.text ?? 'Queued message')).trim(), held: run.queueHeld === true };
     }),
   };
   for (const request of pending) {

@@ -5,6 +5,9 @@
 // - the composer's send circle is not as far from the frame's foot as the row's controls are from its sides,
 // - the composer's controls are not one size, or their ink (and the model chip's logo and words) is off one centre line,
 // - the composer's text does not start on the first control's ink,
+// - the composer's controls are not in the order paperclip, Pick element, model chip, mic, then Stop and Send,
+// - a picked element's chip (`elementChipProblems`) is not one 24 px line with its picture and words on one centre line
+//   inside the row of chips, or makes the panel scroll sideways,
 // - the new-thread hero's project line is off the heading's centre,
 // - the icon glyphs of one bar, or of the composer row, are drawn at different sizes or stroke weights,
 // - a screen's top bar is not the panel's one bar (`[data-bar]`, Bar in Frame.tsx), or the bars of the screens it walks
@@ -32,6 +35,7 @@
 import { dirname, join } from 'node:path';
 
 import { assert, panelRequest, sleep } from './harness.mjs';
+import { pickElement } from './checks-element-pick.mjs';
 import { installInkSource } from './ink.mjs';
 
 const WIDTHS = [320, 360, 400];
@@ -45,6 +49,63 @@ const ANSWER_HEIGHT = 28;
  */
 const SETUP_CARD_MAX = 260;
 const CONNECT_ROW_MAX = 42;
+
+const COMPOSER_ORDER = 'the paperclip, Pick element, the model chip, the mic, then Stop and Send';
+/** Where a composer control stands in the row, by its name as `measure` gives it; -1 for one the row should not have. */
+function composerRank(name) {
+  if (name === 'Attach files') return 0;
+  if (name === 'Pick element' || name === 'Stop picking') return 1;
+  if (/(^|\s)(picker|model-chip)(\s|$)/.test(name)) return 2;
+  if (/voice input|Voice input|mic/.test(name)) return 3;
+  if (name === 'Stop') return 4;
+  if (name === 'Send' || name === 'Queue message') return 5;
+  return -1;
+}
+
+/**
+ * A picked element's chip among the composer's chips: one line of the chips' 24 px, its picture or icon and its words on one
+ * centre line, inside the row, its name cut with an ellipsis rather than pushing the row wider.
+ */
+export async function elementChipProblems(page, where) {
+  await page.evaluate(installInkSource());
+  const found = await page.evaluate(() => {
+    const row = document.querySelector('.composer-chips');
+    const chips = [...document.querySelectorAll('.composer-chips [data-element-chip]')];
+    if (row === null || chips.length === 0) return null;
+    const style = getComputedStyle(row);
+    const box = row.getBoundingClientRect();
+    const inner = { left: box.left + Number.parseFloat(style.paddingLeft), right: box.right - Number.parseFloat(style.paddingRight) };
+    return {
+      inner,
+      sideways: document.documentElement.scrollWidth > window.innerWidth,
+      chips: chips.map((chip) => {
+        const rect = chip.getBoundingClientRect();
+        const words = chip.querySelector('.file-chip-name');
+        const picture = window.__ink(chip.querySelector('img, svg'));
+        const text = window.__ink(words);
+        return {
+          name: words.textContent,
+          height: Math.round(rect.height * 10) / 10,
+          left: rect.left,
+          right: rect.right,
+          lines: words.getClientRects().length,
+          centres: picture === null || text === null ? null : [(picture.top + picture.bottom) / 2, (text.top + text.bottom) / 2],
+        };
+      }),
+    };
+  });
+  if (found === null) return [`${where}: no picked element among the composer's chips`];
+  const out = [];
+  if (found.sideways) out.push(`${where}: the panel scrolls sideways with a picked element`);
+  for (const chip of found.chips) {
+    if (Math.abs(chip.height - 24) > TOLERANCE) out.push(`${where}: the chip "${chip.name}" is ${chip.height} px tall, not 24`);
+    if (chip.lines !== 1) out.push(`${where}: the chip "${chip.name}" takes ${chip.lines} lines`);
+    if (chip.left < found.inner.left - 0.5 || chip.right > found.inner.right + 0.5) out.push(`${where}: the chip "${chip.name}" runs outside the row (${fixed(chip.left)}–${fixed(chip.right)} in ${fixed(found.inner.left)}–${fixed(found.inner.right)})`);
+    if (chip.centres === null) out.push(`${where}: the chip "${chip.name}" has no picture or words to measure`);
+    else if (Math.abs(chip.centres[0] - chip.centres[1]) > TOLERANCE) out.push(`${where}: the chip "${chip.name}" has its picture at ${fixed(chip.centres[0])} and its words at ${fixed(chip.centres[1])}`);
+  }
+  return out;
+}
 
 /** Measures every bar, the composer and the hero on the page as it stands. */
 async function measure(page) {
@@ -198,6 +259,8 @@ function problems(screen, found) {
     if (spread(composer.heights) > TOLERANCE) out.push(`${where}: control heights ${composer.heights.join(' / ')} px`);
     if (composer.text !== null && Math.abs(composer.text - composer.left) > TOLERANCE) out.push(`${where}: text starts at ${fixed(composer.text)} px, the first control's ink at ${fixed(composer.left)} px`);
     if (spread(composer.glyphs) > TOLERANCE) out.push(`${where}: glyphs of ${composer.glyphs.join(' / ')} px`);
+    const ranks = composer.controls.map(composerRank);
+    if (ranks.some((rank, index) => rank < 0 || (index > 0 && rank < ranks[index - 1]))) out.push(`${where}: controls in the order ${composer.controls.join(', ')}; expected ${COMPOSER_ORDER}`);
     if (spread(composer.strokes) > 0.25) out.push(`${where}: glyph strokes of ${composer.strokes.join(' / ')} px`);
   }
   for (const [index, card] of found.approvals.entries()) {
@@ -584,6 +647,10 @@ async function checkScreen(page, screen, shotsDir, bars, expect, headings, codeC
         (codeColours[scheme] ??= new Set()).add(code.colours);
         measured += 3;
       }
+      if (expect?.elementChip === true) {
+        failures.push(...(await elementChipProblems(page, `${screen} @${width} ${scheme}`)));
+        measured += 1;
+      }
       if (expect?.ownerChip !== undefined) {
         failures.push(...(await ownerChipProblems(page, `${screen} @${width} ${scheme}`, expect.ownerChip)));
         measured += 1;
@@ -718,11 +785,18 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
 
   await home();
   // Without T3 the mic cannot record, so it is not drawn (as T3 Code's composer leaves it out), and the row is three controls.
-  await run('home-direct', { controls: ['Attach files', 'Send'], without: ['Start voice input', 'Voice input'], heading: WORK_ON });
+  await run('home-direct', { controls: ['Attach files', 'Pick element', 'Send'], without: ['Start voice input', 'Voice input'], heading: WORK_ON });
   // A draft that wraps grows the composer upwards; the heading stays.
   await page.locator('.composer-input').fill(DRAFT);
   await run('home-direct-draft', { heading: WORK_ON });
   await page.locator('.composer-input').fill('');
+  // A picked element above the text: its chip, and the row's controls with the picker's among them.
+  const sitePage = page.context().pages().find((candidate) => candidate.url().endsWith('/?agent=1'));
+  assert(sitePage !== undefined, 'No owner tab to pick an element in');
+  await pickElement(page, sitePage, 'h1');
+  await page.bringToFront();
+  await run('home-direct-element', { controls: ['Attach files', 'Pick element', 'Send'], elementChip: true });
+  await page.getByRole('button', { name: 'Remove heading “T3-Tab E2E”' }).click();
   await page.locator('.model-chip').first().click();
   await page.locator('.model-popover').waitFor();
   await run('model-picker', { popover: true });
@@ -745,7 +819,7 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   });
   await page.locator('.hero .inline-picker, .hero .project-btn').filter({ hasText: 'No project' }).waitFor();
   // T3 can transcribe here, so the row has the mic as well: paperclip, model, mic and send on one centre line.
-  await run('home-t3-no-project', { controls: ['Attach files', 'Start voice input', 'Send'], heading: WORK_ON });
+  await run('home-t3-no-project', { controls: ['Attach files', 'Pick element', 'Start voice input', 'Send'], heading: WORK_ON });
   await page.locator('.hero-picker > button').click();
   await page.locator('.project-popover').getByText('virtus-umbrella').click();
   await page.locator('.hero-picker > button').filter({ hasText: 'virtus-umbrella' }).waitFor();
@@ -807,7 +881,7 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
     for (const listener of watch.listeners) listener(watch.view);
   });
   await page.locator('.composer-row .send-btn.stop').waitFor();
-  await run('thread-running', { controls: ['Attach files', 'Start voice input', 'Stop'], without: ['Send'] });
+  await run('thread-running', { controls: ['Attach files', 'Pick element', 'Start voice input', 'Stop'], without: ['Send'] });
   // A reply with code: a TypeScript block with one long line, a block with no language and a table wider than the panel.
   const longLine = 'const total: number = items.map((item) => item.price * item.quantity).reduce((sum, price) => sum + price, 0) + shipping; // sum of every line in the cart';
   const reply = [

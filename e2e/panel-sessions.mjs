@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path';
 import { createServer } from 'node:http';
 
 import { checkApprovalKeys } from './checks-approval-keys.mjs';
+import { checkElementPick } from './checks-element-pick.mjs';
 import { checkLayout, layoutProblems, ownerChipProblems } from './checks-layout.mjs';
 import { assert, closeServer, connectMcp, listen, panelRequest, rootDir, sleep, text } from './harness.mjs';
 
@@ -310,6 +311,7 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
   }
   await checkThreadSections(livePanel, serviceWorker, screenshotPath);
   await checkComposer({ livePanel, fakes, screenshotPath });
+  await checkElementPick({ livePanel, sitePage: ownerPage, siteUrl, serviceWorker, tabId, fakes, calls });
   await checkAppearance({ livePanel, screenshotPath });
   await checkLayout({ livePanel, serviceWorker, panelPage, screenshotPath });
   await checkApprovalKeys({ panelPage, serviceWorker });

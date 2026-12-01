@@ -441,6 +441,16 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
 - **The panel does little while idle.** Changes reach it through a message from the worker, stored-state events and tab
   events, and its timers are only a safety net. Markdown and Settings load on first use. It adds nothing a website can
   see: no content script, no web-accessible resource and no page change.
+- **Pick element uses the browser's own picker.** The owner points at an element in their real tab and the next message
+  carries it, as T3 Code, React Grab and Agentation do. The browser's inspect mode (the one DevTools uses) draws the
+  highlight and takes the click over the debugger T3-Tab already attaches, so there is no content script, nothing changes
+  in the page and the page never sees the click. The pick is the owner's own act, so it needs no site approval, but it works
+  only where a tool may read, and the element is read through the same reader and redaction as `read`; its HTML loses field
+  values and known secrets. Nothing leaves the panel before the message is sent. To a T3 thread it goes as T3's own
+  `element` context record, which T3's server turns into the provider's prompt, so T3 shows and stores it as its own picks;
+  a direct run gets the same facts as a block of text. The crop goes as an image either way. Rejected: a content script
+  overlay (it would add a script and DOM to every page the owner picks on) and sending the element as plain text to T3
+  too (T3 already has a structured kind for it).
 - **No Remove button for an agent in the panel.** Removing means editing the owner's Claude Code or Codex configuration,
   which the panel never does itself. It shows the command that removes the entry instead.
 - **T3-Tab has its own icon.** A browser window with a pointer. T3 Code's mark is used only where the panel names T3 Code.

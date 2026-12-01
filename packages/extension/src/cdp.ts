@@ -129,9 +129,22 @@ export function networkRevision(tabId: number): number {
 }
 
 /** Starts tracking navigations and detaches. Call once, when the service worker starts. */
+type OverlayListener = (tabId: number, method: string, params: unknown) => void;
+const overlayListeners = new Set<OverlayListener>();
+
+/** The browser's element picker (`Overlay.*` events) reports to these. */
+export function onOverlayEvent(listener: OverlayListener): () => void {
+  overlayListeners.add(listener);
+  return () => overlayListeners.delete(listener);
+}
+
 export function initCdp(): void {
   chrome.debugger.onEvent.addListener((source, method, params) => {
     if (source.tabId === undefined) return;
+    if (method.startsWith('Overlay.')) {
+      for (const listener of overlayListeners) listener(source.tabId, method, params);
+      return;
+    }
     if (method.startsWith('Network.')) {
       networkEvents.set(source.tabId, networkRevision(source.tabId) + 1);
       if (method === 'Network.requestWillBeSent') trackDocumentRequest(source.tabId, params);

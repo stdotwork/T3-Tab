@@ -66,6 +66,17 @@ export const SITE = {
 <html lang="en"><head><title>Regex timeout</title></head><body><h1>Regex timeout</h1><p>${'a'.repeat(350)}!</p></body></html>`,
   '/search': `<!doctype html>
 <html lang="en"><head><title>Search</title></head><body><h1>Search</h1><form action="/about" method="get"><label>Query <input name="q" type="text"></label></form></body></html>`,
+  '/pick': `<!doctype html>
+<html lang="en"><head><meta charset="UTF-8" /><title>Pick</title></head>
+<body>
+  <h1>Pick</h1>
+  <form id="signin" aria-label="Sign in" style="padding: 16px; margin: 16px 0; border: 1px solid #ccc">
+    <label for="email">Email</label> <input id="email" name="email" type="email" value="ada@example.test">
+    <label for="pw">Password</label> <input id="pw" name="password" type="password">
+    <button id="add" type="button">Add to cart</button>
+  </form>
+  <script>window.addClicks = 0; document.getElementById('add').addEventListener('click', () => { window.addClicks += 1; });</script>
+</body></html>`,
   '/about': `<!doctype html>
 <html lang="en">
   <head><meta charset="UTF-8" /><title>About</title></head>

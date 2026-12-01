@@ -97,23 +97,30 @@ dark) and Hand back clears it; a missing, world-readable or replaced claim file 
 the conversation and in the agent's first tool reply. The thread list, given T3 threads as one shell snapshot, shows T3's
 sidebar sections in T3's order (pinned, active, then the Working, Snoozed and Settled shelves), leaves archived threads
 out, ends each row in its provider's logo (none when T3 lists no such provider) and names no machine, and the threads button carries a dot only while a thread waits on the owner's answer or approval. The composer
-keeps the paperclip, model, mic and send in that order at 320, 360 and 400 px with no access row under it; without T3 there is no mic and the model chip names the agent, never "Default"; a PDF for a direct run is named and holds the message; a pasted image is attached; a PNG
+keeps the paperclip, Pick element, model, mic and send in that order at 320, 360 and 400 px with no access row under it; without T3 there is no mic and the model chip names the agent, never "Default"; a PDF for a direct run is named and holds the message; a pasted image is attached; a PNG
 dragged over the heading shows the whole-panel drop overlay, is attached when dropped there and
 reaches the fake Claude Code as an image block, while a file dropped on Settings is refused; Settings has a 28 px
 color scheme row, T3 Code's built-in theme with T3's shared theme ignored, and a theme menu with swatches, Create
 theme and Add theme, and each theme's actions beside it; and with T3's config handed to the panel, the access level is chosen in
-the model picker. The layout check (`e2e/checks-layout.mjs`, measuring with `e2e/ink.mjs`) walks the new-thread
+the model picker. `e2e/checks-element-pick.mjs` then picks elements on the owner's tab (`/pick`, a sign-in form with a
+filled password the page also echoes into attributes) with the panel's control and a real click in the page: Escape in the
+panel and the control again stop the picker, a click after that reaches the page and the picking click does not, the chips
+read `button “Add to cart”` and `form “Sign in”`, the page has no new global and an unchanged DOM, the fake Claude Code gets
+the message with both blocks (address, title, the lines as `read` prints them with `value=<redacted>`, selector, HTML) and two
+JPEG image blocks, and, with the panel's T3 client recording its commands, the launch carries one `element` record referenced
+from its text, the crop as an upload and a claim for the tab; the password is in none of it. The layout check (`e2e/checks-layout.mjs`, measuring with `e2e/ink.mjs`) walks the new-thread
 screen (direct, with no mic, and T3, with the mic, with and without a project), the model and project pickers, the thread list, a thread, a T3
 thread waiting on an approval (at its work-log row and above the composer), a running thread (its composer's Stop at the size of the icons beside it), three browser prompts on the new-thread
 screen (one a `goto` on another tab), two cards asking the owner for a value (`fill` with `secret`; one with a long field
 name, one on another tab), the new-thread screen's setup card (helper missing) and Connect row (T3 Code
-running, not connected) drawn on the headless panel, the new-thread screen on a tab an agent holds with "I'm using this
+running, not connected) drawn on the headless panel, the new-thread screen with a picked element's chip (one 24 px line, its
+crop and words on one centre line, inside the row), the new-thread screen on a tab an agent holds with "I'm using this
 tab" and then "Hand back" beside a long tab chip (each one whole line of the chip's 24 px, its icon and words on one
 centre line, inside the row of chips), Settings and a theme sheet at 320, 360 and 400 px in light and dark (and the sheet opened from each scheme, which must open on that scheme's tab with every panel role unchanged and its fields painted with the panel's surface and border), and measures visible ink (SVG strokes and fills, text glyphs
 on their baseline, painted boxes), never padding boxes. It also fails when an open popover or menu (the model and project pickers) has a background that is not opaque, or when the element at a grid of points inside it is not the popover, which is how the hero's "or start without a project" line painting over the open project list is caught (the hero's lines are moved with `translate`, which makes each a stacking context, so `.hero-picker` carries its own `z-index`). It fails when a bar's or the composer row's first and last
 controls sit at ink distances from its edges more than 1 px apart, when the composer's send circle is not as far from
 the frame's foot as from its side, when the composer's controls are not one size or their ink (and the model chip's
-logo and words) is off one centre line, when its text does not start on the paperclip's ink, when the hero's project
+logo and words) is off one centre line, or not in the order paperclip, Pick element, model chip, mic, then Stop and Send, when its text does not start on the paperclip's ink, when the hero's project
 line is off the heading's ink centre, when one bar's icons, or the composer row's glyphs, are drawn at different
 sizes or stroke weights, when an approval card's ink is over 160 px tall or its three answers are not on one row of
 one-line 28 px buttons inside it, when the setup card or the Connect row is not in the composer's column between the
@@ -920,7 +927,7 @@ directly through the daemon and feeds the same thread view.
   on the socket. The same holds for the two other connections the browser opens to T3: an attachment upload and the
   voice socket (below). Disconnect drops the session and revokes it through `t3.unpair`. The `t3 thread` polling below remains in
   the daemon, but the panel no longer uses it.
-- **The composer.** The bottom row is T3's: the paperclip at the left end, then the model, the mic and send (Stop in its
+- **The composer.** The bottom row is T3's: the paperclip at the left end, then Pick element (below), the model, the mic and send (Stop in its
   place while a turn runs, drawn at the same 16 px as the other icons), every control 32 px and the row 8 px from the
   box's edges. A direct run whose model is the agent's own default names the agent on the chip ("Claude Code"), not
   "Default", since T3-Tab never learns which model that is. Until an agent is known (the helper is still missing, or found
@@ -938,6 +945,32 @@ directly through the daemon and feeds the same thread view.
   A direct run takes PNG, JPEG, GIF and WebP only, up to 5 MB each and 6 MB a message (`lib/attachments.ts`, checked again
   in `agents/images.ts`). Any other file is shown as one that cannot go to that agent and holds the message until it is
   removed; nothing is dropped silently.
+- **Pick element.** The control after the paperclip (same 32 px circle) lets the owner point at an element of the panel's
+  own tab, and the next message carries it, as T3 Code does in its built-in browser. Only on an http(s) page a tool may
+  read (`restrictedPageReason`); the owner's own pick needs no site approval, and nothing leaves the panel until the
+  message is sent. The worker (`src/element-pick.ts`) turns on the browser's own picker over the debugger it already
+  uses, `Overlay.setInspectMode` with `searchForNode`: the browser draws the highlight on hover and takes the click
+  (`Overlay.inspectNodeRequested`), so the page gets no click, no script and no change to its DOM (the end-to-end run
+  compares the page's globals and DOM before and after). Escape in the page (`Overlay.inspectModeCanceled`) or in the
+  panel, the control again, a new document, the tab closing or the panel closing (a port it holds while picking) stops
+  it. The element is then read as `read` reads the page (`readTab` in `page.ts`, so every redaction applies): the
+  nearest node a read keeps (a `<span>` in a button reads as the button; a node in a frame of another site fails the
+  pick), its lines as `read` prints them one level deep without refs (`value=<redacted>` for a secret field), a short
+  CSS selector and its tag found in T3-Tab's own world, its outer HTML with every `<input>`'s `value` and every
+  `<textarea>`'s text taken out and the tab's known secret values removed (`scrubKnown`), cut to 2,000 characters, and
+  a crop of the part of it on screen (`Page.captureScreenshot` with a clip, at most 800 px, JPEG). The worker holds it
+  until the panel takes it (`panel.pickTake`); `panel.state` says only where the pick is (`pick`). It shows as a chip
+  above the text (`button “Add to cart”`, with the crop; its lines on hover), removable, and several can be picked.
+  On send, a T3 thread gets T3's own composer context: an `element` record (version 1, every field T3 requires, with
+  `componentName`, `source` null and `styles` empty; T3 drops a record missing one) in the message's `context`, the
+  link `[label](t3-context://v1/element/<id>)` after the owner's words, from which T3's server writes the element into
+  the provider's prompt (checked against T3 0.1.14-nightly.20261130 with a recording provider), and the crop as an
+  uploaded image. The read lines go at the head of the record's `htmlPreview` as an HTML comment, since the record has
+  no field for them. A direct run gets a block of text after the message (`Picked element:`, `url:`, `title:`, `as
+  read:`, `selector:`, `html:`) and the crop as an image (`lib/element-context.ts`). Sending a picked element shares the
+  tab with a new thread or a T3 thread, as the tab chip does; a direct run's later turn keeps the tabs it had. The thread
+  shows a context link as its label. Not covered: an attribute value that holds a secret in another form than the field
+  showed it (HTML-escaped, say), and a crop that shows what the page draws, a filled field included.
 - **Dictation.** The mic records 16 kHz mono PCM in an audio worklet (`public/pcm-capture.js`) and streams it to T3's
   `/ws/voice`, where T3 transcribes it on this machine with the model chosen in its Settings → Voice, the same route T3's
   composer takes. The media ticket and `GET /api/voice/status` go through the daemon's `t3.session` like the RPC ticket.

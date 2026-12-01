@@ -3,6 +3,7 @@ import type { T3VoiceStatus } from '@t3-tab/protocol';
 
 import { errorText } from './api';
 import { t3Kind, type DraftAttachment } from './attachments';
+import type { T3MessageContext } from './element-context';
 import { DEFAULT_SNOOZE_PRESETS, snoozePresets, type SnoozePreset } from './snooze';
 import { RpcSocket } from './t3-rpc';
 import { forgetSession, pairWithT3, SessionRefused, socketUrl, storedSession, voiceSocketUrl, voiceStatus, type T3Session } from './t3-session';
@@ -601,7 +602,7 @@ export class T3Client {
     return url;
   }
 
-  async launchThread(input: { projectId: string; model: ModelSelection; runtimeMode: string; text: string; attachments?: ChatAttachment[] }): Promise<string> {
+  async launchThread(input: { projectId: string; model: ModelSelection; runtimeMode: string; text: string; attachments?: ChatAttachment[]; context?: T3MessageContext | undefined }): Promise<string> {
     const title = input.text.split('\n')[0]?.trim().slice(0, 60) || 'New thread';
     const attachments = input.attachments ?? [];
     const result = await this.rpc<{ threadId: string }>('orchestration.launchThread', {
@@ -616,12 +617,12 @@ export class T3Client {
       runtimeMode: input.runtimeMode,
       interactionMode: 'default',
       workspaceStrategy: { type: 'root' },
-      initialMessage: { messageId: crypto.randomUUID(), text: input.text, attachments },
+      initialMessage: { messageId: crypto.randomUUID(), text: input.text, attachments, ...(input.context === undefined ? {} : { context: input.context }) },
     });
     return result.threadId;
   }
 
-  async sendMessage(threadId: string, text: string, running: boolean, attachments: ChatAttachment[] = []): Promise<void> {
+  async sendMessage(threadId: string, text: string, running: boolean, attachments: ChatAttachment[] = [], context?: T3MessageContext): Promise<void> {
     await this.rpc('orchestration.dispatchCommand', {
       type: 'message.dispatch',
       commandId: crypto.randomUUID(),
@@ -631,6 +632,8 @@ export class T3Client {
       messageId: crypto.randomUUID(),
       text,
       attachments,
+      // Picked elements, as T3's own composer sends its context; the text holds the links that reference them.
+      ...(context === undefined ? {} : { context }),
       dispatchMode: running ? { type: 'queue_after_active' } : { type: 'start_immediately' },
     });
   }
