@@ -96,6 +96,23 @@ describe('a fill whose value the owner enters', () => {
     expect(result.failure?.error).not.toContain('99');
   });
 
+  it('asks nobody when an earlier step of the batch already replaced the page', async () => {
+    browser.beforeCommand = (id, method) => {
+      if (id !== tabId || method !== 'Input.dispatchMouseEvent') return;
+      browser.beforeCommand = undefined;
+      browser.navigate(id, `${A}/next`, '');
+    };
+    let asked = 0;
+    const result = await run([{ click: { ref: 'e1' } }, { fill: { ref: 'e2', secret: true } }], async () => {
+      asked += 1;
+      return 'Owner-Secret-44';
+    });
+    expect(asked).toBe(0);
+    expect(result.failure).toMatchObject({ step: 2, action: 'fill' });
+    expect(result.failure?.error).toMatch(/e2 is no longer on the page; read again/);
+    expect(typed()).toEqual([]);
+  });
+
   it('runs the checks after the owner answered: a page that moved meanwhile is not filled', async () => {
     const ran = run([{ fill: { ref: 'e2', secret: true } }], async () => {
       browser.navigate(tabId, 'http://b.test/elsewhere', '');

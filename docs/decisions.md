@@ -291,8 +291,10 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
   <site>") with a masked input, Decline and Fill, as T3 Code asks for a sudo password itself rather than passing it through
   the model. The value goes from the panel to the extension's service worker and into the page, and to nothing else: not
   the daemon, the MCP server, the agent or its thread. The reply says only that the owner filled the field. The value is
-  remembered as a secret of the tab, and the field as one the owner filled, so later reads, titles and addresses hide it,
-  also when it is short or the field is plain text. The ordinary act prompt still comes first, and Decline or the prompt
+  remembered as a secret of the tab, and the field as one the owner filled, so later reads, titles and addresses hide it.
+  A value under four characters is hidden only on the field's own line, also when the field is plain text: matching so short
+  a value anywhere else would blank unrelated text. `run_js` runs the agent's own code in the page and can still read the
+  field, as it can any password field; that is not covered. The ordinary act prompt still comes first, and Decline or the prompt
   timeout fails the step. Asking in the agent's own thread (MCP elicitation) was rejected for this: the answer would go
   through the MCP server, which is the path the value must not take. The card is answered by click or by Enter in its own
   input, never by the keys that answer browser prompts, so a key meant for something else cannot send a value. The tool

@@ -501,11 +501,14 @@ then the tab; a masked input, Decline and Fill on one row. The panel sends the v
 types it as `fill` does (focus, select what the field holds, `Input.insertText`, or the setter of a drawn input), after the
 step's own checks run on the page as it is then. Before typing it, the value is remembered as a secret of the tab
 (`rememberSecrets`) and the field's node as one the owner filled (`noteOwnerFilled` in `page.ts`), which a read of that
-document redacts whatever kind of field it is, so a value of under four characters in a plain text field is hidden too. A
-failed step's error has the value taken out. Decline, the timeout or the end of the session fails the step in one line
+document redacts whatever kind of field it is, so a value of under four characters in a plain text field is hidden on that
+field's line too. Anywhere else (another node, a title, an address, a dialog's message) only a value of four characters or
+more is taken out, as for any secret. A failed step's error has the value taken out. The owner is asked only while the step's
+ref still holds: when an earlier step of the batch replaced the page, the step fails as stale without a card. Decline, the timeout or the end of the session fails the step in one line
 (`The owner declined to enter the value on <origin>.`), and nothing is typed. The reply has one line under its header,
 `e8 filled by the owner.`, and a line that only went to `value=<redacted>` is no change. The request never goes to the daemon,
-so the agent's thread is not asked; it is the same in T3 threads and direct runs. A dialog open when the step comes takes
+so the agent's thread is not asked; it is the same in T3 threads and direct runs. Not covered: `run_js`, which runs the
+agent's own code in the page and can read the field while it holds the value, and a screenshot of a field that shows it. A dialog open when the step comes takes
 the step as it does any fill, and nobody is asked.
 
 **JavaScript dialogs.** A dialog pauses the page, so every command that reaches it would hang. `cdp.ts` tracks

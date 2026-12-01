@@ -162,8 +162,9 @@ export async function actOnPage(
     try {
       let run = step;
       // The owner enters the value first, so every check below runs on the page as it is once they did. A dialog takes
-      // the step instead, as for any fill.
-      if ('fill' in step && 'secret' in step.fill && openDialog(tabId) === undefined) {
+      // the step instead, as for any fill, and a ref already stale fails below without asking anyone.
+      const askable = documentEpoch(tabId) === expectedEpoch && backendIds[index] !== undefined && backendIds[index] !== null;
+      if ('fill' in step && 'secret' in step.fill && openDialog(tabId) === undefined && askable) {
         if (askSecret === undefined) throw new Error('The owner cannot be asked for this value');
         secretValue = await askSecret(index);
         // Remembered before it is typed, so the page's reads, title and address hide it whatever happens next.
