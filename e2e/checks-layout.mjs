@@ -21,6 +21,10 @@
 //   that wraps, the setup card with and without a draft, the Connect row, T3 with no project, with a project, with its
 //   picker open and reconnecting with the banner) by more than 1 px, or asks anything but T3's two questions: "What
 //   should we build?" in a project and "What should we work on?" everywhere else.
+// - a reply's code blocks and table (`codeBlocks`): the page, the thread or the reply scrolls sideways, a block's copy
+//   button is not inside the block, a block in a language the panel knows is drawn in fewer than three colours or in
+//   its own background colour, its long line does not scroll inside the block, the same block is drawn in the same
+//   colours in light and in dark, or the table is wider than the reply or does not scroll inside its own box.
 import { dirname, join } from 'node:path';
 
 import { assert, panelRequest, sleep } from './harness.mjs';
@@ -409,8 +413,67 @@ async function popoverProblems(page, where) {
   return { out, count: found.length };
 }
 
+/**
+ * A thread whose reply holds a long TypeScript block, a block with no language and a wide table. Returns what is wrong
+ * with them at the page's current width and scheme, and the colours the TypeScript block is drawn in.
+ */
+async function codeBlockProblems(page, where) {
+  const found = await page.evaluate(() => {
+    const box = (element) => {
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+    };
+    const inside = (inner, outer) => inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5 && inner.top >= outer.top - 0.5 && inner.bottom <= outer.bottom + 0.5;
+    const sideways = [document.scrollingElement, document.body, ...document.querySelectorAll('.screen, .thread-scroll, .assistant, .chat-markdown')]
+      .filter((element) => element !== null && element.scrollWidth > element.clientWidth + 1)
+      .map((element) => `${element.tagName.toLowerCase()}.${String(element.className).split(/\s+/)[0]} (${element.scrollWidth} > ${element.clientWidth})`);
+    const reply = document.querySelector('.assistant .chat-markdown');
+    const columnOf = reply === null ? null : { ...box(reply), top: -1e6, bottom: 1e6 };
+    const blocks = [...document.querySelectorAll('.code-block')].map((block) => {
+      const button = block.querySelector('.code-copy');
+      const pre = block.querySelector('pre');
+      return {
+        language: block.getAttribute('data-language'),
+        button: button === null ? null : inside(box(button), box(block)),
+        colours: [...new Set([...block.querySelectorAll('pre code span')].map((span) => getComputedStyle(span).color))],
+        within: columnOf !== null && inside(box(block), columnOf),
+        preScrolls: pre !== null && pre.scrollWidth > pre.clientWidth,
+        background: getComputedStyle(block).backgroundColor,
+      };
+    });
+    const tables = [...document.querySelectorAll('.md-table')].map((wrap) => ({
+      wider: wrap.scrollWidth > wrap.clientWidth,
+      within: columnOf !== null && inside(box(wrap), columnOf),
+      overflowX: getComputedStyle(wrap).overflowX,
+    }));
+    return { sideways, blocks, tables, hasReply: reply !== null };
+  });
+  const out = [];
+  if (!found.hasReply) return { out: [`${where}: no reply was drawn`], colours: '' };
+  if (found.sideways.length > 0) out.push(`${where}: scrolls sideways: ${found.sideways.join(', ')}`);
+  if (found.blocks.length !== 2) out.push(`${where}: ${found.blocks.length} code blocks, expected 2`);
+  for (const block of found.blocks) {
+    const name = `the ${block.language ?? 'plain'} code block`;
+    if (block.button === null) out.push(`${where}: ${name} has no copy button`);
+    else if (!block.button) out.push(`${where}: ${name}'s copy button is not inside the block`);
+    if (!block.within) out.push(`${where}: ${name} is wider than the reply`);
+    if (block.language === 'ts') {
+      if (block.colours.length < 3) out.push(`${where}: ${name} is drawn in ${block.colours.length} colours, expected at least 3`);
+      if (block.colours.includes(block.background)) out.push(`${where}: ${name} has text in its own background colour`);
+      if (!block.preScrolls) out.push(`${where}: ${name}'s long line does not scroll inside the block`);
+    }
+  }
+  if (found.tables.length !== 1) out.push(`${where}: ${found.tables.length} tables, expected 1`);
+  for (const table of found.tables) {
+    if (!table.wider) out.push(`${where}: the wide table is not wider than its box, so it cannot be checked`);
+    if (!table.within) out.push(`${where}: the table's box is wider than the reply`);
+    if (table.overflowX !== 'auto') out.push(`${where}: the table's box has overflow-x ${table.overflowX}, not auto`);
+  }
+  return { out, colours: found.blocks.find((block) => block.language === 'ts')?.colours.slice().sort().join(' ') ?? '' };
+}
+
 /** Measures one screen at every width and scheme; returns its problems, how many things it measured and its bars. */
-async function checkScreen(page, screen, shotsDir, bars, expect, headings) {
+async function checkScreen(page, screen, shotsDir, bars, expect, headings, codeColours = {}) {
   const failures = [];
   let measured = 0;
   for (const width of WIDTHS) {
@@ -444,6 +507,12 @@ async function checkScreen(page, screen, shotsDir, bars, expect, headings) {
       if (expect?.setupCards !== undefined) {
         failures.push(...(await setupCardProblems(page, `${screen} @${width} ${scheme}`, expect.setupCards)));
         measured += expect.setupCards.length;
+      }
+      if (expect?.codeBlocks === true) {
+        const code = await codeBlockProblems(page, `${screen} @${width} ${scheme}`);
+        failures.push(...code.out);
+        (codeColours[scheme] ??= new Set()).add(code.colours);
+        measured += 3;
       }
       if (shotsDir !== undefined) await page.screenshot({ path: join(shotsDir, `layout-${screen}-${width}-${scheme}.png`), animations: 'disabled' });
     }
@@ -534,8 +603,9 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   const BUILD = 'What should we build?';
   // Long enough to wrap the composer's text to three lines at 400 px.
   const DRAFT = 'Compare the two headphones on this page by battery, weight and price, then add the better value one to my cart and tell me the total.';
+  const codeColours = {};
   const run = async (screen, expect) => {
-    const { failures: found, measured } = await checkScreen(page, screen, shotsDir, bars, expect, headings);
+    const { failures: found, measured } = await checkScreen(page, screen, shotsDir, bars, expect, headings, codeColours);
     counts[screen] = measured;
     failures.push(...found);
   };
@@ -637,6 +707,55 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   });
   await page.locator('.composer-row .send-btn.stop').waitFor();
   await run('thread-running', { controls: ['Attach files', 'Start voice input', 'Stop'], without: ['Send'] });
+  // A reply with code: a TypeScript block with one long line, a block with no language and a table wider than the panel.
+  const longLine = 'const total: number = items.map((item) => item.price * item.quantity).reduce((sum, price) => sum + price, 0) + shipping; // sum of every line in the cart';
+  const reply = [
+    'Here is the fix:',
+    '',
+    '```ts',
+    longLine,
+    'export function pay(order: Order): string {',
+    '  return `paid ${order.id}`;',
+    '}',
+    '```',
+    '',
+    '```',
+    'plain text with no language',
+    '```',
+    '',
+    '| Column one | Column two | Column three | Column four | Column five | Column six |',
+    '| --- | --- | --- | --- | --- | --- |',
+    '| alpha value | beta value | gamma value | delta value | epsilon value | zeta value |',
+    '| one | two | three | four | five | six |',
+  ].join('\n');
+  await page.evaluate((text) => {
+    const watch = window.__t3tabT3.watches.get('layout-approval');
+    watch.view = { ...window.__layoutApproval(false), running: false, rows: [{ kind: 'user', id: 'u1', text: 'Fix the total', at: Date.now() - 60_000 }, { kind: 'assistant', id: 'a1', text, streaming: false, at: Date.now() - 30_000 }] };
+    delete watch.view.approval;
+    for (const listener of watch.listeners) listener(watch.view);
+  }, reply);
+  await page.locator('.code-block').first().waitFor();
+  // The grammar loads after the block is drawn: wait for the first colours.
+  await page.locator('.code-block[data-language="ts"] pre code span').first().waitFor();
+  await run('thread-code', { codeBlocks: true });
+  // Copying: the button says "Copied" and the clipboard holds the code, without the line break after it.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copy = page.locator('.code-block[data-language="ts"] .code-copy');
+  await copy.click();
+  await copy.getByText('Copied').waitFor();
+  assert((await copy.getAttribute('aria-label')) === 'Copied', 'The copy button does not say Copied after a click');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert(copied.startsWith(longLine) && copied.endsWith('}') && !copied.endsWith('\n'), `The copy button copied ${JSON.stringify(copied.slice(0, 80))}`);
+  await copy.getByText('Copied').waitFor({ state: 'detached' });
+  assert(codeColours.light?.size === 1 && codeColours.dark?.size === 1, 'The code block colours were not measured in both schemes at every width');
+  assert([...codeColours.light][0] !== [...codeColours.dark][0], 'The code block is drawn in the same colours in light and dark');
+  await page.evaluate(() => {
+    const watch = window.__t3tabT3.watches.get('layout-approval');
+    watch.view = { ...window.__layoutApproval(false), running: true };
+    delete watch.view.approval;
+    for (const listener of watch.listeners) listener(watch.view);
+  });
+  await page.locator('.composer-row .send-btn.stop').waitFor();
   // Turned off, the current tab's chip is a button that looks like one: the chip's outline, not a line of grey text.
   const shareChip = page.locator('.composer-chips .tab-chip').first();
   if ((await shareChip.count()) > 0 && !(await shareChip.evaluate((chip) => chip.classList.contains('off')))) await shareChip.getByRole('button').click();
