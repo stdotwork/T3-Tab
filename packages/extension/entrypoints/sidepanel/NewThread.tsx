@@ -6,7 +6,7 @@ import { Composer, dictateInto, ModelPicker, TabChip, useComposerAttachments } f
 import { useDictation } from './Dictation';
 import { askerName, Banner, bindClaim, TopBar, useCatalog, useNeedsOwner, withdrawClaim, type Screen } from './Frame';
 import { ApprovalStack } from './Approval';
-import { promptCardId, PromptCards } from './PromptCards';
+import { promptCardId, PromptCards, secretCardId } from './PromptCards';
 import { errorText, panel } from './lib/api';
 import { resolveChoice, selectionFor, type Choice } from './lib/catalog';
 import { DEFAULT_PROJECT_KEY, NO_PROJECT, pickableProjects, resolveProject } from './lib/new-thread';
@@ -255,7 +255,7 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
   };
 
   return (
-    <ApprovalStack order={live.prompts.map((prompt) => promptCardId(prompt.id))} keys={live.prompts.map((prompt) => promptCardId(prompt.id))}>
+    <ApprovalStack order={[...live.prompts.map((prompt) => promptCardId(prompt.id)), ...live.secrets.map((request) => secretCardId(request.id))]} keys={live.prompts.map((prompt) => promptCardId(prompt.id))}>
     <div className="screen new-thread">
       <TopBar crumbs={['New thread']}onThreads={() => onNav({ name: 'threads' })} onSettings={() => onNav({ name: 'settings', tab: 'general' })} sessions={live.sessions.length} needsYou={needsYou} />
       {setupCard ? null : <Banner live={live} state={state} onConnections={() => onNav({ name: 'settings', tab: 'general', connections: true })} />}
@@ -273,7 +273,7 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
       </main>
       <div className="dock" ref={dock}>
         {/* Over the hero's lower part, so a prompt arriving never moves the heading or the composer. */}
-        <PromptCards prompts={live.prompts} currentTabId={tab?.id} askerName={askerName(live, state)} onManageSites={() => onNav({ name: 'settings', tab: 'sites' })} overlay />
+        <PromptCards prompts={live.prompts} secrets={live.secrets} currentTabId={tab?.id} askerName={askerName(live, state)} onManageSites={() => onNav({ name: 'settings', tab: 'sites' })} overlay />
         {setupCard ? <SetupCard live={live} /> : t3Connect.offered ? <T3ConnectRow connect={t3Connect} /> : null}
         {error === undefined ? null : <p className="error-line">{error}</p>}
         <Composer

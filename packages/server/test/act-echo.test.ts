@@ -174,3 +174,19 @@ describe('an act reply leaves out what the batch set', () => {
     expect(reply).toContain('+  e2 textbox "Name" value="AB" [required invalid]');
   });
 });
+
+describe('a field the owner filled', () => {
+  it('leaves out its redacted line, and does not list it as set', async () => {
+    const state = await readBlank();
+    const nodes = form({ email: 'ada@example.com' }).map((node) => (node.id === '4' ? { ...node, value: 'whatever', props: { ...node.props, password: true } } : node));
+    const reply = await formatRead(state, 's', page(nodes), { echoed: [{ ref: 'e2', kind: 'secret', text: '' }, fillEmail('ada@example.com')] });
+    expect(reply).toBe('tab 7\nSet e3. Nothing else changed.');
+  });
+
+  it('keeps its line when the page also flagged it', async () => {
+    const state = await readBlank();
+    const nodes = form({ nameFlags: { invalid: true } }).map((node) => (node.id === '4' ? { ...node, props: { ...node.props, password: true } } : node));
+    const reply = await formatRead(state, 's', page(nodes), { echoed: [{ ref: 'e2', kind: 'secret', text: '' }] });
+    expect(reply).toContain('+  e2 textbox "Name" value=<redacted> [required invalid]');
+  });
+});

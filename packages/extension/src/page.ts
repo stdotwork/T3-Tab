@@ -41,7 +41,7 @@ export async function readPage(
   promoteAddressSecrets(tabId, after.url ?? after.pendingUrl ?? '');
   // Before the tree is trimmed, so a value is taken whole and every node's relations are still there.
   const nodes = slimAxNodes(
-    await redactPasswordValues(restricted, (backendIds) => inspectFields(tabId, backendIds), {
+    await redactPasswordValues(restricted, (backendIds) => inspectWithOwnerFilled(tabId, epoch, backendIds), {
       // A dialog opening mid-read is the read's failure, not a field that could not be checked.
       rethrow: (error) => error instanceof DialogOpenError,
       pageSecrets,
@@ -298,6 +298,31 @@ export async function rememberPageSecrets(tabId: number): Promise<void> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The fields of a tab's document the owner filled for a `fill` with `secret`, by DOM node id: a read redacts their value
+ * whatever kind of field they are, so a short value in a plain text field is hidden too.
+ */
+const ownerFilled = new Map<number, { epoch: number; ids: Set<number> }>();
+
+export function noteOwnerFilled(tabId: number, backendId: number): void {
+  const epoch = documentEpoch(tabId);
+  const entry = ownerFilled.get(tabId);
+  if (entry === undefined || entry.epoch !== epoch) ownerFilled.set(tabId, { epoch, ids: new Set([backendId]) });
+  else entry.ids.add(backendId);
+}
+
+export function forgetOwnerFilled(tabId: number): void {
+  ownerFilled.delete(tabId);
+}
+
+/** `inspectFields`, with the fields the owner filled on this document answered as secrets. */
+async function inspectWithOwnerFilled(tabId: number, epoch: number, backendIds: number[]): Promise<Array<FieldAnswer | undefined>> {
+  const answers = await inspectFields(tabId, backendIds);
+  const entry = ownerFilled.get(tabId);
+  if (entry === undefined || entry.epoch !== epoch) return answers;
+  return answers.map((answer, index) => (entry.ids.has(backendIds[index] ?? -1) ? { secret: true, value: answer?.value } : answer));
 }
 
 let inspections = 0;

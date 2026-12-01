@@ -4,9 +4,10 @@
  * (`ComposerPendingApprovalActions` in T3's web app): Decline and the primary answer on the row, every other answer
  * under More. A browser prompt's lasting choice is one of those others, so it is kept but never the dominant button.
  */
-import { actStepsText, type ActStepSummary } from '@t3-tab/protocol';
+import { actStepsText, fieldWords, type ActStepSummary } from '@t3-tab/protocol';
 
 import type { PermissionDecision, PermissionPrompt } from '../../src/permissions';
+import type { SecretRequest } from '../../src/secret-fill';
 import type { PendingApproval } from './lib/thread-model';
 import { promptChoices, rowsShifted } from './prompt-choices';
 
@@ -106,6 +107,35 @@ export function promptApproval(prompt: PermissionPrompt, asker: string): Approva
     decline: pick((decision) => decision === 'decline'),
     primary: pick((decision) => decision === 'allow-once'),
     more: [pick((decision) => decision !== 'allow-once' && decision !== 'decline')],
+  };
+}
+
+/**
+ * What a request for a value asks, with the field's name shortened until the words fit `ACT_ASK_MAX`, as an act prompt's do,
+ * so the ask line keeps the site and the card its height with the input row under it.
+ */
+function secretVerb(request: SecretRequest): string {
+  for (const name of [40, 24, 16, 8]) {
+    const words = `wants you to enter ${fieldWords(request.field, name)} on`;
+    if (words.length <= ACT_ASK_MAX) return words;
+  }
+  return 'wants you to enter a value on';
+}
+
+/** The answers to a request for a value only the owner enters. */
+export type SecretDecision = 'fill' | 'decline';
+
+/**
+ * A request for a value only the owner enters (`fill` with `secret`): who asks, the field as the agent's reads named it and
+ * the site, then the tab by its title; Decline and Fill, nothing under More. The masked input is the card's own.
+ */
+export function secretApproval(request: SecretRequest, asker: string): ApprovalModel<SecretDecision> {
+  return {
+    ask: { who: plain(asker), verb: secretVerb(request), subject: hostOf(request.origin), mono: true },
+    tab: `“${plainTitle(request.tab.title) || '(untitled)'}”`,
+    decline: { decision: 'decline', label: 'Decline' },
+    primary: { decision: 'fill', label: 'Fill' },
+    more: [],
   };
 }
 

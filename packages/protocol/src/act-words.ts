@@ -171,6 +171,11 @@ function targetWords(target: ActTarget, nameMax: number): string {
   return `${ARTICLE.test(role) ? 'an' : 'a'} ${role}`;
 }
 
+/** A field as a card names it: its name in quotes, or its role when it has none (`a textbox`), or `a field`. */
+export function fieldWords(target: ActTarget | undefined, nameMax = NAME_MAX): string {
+  return target === undefined ? 'a field' : targetWords(target, nameMax);
+}
+
 const joinAnd = (items: readonly string[]): string => (items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 /**

@@ -17,7 +17,7 @@ import { evaluatePage } from './evaluate';
 import { openedMark, openedSince, type OpenedTab } from './opened-tabs';
 import { readPage } from './page';
 import { originOf, promptAddress, restrictedPageError, type AuthorizeResult, type PromptTab } from './permissions';
-import { claimStore, permissionPrompts, sessionStore, siteStore } from './runtime';
+import { claimStore, permissionPrompts, secretRequests, sessionStore, siteStore } from './runtime';
 import { captureViewport } from './screenshot';
 import { pageTextLength, settleSnapshot, sleep, type SettleSnapshot } from './settle';
 import { canSessionUseTab, type StoredSession } from './sessions';
@@ -73,6 +73,7 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
   }
   if (request.method === 'session.unregister') {
     permissionPrompts.cancelSession(request.session.id);
+    secretRequests.cancelSession(request.session.id);
     await sessionStore.unregister(request.session.id);
     return { unregistered: true } satisfies BrowserMethods['session.unregister']['result'];
   }
@@ -130,7 +131,8 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
       await sessionStore.observeTabOrigin(tab.id ?? -1, origin);
       // What the batch does, as the MCP server described it from its own redacted read, for the prompt to name; only when
       // it describes these very steps.
-      const pass = await permissionPrompts.authorize(origin, 'act', session, promptTab(tab), undefined, summaryForSteps(request.params.summary, request.params.steps));
+      const summary = summaryForSteps(request.params.summary, request.params.steps);
+      const pass = await permissionPrompts.authorize(origin, 'act', session, promptTab(tab), undefined, summary);
       await registeredSession(session);
       await recordApproval(pass, session.id, tab.id ?? -1, origin);
       const currentSession = await registeredSession(session);
@@ -146,6 +148,12 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
         request.params.epoch,
         origin,
         async () => await registeredSession(session),
+        // A `fill` with `secret` asks the owner in the side panel; the field is named as the MCP server described it.
+        async (index) => {
+          const latest = await resolveSessionTab(await registeredSession(session), tabId);
+          const field = summary?.[index]?.target;
+          return await secretRequests.ask({ origin, session, tab: promptTab(latest), ...(field === undefined ? {} : { field }) });
+        },
       );
       const opened = await describeOpenedTabs(session, origin, openedSince(tabId, mark), loadOptions(request.params));
       return { ...page, ...opened } satisfies BrowserMethods['page.act']['result'];

@@ -315,7 +315,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 /* What is asked is never cut: a long command scrolls inside three lines, as T3's own detail scrolls. */
 .approval-ask { flex: 1; min-width: 0; max-height: 60px; overflow-y: auto; line-height: 20px; color: var(--fg); overflow-wrap: anywhere; white-space: pre-wrap; }
 .approval-ask strong { font-weight: 500; }
-code.approval-subject { font: 400 var(--text-xs)/20px ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+/* Its own line height stays under the ask's 20 px, so a line that mixes it with the sans words is still 20 px tall. */
+code.approval-subject { font: 400 var(--text-xs)/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
 .approval-goto { display: inline-flex; align-items: center; gap: 2px; flex: none; height: 18px; padding: 0 4px; border-radius: var(--radius-sm); color: var(--muted-fg); font-size: var(--text-xs); }
 .approval-goto:hover { color: var(--fg); background: var(--hover); }
 .approval-where { color: var(--muted-fg); font-size: var(--text-xs); line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -323,6 +324,9 @@ code.approval-subject { font: 400 var(--text-xs)/20px ui-monospace, 'SF Mono', M
 .approval-where.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; white-space: normal; overflow-wrap: anywhere; max-height: 36px; overflow-y: auto; text-overflow: clip; }
 .approval-elsewhere { font-family: var(--font-sans); }
 /* T3's answers at this width: 28 px buttons, outline for Decline, filled for the primary one, an icon button for More. */
+/* The masked input of a request for a value only the owner enters: the rest of the answers' row, before Decline and Fill. */
+.approval-secret { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--app-theme-input); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: inherit; font-size: var(--text-sm); }
+.approval-secret:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
 .approval-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin-top: 6px; }
 .answer-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; height: 28px; padding: 0 7px; border: 1px solid var(--app-theme-input); border-radius: var(--radius); background: var(--surface); color: var(--fg); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; transition: background 0.12s, opacity 0.12s; }
 .answer-btn:hover:not(:disabled) { background: var(--hover); }

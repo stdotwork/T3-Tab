@@ -13,7 +13,9 @@
 // by more than 1 px (0.25 px for stroke weights); and when
 // - the theme sheet does not open on the colour scheme in force, in the panel's own palette (see `themeSheetProblems`), or
 // - an approval card (a browser prompt or a T3 approval) is more than 160 px tall, its answers are not on one row of
-//   one-line buttons inside the card, or a card on the new-thread screen moves the hero or the composer or covers it.
+//   one-line buttons inside the card, or a card on the new-thread screen moves the hero or the composer or covers it; a
+//   card asking the owner for a value (`fill` with `secret`) is held to the same, with Decline and Fill as its two answers
+//   and its masked input 28 px tall on their row, inside the card;
 // - the new-thread screen's setup card (helper missing) or Connect row (T3 Code running, not connected) is not in the
 //   composer's column above it and below the heading, cuts off any of its content, is over 260 px tall, or, for the
 //   Connect row, is more than one line or 42 px;
@@ -61,8 +63,12 @@ async function measure(page) {
       const box = card.getBoundingClientRect();
       const row = card.querySelector('.approval-actions');
       const buttons = [...card.querySelectorAll('.answer-btn')].filter(shown).map((button) => button.getBoundingClientRect());
+      const input = card.querySelector('.approval-secret');
+      const inputBox = input === null ? null : input.getBoundingClientRect();
       result.approvals.push({
         kind: card.classList.contains('inline') ? 'inline' : 'dock',
+        // A request for a value only the owner enters: its masked input's height and how far it runs past the card.
+        secret: inputBox === null ? null : { height: Math.round(inputBox.height * 10) / 10, overflow: Math.max(inputBox.right - (box.right - Number.parseFloat(getComputedStyle(card).paddingRight)), (box.left + Number.parseFloat(getComputedStyle(card).paddingLeft)) - inputBox.left) },
         height: ink === null ? 0 : Math.round((ink.bottom - ink.top) * 10) / 10,
         buttons: buttons.length,
         tops: buttons.map((rect) => Math.round(rect.top * 10) / 10),
@@ -195,7 +201,10 @@ function problems(screen, found) {
   for (const [index, card] of found.approvals.entries()) {
     const where = `${screen}: ${card.kind} approval card ${index + 1}`;
     if (card.height > CARD_MAX) out.push(`${where}: ${fixed(card.height)} px tall, over ${CARD_MAX}`);
-    if (card.buttons !== 3) out.push(`${where}: ${card.buttons} answer buttons, expected Decline, the primary answer and More`);
+    if (card.secret === null && card.buttons !== 3) out.push(`${where}: ${card.buttons} answer buttons, expected Decline, the primary answer and More`);
+    if (card.secret !== null && card.buttons !== 2) out.push(`${where}: ${card.buttons} answer buttons, expected Decline and Fill`);
+    if (card.secret !== null && Math.abs(card.secret.height - ANSWER_HEIGHT) > TOLERANCE) out.push(`${where}: its masked input is ${card.secret.height} px tall, not ${ANSWER_HEIGHT}`);
+    if (card.secret !== null && card.secret.overflow > 0.5) out.push(`${where}: its masked input runs ${fixed(card.secret.overflow)} px past the card`);
     if (spread(card.tops) > TOLERANCE) out.push(`${where}: answers on more than one row (tops ${card.tops.join(' / ')})`);
     if (card.heights.some((height) => Math.abs(height - ANSWER_HEIGHT) > TOLERANCE)) out.push(`${where}: answer heights ${card.heights.join(' / ')} px, a label wrapped`);
     if (card.overflow > 0.5) out.push(`${where}: answers run ${fixed(card.overflow)} px past the card`);
@@ -529,6 +538,21 @@ async function checkScreen(page, screen, shotsDir, bars, expect, headings, codeC
 async function checkPromptOverlay(page, shotsDir) {
   const failures = [];
   let measured = 0;
+  for (const scenario of ['prompts', 'secrets']) {
+    const found = await checkOverlayScenario(page, shotsDir, scenario);
+    failures.push(...found.failures);
+    measured += found.measured;
+  }
+  return { failures, measured };
+}
+
+/**
+ * One set of cards on the new-thread screen: `prompts`, the three browser prompts below; `secrets`, two requests for a
+ * value only the owner enters, one on this tab with a long field name and one on another tab.
+ */
+async function checkOverlayScenario(page, shotsDir, scenario) {
+  const failures = [];
+  let measured = 0;
   const session = { id: 'layout-session', name: 'Claude Code' };
   const tab = { id: 4242, title: 'Cable Shop – USB-C cables, braided and basic, every length in stock' };
   const pending = [
@@ -545,7 +569,18 @@ async function checkPromptOverlay(page, shotsDir) {
     // A goto on another tab: the longest card, with the address, the tab it moves and Go to tab.
     { id: 'layout-goto', origin: 'https://docs.example.test', tool: 'open', session, tab: { id: 4545, title: 'Payments guide – retries and backoff for webhooks' }, url: 'https://docs.example.test/guides/payments/webhooks/retries?section=backoff&lang=en-GB#exponential' },
   ];
-  const show = async (prompts) => await page.evaluate((next) => globalThis.__t3tabRenderPanelState(next), { currentTab: { id: 4242, title: tab.title, url: 'http://127.0.0.1:41889/' }, pending: prompts, sites: [] });
+  const secrets = [
+    { id: 'layout-secret', origin: 'https://accounts.example-bank.test', session, tab, field: { role: 'textbox', name: 'One-time code from your authenticator app' } },
+    { id: 'layout-secret-other', origin: 'http://127.0.0.1:41889', session, tab: { id: 4343, title: 'Checkout' }, field: { role: 'textbox', name: 'Password' } },
+  ];
+  const cards = scenario === 'secrets' ? secrets : pending;
+  const show = async (shown) =>
+    await page.evaluate((next) => globalThis.__t3tabRenderPanelState(next), {
+      currentTab: { id: 4242, title: tab.title, url: 'http://127.0.0.1:41889/' },
+      pending: scenario === 'secrets' ? [] : shown,
+      secrets: scenario === 'secrets' ? shown : [],
+      sites: [],
+    });
   const place = async () =>
     await page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect() ?? null;
@@ -563,11 +598,11 @@ async function checkPromptOverlay(page, shotsDir) {
       await page.locator('.hero h1').waitFor();
       await sleep(250);
       const before = await place();
-      await show(pending);
+      await show(cards);
       await page.locator('.prompt-list .approval-card').first().waitFor();
       await sleep(600);
       const after = await place();
-      const where = `prompts-new-thread @${width} ${scheme}`;
+      const where = `${scenario}-new-thread @${width} ${scheme}`;
       if (before.heading === null || before.composer === null) failures.push(`${where}: the new-thread screen has no hero or composer`);
       else {
         if (Math.abs((after.heading ?? Number.NaN) - before.heading) > TOLERANCE || Number.isNaN(after.heading - before.heading)) failures.push(`${where}: the heading moved from ${fixed(before.heading)} to ${fixed(after.heading)}`);
@@ -575,11 +610,12 @@ async function checkPromptOverlay(page, shotsDir) {
         if (after.lowestCard !== null && after.composer !== null && after.lowestCard > after.composer + 0.5) failures.push(`${where}: a card reaches ${fixed(after.lowestCard)}, over the composer at ${fixed(after.composer)}`);
       }
       const found = await measure(page);
-      if (found.approvals.length !== pending.length) failures.push(`${where}: ${found.approvals.length} cards drawn, expected ${pending.length}`);
+      if (found.approvals.length !== cards.length) failures.push(`${where}: ${found.approvals.length} cards drawn, expected ${cards.length}`);
+      if (scenario === 'secrets' && found.approvals.some((card) => card.secret === null)) failures.push(`${where}: a card asking for a value has no masked input`);
       measured += found.approvals.length;
       failures.push(...problems(where, { ...found, bars: [], composer: null, hero: null }));
       for (const [index, card] of found.approvals.entries()) if (card.askHidden > 1) failures.push(`${where}: card ${index + 1} hides ${card.askHidden} px of its ask line, the site among it`);
-      if (shotsDir !== undefined) await page.screenshot({ path: join(shotsDir, `layout-prompts-new-thread-${width}-${scheme}.png`), animations: 'disabled' });
+      if (shotsDir !== undefined) await page.screenshot({ path: join(shotsDir, `layout-${scenario}-new-thread-${width}-${scheme}.png`), animations: 'disabled' });
     }
   }
   await show([]);

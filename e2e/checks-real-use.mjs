@@ -572,6 +572,76 @@ export async function checkRealUse() {
       assert(views['all read'].text.includes('ECHO2: <redacted>'), `the upper-cased echo is not marked:\n${views['all read'].text}`);
     });
 
+    await check('a password the owner enters in the panel reaches the field and nothing the agent or the daemon sees', async () => {
+      const SECRET = 'Owner-Only-9f3K!x';
+      const SHORT = 'q7z';
+      const forms = (value) => [value, encodeURIComponent(value), encodeURIComponent(value).replace(/!/g, '%21')];
+      const holds = (text, value) => forms(value).some((form) => text.toLowerCase().includes(form.toLowerCase()));
+      // Every message the extension sends the daemon from now on, as the worker hands it to its socket.
+      await browser.worker(`(() => { globalThis.__e2eSent = []; if (!globalThis.__e2eSendTapped) { globalThis.__e2eSendTapped = true; const send = WebSocket.prototype.send; WebSocket.prototype.send = function (data) { globalThis.__e2eSent.push(String(data)); return send.call(this, data); }; } return true; })()`);
+      const waitForSecretCard = async () => {
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+          const state = await browser.panel({ type: 'panel.state' });
+          if (state.secrets?.length > 0) return state;
+          await sleep(100);
+        }
+        throw new Error('no card asked the owner for the value');
+      };
+      const tab = await open('/login');
+      const first = await read(tab);
+      const user = refFor(first.text, 'textbox "Username"');
+      const password = refFor(first.text, 'textbox "Password"');
+      const replies = [];
+      const asked = call('act', {
+        tab,
+        steps: [
+          { action: 'fill', ref: user, text: 'ada' },
+          { action: 'fill', ref: password, secret: true },
+          { action: 'click', ref: refFor(first.text, 'button "Log in"') },
+        ],
+      });
+      const state = await waitForSecretCard();
+      const [request] = state.secrets;
+      assert(request.field?.name === 'Password' && request.tab.id === tab && request.origin === siteUrl, `the card does not name the field, tab and site: ${JSON.stringify(request)}`);
+      assert(state.pending.length === 0, 'the value request was also shown as a permission prompt');
+      await browser.panel({ type: 'panel.secretFill', requestId: request.id, value: SECRET });
+      const filled = await asked;
+      replies.push(filled.text);
+      assert(!filled.error && filled.text.includes(`${password} filled by the owner.`), `act reply:\n${filled.text}`);
+      // The form went by GET, so the browser put the value in the address: it was typed, whole.
+      assert((await js(tab, `new URLSearchParams(location.search).get('password') === ${JSON.stringify(SECRET)}`)) === 'true', 'the field did not get the value the owner entered');
+      replies.push((await call('tabs', { action: 'list' })).text, (await read(tab, { all: true })).text, (await call('read', { tab, find: 'password' })).text);
+
+      // A short value in a plain text field is hidden too: the field the owner filled is redacted as a secret.
+      const again = await open('/login');
+      const blank = await read(again);
+      const short = call('act', { tab: again, steps: [{ action: 'fill', ref: refFor(blank.text, 'textbox "Username"'), secret: true }] });
+      const shortRequest = (await waitForSecretCard()).secrets[0];
+      await browser.panel({ type: 'panel.secretFill', requestId: shortRequest.id, value: SHORT });
+      const shortReply = await short;
+      replies.push(shortReply.text);
+      assert(!shortReply.error && shortReply.text.includes('filled by the owner.'), `act reply for the short value:\n${shortReply.text}`);
+      const shortRead = await read(again, { all: true });
+      replies.push(shortRead.text);
+      assert(/textbox "Username" value=<redacted>/.test(shortRead.text), `the field the owner filled is not redacted:\n${shortRead.text}`);
+      assert((await js(again, `document.querySelector('input[name=username]').value === ${JSON.stringify(SHORT)}`)) === 'true', 'the short value did not reach the field');
+
+      // Decline fails the step in one line and fills nothing.
+      const declined = call('act', { tab: again, steps: [{ action: 'fill', ref: refFor(blank.text, 'textbox "Password"'), secret: true }] });
+      const declinedRequest = (await waitForSecretCard()).secrets[0];
+      await browser.panel({ type: 'panel.secretDecline', requestId: declinedRequest.id });
+      const declinedReply = await declined;
+      assert(declinedReply.error && declinedReply.text.includes(`Step 1 (fill) failed: The owner declined to enter the value on ${siteUrl}.`), `declined:\n${declinedReply.text}`);
+      assert((await js(again, `document.querySelector('input[name=password]').value`)) === '""', 'a declined request filled the field');
+
+      for (const reply of replies) assert(!holds(reply, SECRET) && !new RegExp(`"${SHORT}"`).test(reply), `a reply holds the owner's value:\n${reply}`);
+      const sent = await browser.worker('globalThis.__e2eSent');
+      assert(Array.isArray(sent) && sent.length > 0, 'no message to the daemon was seen');
+      const leaked = sent.filter((message) => holds(message, SECRET) || message.includes(`"${SHORT}"`));
+      assert(leaked.length === 0, `the extension sent the owner's value to the daemon:\n${leaked.join('\n').slice(0, 2000)}`);
+      console.log(`Real use: ${sent.length} messages to the daemon and ${replies.length} replies carry neither value the owner entered`);
+    });
+
     await check('a password the page sends in its address stays out of the title and address a reply shows', async () => {
       const tab = await open('/login');
       const first = await read(tab);

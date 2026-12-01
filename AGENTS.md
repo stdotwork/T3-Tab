@@ -57,7 +57,11 @@ to a new one, that `uninstall` removes the helper folder, manifest, state and ag
 that `scripts/install-test-build.sh` (through a `file://` address) installs the same helper, and that a browser
 started with its own `--user-data-dir` finds it once `setup` names that folder. Then `e2e/checks-real-use.mjs` runs in a headless Chromium only the extension debugs, because Playwright answers
 dialogs itself and makes hidden tabs act focused: dialogs, background input, another extension's frame
-(`e2e/fixtures/frame-injector`), `run_js` parsing, plain-text diffs, image refs, same-origin frames, and password inputs under other ARIA roles and text fields masked by `-webkit-text-security` staying redacted in `read`, `find`, a diff and an `act` reply, with the names built from them (a button, link, heading, label, `aria-labelledby` and a script's `ariaLabelledByElements`, open and closed shadow roots, 205 referrers), a 260-character value, show-password toggles by `autocomplete`, a short value that must not scrub other names, secrets in hidden, `aria-hidden`, `display:none`, `visibility:hidden` and closed-dialog content, fields under the roles link, checkbox and switch, a secret passed on through a label and a button, one echoed in the page's text, split over one element per character, upper-cased or taken from a hidden field no name was built from, a password a GET form puts in the address, also of a new tab it opens, of a tab a link opened earlier that the form names as its target, and of a new tab a `select`'s change sends the form into (the reply header, a read and `tabs list` leave it out), and a page of 3,000 masked fields with 200 buttons named from them read in bounded time. `e2e/checks-agent-tools.mjs`, in such a browser too, checks that `tabs open` asks before anything loads and opens behind the owner's tab, that its reply carries the page (drawn by script too) and is the baseline of the next `read`, that `read` and `goto` with a url open a tab in an empty session behind the same prompt and take `find`, that `read` with the address of a tab the session has reads that tab without loading it again and opens a new tab for any other address, leaving the first where it was, that a load's reply leaves out a page too long for it (a page of long text without reading it) and a page a redirect took to an unapproved origin and names a dialog the page opened, that every tool works on that hidden tab, that the session's group is created collapsed and a click, a scroll and a screenshot work in it while it stays collapsed, that a new tab leaves a group the owner expanded open and the owner's own groups as they were, redirects, `find` past a display cut, link addresses, key spellings, `goto`, `back`, `forward` and a `reload` that never resends a form, the `depth` mark, that an `act` reply names the tabs a click opened (with the page on an allowed site, by origin only on one
+(`e2e/fixtures/frame-injector`), `run_js` parsing, plain-text diffs, image refs, same-origin frames, and password inputs under other ARIA roles and text fields masked by `-webkit-text-security` staying redacted in `read`, `find`, a diff and an `act` reply, with the names built from them (a button, link, heading, label, `aria-labelledby` and a script's `ariaLabelledByElements`, open and closed shadow roots, 205 referrers), a 260-character value, show-password toggles by `autocomplete`, a short value that must not scrub other names, secrets in hidden, `aria-hidden`, `display:none`, `visibility:hidden` and closed-dialog content, fields under the roles link, checkbox and switch, a secret passed on through a label and a button, one echoed in the page's text, split over one element per character, upper-cased or taken from a hidden field no name was built from, a password a GET form puts in the address, also of a new tab it opens, of a tab a link opened earlier that the form names as its target, and of a new tab a `select`'s change sends the form into (the reply header, a read and `tabs list` leave it out), and a page of 3,000 masked fields with 200 buttons named from them read in bounded time. It also fills a password from
+the panel's card for a `fill` with `secret` (answered over the worker as the panel does), a GET form then sending it in the
+address, a short value into a plain text field, and a declined card, and checks that neither value is in any MCP reply,
+in a later read, `find` or `tabs list`, or in any message the extension's worker hands its socket to the daemon.
+`e2e/checks-agent-tools.mjs`, in such a browser too, checks that `tabs open` asks before anything loads and opens behind the owner's tab, that its reply carries the page (drawn by script too) and is the baseline of the next `read`, that `read` and `goto` with a url open a tab in an empty session behind the same prompt and take `find`, that `read` with the address of a tab the session has reads that tab without loading it again and opens a new tab for any other address, leaving the first where it was, that a load's reply leaves out a page too long for it (a page of long text without reading it) and a page a redirect took to an unapproved origin and names a dialog the page opened, that every tool works on that hidden tab, that the session's group is created collapsed and a click, a scroll and a screenshot work in it while it stays collapsed, that a new tab leaves a group the owner expanded open and the owner's own groups as they were, redirects, `find` past a display cut, link addresses, key spellings, `goto`, `back`, `forward` and a `reload` that never resends a form, the `depth` mark, that an `act` reply names the tabs a click opened (with the page on an allowed site, by origin only on one
 set to ask or after a redirect to one, as loading while blank), an `act` with `find`, that a long page is read as an outline that keeps its form, that the `act` sending that form to
 a page that flags its field shows the flag and the error, and that `full` then gets the whole view, that `read` shows `time`, `date`, `datetime-local`, `month`, `week`, `color` and
 `range` inputs as one field each, that `fill` (and a click then a `type`) sets each whole with `input` and `change`, and that a
@@ -96,7 +100,8 @@ theme and Add theme, and each theme's actions beside it; and with T3's config ha
 the model picker. The layout check (`e2e/checks-layout.mjs`, measuring with `e2e/ink.mjs`) walks the new-thread
 screen (direct, with no mic, and T3, with the mic, with and without a project), the model and project pickers, the thread list, a thread, a T3
 thread waiting on an approval (at its work-log row and above the composer), a running thread (its composer's Stop at the size of the icons beside it), three browser prompts on the new-thread
-screen (one a `goto` on another tab), the new-thread screen's setup card (helper missing) and Connect row (T3 Code
+screen (one a `goto` on another tab), two cards asking the owner for a value (`fill` with `secret`; one with a long field
+name, one on another tab), the new-thread screen's setup card (helper missing) and Connect row (T3 Code
 running, not connected) drawn on the headless panel, Settings and a theme sheet at 320, 360 and 400 px in light and dark (and the sheet opened from each scheme, which must open on that scheme's tab with every panel role unchanged and its fields painted with the panel's surface and border), and measures visible ink (SVG strokes and fills, text glyphs
 on their baseline, painted boxes), never padding boxes. It also fails when an open popover or menu (the model and project pickers) has a background that is not opaque, or when the element at a grid of points inside it is not the popover, which is how the hero's "or start without a project" line painting over the open project list is caught (the hero's lines are moved with `translate`, which makes each a stacking context, so `.hero-picker` carries its own `z-index`). It fails when a bar's or the composer row's first and last
 controls sit at ink distances from its edges more than 1 px apart, when the composer's send circle is not as far from
@@ -357,7 +362,7 @@ handed by the owner, else the tab in front, else its first. The owner moving bet
 action cannot land on a tab the agent did not mean.
 
 `act` takes its steps as flat objects, `{ "action": "fill", "ref": "e7", "text": "Ada" }`, with the fields
-`ref`, `text`, `key`, `dx`, `dy` and `ms` (`packages/server/src/tool-schemas.ts`): the schema the agent reads
+`ref`, `text`, `key`, `dx`, `dy`, `ms` and `secret` (`packages/server/src/tool-schemas.ts`): the schema the agent reads
 is one object so the tool definition stays small, and `convertStep` there refuses a step that is missing a
 field its action needs, carries one it does not take, or is out of range, then turns the step into the
 nested form the extension runs (`ActStep` in `packages/protocol`). A batch with a ref the session does not hold runs
@@ -486,6 +491,26 @@ ref or a `select` gave it (`packages/server/src/reader/echo.ts`) is settled agai
 the reply names those refs on one line (`Set e7, e8, e10.`). A line the page changed in any other way, or to another value
 (a mask, a rejected option, an `invalid` flag), and any line it cannot match to the step, stays in the reply.
 
+**A value only the owner enters.** `{ "action": "fill", "ref": "e8", "secret": true }` has no `text`: the owner types the
+value in the side panel and the extension fills the field with it, so the value never reaches the agent, the MCP server or
+the daemon. `convertStep` takes `secret` only on `fill`, and never with `text`. The act prompt comes first, as for any batch.
+When the batch reaches the step (`actOnPage`, `askSecret` from `requests.ts`), the extension's `SecretRequests`
+(`src/secret-fill.ts`) shows a card in the side panel and waits like a permission prompt: up to the prompt timeout, and with
+the panel closed too. The card says who asks, the field as the MCP server's summary of the batch named it and the site,
+then the tab; a masked input, Decline and Fill on one row. The panel sends the value to the service worker (`panel.secretFill`), which
+types it as `fill` does (focus, select what the field holds, `Input.insertText`, or the setter of a drawn input), after the
+step's own checks run on the page as it is then. Before typing it, the value is remembered as a secret of the tab
+(`rememberSecrets`) and the field's node as one the owner filled (`noteOwnerFilled` in `page.ts`), which a read of that
+document redacts whatever kind of field it is, so a value of under four characters in a plain text field is hidden on that
+field's line too. Anywhere else (another node, a title, an address, a dialog's message) only a value of four characters or
+more is taken out, as for any secret. A failed step's error has the value taken out. The owner is asked only while the step's
+ref still holds: when an earlier step of the batch replaced the page, the step fails as stale without a card. Decline, the timeout or the end of the session fails the step in one line
+(`The owner declined to enter the value on <origin>.`), and nothing is typed. The reply has one line under its header,
+`e8 filled by the owner.`, and a line that only went to `value=<redacted>` is no change. The request never goes to the daemon,
+so the agent's thread is not asked; it is the same in T3 threads and direct runs. Not covered: `run_js`, which runs the
+agent's own code in the page and can read the field while it holds the value, and a screenshot of a field that shows it. A dialog open when the step comes takes
+the step as it does any fill, and nobody is asked.
+
 **JavaScript dialogs.** A dialog pauses the page, so every command that reaches it would hang. `cdp.ts` tracks
 `Page.javascriptDialogOpening` and fails such commands at once with a notice naming the dialog. `act` answers it:
 `press Enter` accepts, `press Escape` dismisses (in any of the usual spellings), and a `type` step without a ref holds a prompt's text until Enter.
@@ -539,7 +564,8 @@ the value the field really holds. The value is removed and the line renders as `
 - or marked by its `autocomplete` as a secret: `current-password`, `new-password`, `one-time-code`, `cc-number` or `cc-csc`
   (any token of the attribute). This also catches a password field a show-password toggle turned into `type=text`, and costs
   the agent the value of such a field when it is plain text on purpose (decided: safety over convenience). **A show-password
-  toggle on a password field that has no `autocomplete` attribute is not covered**: once it is `type=text` nothing marks it.
+  toggle on a password field that has no `autocomplete` attribute is not covered**: once it is `type=text` nothing marks it;
+- or one the owner filled for a `fill` with `secret` on the document now shown (see *A value only the owner enters*).
 
 A run of password bullets as a value is redacted under any role without asking (a `button`, for one), and a redacted node loses
 its children, because the bullets the browser draws for a password are a text child that would show the length. A field that
@@ -765,7 +791,11 @@ lasting choice and Manage sites, for T3 its own (such as Always allow this sessi
 answer shown as T3 shows it. A T3 approval draws only the answers T3 offers: with no `accept` there is no primary
 answer, with no `decline` no Decline; with no options at all it offers T3's own defaults. Unless T3 reports the request's
 `responseCapability` as `live`, its answers are disabled and the card says, in T3's words, that the provider process is
-gone. A card about another tab says so and has a Go to tab button.
+gone. A card about another tab says so and has a Go to tab button. A card asking the owner for a value (`fill` with `secret`)
+takes the same anatomy (`secretApproval`): "<agent> wants you to enter “<field>” on <site>", the field's name shortened until
+those words are within the act prompt's 48 characters, the tab, then a masked input
+(`type=password`, no autocomplete, never focused by itself) filling the answers' row before Decline and Fill, and no More; Fill waits until
+the input holds something. It sits after the browser prompts in the same list and lock list.
 
 The cards of a screen share one `ApprovalStack`: their locks are one list. Only browser prompts take keys: a T3 approval
 is answered by click, as in T3's own client. Enter (the primary answer) and Escape (Decline) answer only the keyed
@@ -774,7 +804,8 @@ prompt list is never answered). A key answers only a press that began after that
 still held from before the change answers nothing until it is released. Keys never act while a popover, menu or dialog
 is open, from a text field (the composer included), during composition, with a modifier, held down, or while the card
 is locked; Enter on a button is that button's own, and Escape declines only from the panel's body or from inside the
-card. The keyed card shows the two keys, hidden below 360 px. A T3 approval is drawn at its row in the running work log, as T3 does, and above the composer when that
+card. A card asking for a value is never the keyed card: it is answered by click, and Enter in its own masked input gives
+Fill (under the card's lock, not held down, with no modifier, not during composition); no other key answers it. The keyed card shows the two keys, hidden below 360 px. A T3 approval is drawn at its row in the running work log, as T3 does, and above the composer when that
 row is not among the last eight steps shown; browser prompts sit above the composer, and on the new-thread screen they
 float over the hero's lower part so nothing moves. In a question card, keys 1 to 9 choose
 an option unless the owner is typing, and Enter in the answer box moves on or submits. Browser steps name the action and

@@ -3,9 +3,12 @@ import { shownValue } from './format.js';
 /** A value an `act` step set on an element, which the page then shows back: the agent already knows it. */
 export interface SetValue {
   ref: string;
-  /** `value` for fill and type; `select` for an option chosen in a select, whose options are the lines below it. */
-  kind: 'value' | 'select';
-  /** What the step typed, or the option it chose. */
+  /**
+   * `value` for fill and type; `select` for an option chosen in a select, whose options are the lines below it; `secret` for
+   * a fill whose value the owner entered, which the agent does not know: its line shows a redacted value.
+   */
+  kind: 'value' | 'select' | 'secret';
+  /** What the step typed, or the option it chose; empty for `secret`. */
   text: string;
   /** Whether the step adds to what is there (type) instead of replacing it (fill). */
   appends?: boolean | undefined;
@@ -14,7 +17,7 @@ export interface SetValue {
 export interface ElidedEchoes {
   /** The earlier read with each echoed line already as the page shows it now, so a diff against the new read leaves it out. */
   previous: string;
-  /** The refs whose lines were left out, in the order the steps named them. */
+  /** The refs whose lines were left out, in the order the steps named them; not those the owner filled (`secret`). */
   refs: string[];
 }
 
@@ -46,10 +49,13 @@ export function elideEchoes(previous: string, current: string, sets: SetValue[])
     const settled =
       set.kind === 'value'
         ? valueEcho(before[from] ?? '', after[to] ?? '', set)
-        : selectEcho(before, after, from, to, set);
+        : set.kind === 'secret'
+          ? secretEcho(before[from] ?? '', after[to] ?? '')
+          : selectEcho(before, after, from, to, set);
     if (settled === undefined || settled.length === 0) continue;
     for (const [offset, line] of settled) before[from + offset] = line;
-    refs.push(set.ref);
+    // The reply says the owner filled it on a line of its own.
+    if (set.kind !== 'secret') refs.push(set.ref);
   }
   return { previous: before.join('\n'), refs };
 }
@@ -75,6 +81,15 @@ function valueEcho(old: string, now: string, set: SetValue): Array<[number, stri
     wanted.add(valueToken(set.text + was.value));
   }
   return wanted.has(is.token) ? [[0, now]] : undefined;
+}
+
+/** A field the owner filled: an echo when the line now shows a redacted value and nothing else changed. */
+function secretEcho(old: string, now: string): Array<[number, string]> | undefined {
+  if (old === now) return undefined;
+  const was = splitValue(old);
+  const is = splitValue(now);
+  if (was.rest !== is.rest || isInvalid(now)) return undefined;
+  return is.token === 'value=<redacted>' ? [[0, now]] : undefined;
 }
 
 /** The lines of a select (its own and its options') that a choice leaves as an echo, if it is one. */

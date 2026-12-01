@@ -37,6 +37,8 @@ export class FakeBrowser {
   nextGroupId = 1000;
   /** Runs when a command reaches the browser, before it is handled: the place for a navigation to land. */
   beforeCommand: ((tabId: number, method: string, params?: Record<string, unknown>) => Promise<void> | void) | undefined;
+  /** Answers a command in place of the fake's own answer when it returns something: a field the page holds, say. */
+  commandHook: ((tabId: number, method: string, params?: Record<string, unknown>) => unknown) | undefined;
   /** Answers an expression before the page would run it: the place to say what a script in the real page would find. */
   evaluateHook: ((params: Record<string, unknown>) => unknown) | undefined;
   /**
@@ -64,6 +66,7 @@ export class FakeBrowser {
     this.nextGroupId = 1000;
     this.beforeCommand = undefined;
     this.evaluateHook = undefined;
+    this.commandHook = undefined;
     this.redirect = undefined;
     this.loadErrors.clear();
     this.windowFocused = true;
@@ -185,6 +188,8 @@ export class FakeBrowser {
   private async command(tabId: number, method: string, params?: Record<string, unknown>): Promise<unknown> {
     this.commands.push({ tabId, method, params });
     await this.beforeCommand?.(tabId, method, params);
+    const hooked = this.commandHook?.(tabId, method, params);
+    if (hooked !== undefined) return hooked;
     const tab = this.mustTab(tabId);
     switch (method) {
       case 'Runtime.enable':

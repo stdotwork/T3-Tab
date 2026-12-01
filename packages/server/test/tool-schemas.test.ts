@@ -15,6 +15,8 @@ describe('act steps', () => {
       [{ action: 'type', text: 'hello' }, { type: { text: 'hello' } }],
       [{ action: 'fill', ref: 'e2', text: 'hello' }, { fill: { ref: 'e2', value: 'hello' } }],
       [{ action: 'fill', ref: 'e2', text: '' }, { fill: { ref: 'e2', value: '' } }],
+      [{ action: 'fill', ref: 'e2', secret: true }, { fill: { ref: 'e2', secret: true } }],
+      [{ action: 'fill', ref: 'e2', text: 'x', secret: false }, { fill: { ref: 'e2', value: 'x' } }],
       [{ action: 'press', key: 'Control+A' }, { press: { key: 'Control+A' } }],
       [{ action: 'select', ref: 'e3', text: 'Brazil' }, { select: { ref: 'e3', value: 'Brazil' } }],
       [{ action: 'scroll', ref: 'e4' }, { scroll: { ref: 'e4' } }],
@@ -41,7 +43,11 @@ describe('act steps', () => {
   it('refuses an incomplete step and says what is missing', () => {
     expect(problem({ action: 'click' })).toBe('click needs ref');
     expect(problem({ action: 'hover' })).toBe('hover needs ref');
-    expect(problem({ action: 'fill', ref: 'e1' })).toBe('fill needs text');
+    expect(problem({ action: 'fill', ref: 'e1' })).toBe('fill needs text, or secret: true for the owner to enter it');
+    expect(problem({ action: 'fill', ref: 'e1', secret: false })).toBe('fill needs text, or secret: true for the owner to enter it');
+    expect(problem({ action: 'fill', ref: 'e1', text: 'x', secret: true })).toBe('fill takes text or secret, not both');
+    expect(problem({ action: 'type', text: 'x', secret: true })).toBe('type does not take secret');
+    expect(problem({ action: 'select', ref: 'e1', text: 'x', secret: true })).toBe('select does not take secret');
     expect(problem({ action: 'fill', text: 'x' })).toBe('fill needs ref');
     expect(problem({ action: 'select', ref: 'e1' })).toBe('select needs text');
     expect(problem({ action: 'type' })).toBe('type needs text');

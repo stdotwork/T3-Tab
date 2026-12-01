@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { EXTENSION_OUTDATED, HELPER_OUTDATED, PROTOCOL_MISMATCH, PROTOCOL_VERSION, mismatchReason } from '../src/index.js';
 
 describe('protocol version', () => {
-  it('is version 6, which added page.read with ifReadable, a read that never prompts', () => {
-    expect(PROTOCOL_VERSION).toBe(6);
+  it('is version 7, which added a fill whose value the owner enters (`fill` with `secret`)', () => {
+    expect(PROTOCOL_VERSION).toBe(7);
   });
 
   it('has mismatch messages that fit a WebSocket close reason', () => {
