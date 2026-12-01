@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in T3-Tab does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not post passwords, tokens or page content you want to keep private. For a security problem, use the
+        private report described in SECURITY.md instead of this form.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      description: For example Chrome 150 or Brave 1.90. The browser's About page shows it.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: For example Linux (Arch), macOS 15 or Windows 11. Only Linux has been run so far.
+    validations:
+      required: true
+  - type: input
+    id: helper
+    attributes:
+      label: Helper version
+      description: The output of `t3-tab --version`, or the version in `install.json` in the helper folder. Write "not installed" if the helper is missing.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      description: Which agent used the tools (Claude Code, Codex, a T3 Code thread or another MCP client), with its version and the model if you know it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, in order, and the page or site if it can be shared.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What you expected and what happened
+      description: Include the exact error text, or the tool call and its reply, if you have them.
+    validations:
+      required: true
