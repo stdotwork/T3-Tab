@@ -15,7 +15,7 @@ import {
 } from './cdp';
 
 import { joinTree } from './opened-tabs';
-import { ownerUsingTabs } from './owner-use';
+import { assertNotOwnerUsing, ownerUsingTabs } from './owner-use';
 import { originOf, restrictedPageError, type SitePermission } from './permissions';
 import { knownSecrets, rememberSecrets, scrubReported } from './secret-text';
 import { settlePage } from './settle';
@@ -312,6 +312,8 @@ export async function describeSessionTab(session: StoredSession, tabId: number, 
 
 export async function closeSessionTab(session: StoredSession, tabId: number): Promise<number> {
   await resolveSessionTab(session, tabId);
+  // The owner is working in this tab: closing it would take their work away.
+  await assertNotOwnerUsing(tabId);
   await chrome.tabs.remove(tabId);
   return tabId;
 }

@@ -66,8 +66,8 @@ set to ask or after a redirect to one, as loading while blank), an `act` with `f
 a page that flags its field shows the flag and the error, and that `full` then gets the whole view, that `read` shows `time`, `date`, `datetime-local`, `month`, `week`, `color` and
 `range` inputs as one field each, that `fill` (and a click then a `type`) sets each whole with `input` and `change`, and that a
 value in another format fails in one line and leaves the field as it was, that a tab the owner marked as theirs (through
-`panel.ownerUse`) refuses `act`, `run_js`, `goto`, `reload` and `back` with the one line and asks nothing, still reads and
-takes a screenshot, shows `[owner using]` in `tabs list`, stops a batch that was running at its next step, acts again once
+`panel.ownerUse`) refuses `act`, `run_js`, `goto`, `reload`, `back` and `close` with the one line and asks nothing, still reads,
+takes a screenshot and switches to it, shows `[owner using]` in `tabs list`, stops a batch that was running at its next step, acts again once
 handed back and loses its mark when it closes, and that an action leaves no global in the page. Then it launches headless Playwright Chromium with that built extension, starts the real native host and
 two MCP clients, and checks the loopback link and the browser tools against a local test site (a form,
 links and a section that appears on a click): `tabs`, `read` with its diff, `find` and ref subtrees, and
@@ -746,7 +746,8 @@ owner is using tab <id>; ask them to hand it back, or work in another tab.` The 
 wait and before every `act` step, where the origin check runs, so a batch already running stops at its next step with
 that line as the step's failure; a step already sent is not taken back. A `fill` with `secret` in such a batch fails the
 same way before the owner is asked for its value. `read`, `find` and `screenshot` still work, `tabs
-open` is unaffected (a new tab is not the owner's), and so are `tabs switch` and `tabs close`. `tabs list` shows the tab
+open` is unaffected (a new tab is not the owner's), and so is `tabs switch`, which only brings the tab to the front;
+`tabs close` refuses with the same line, since closing the tab would take the owner's work away. `tabs list` shows the tab
 as `<id> [owner using] <title> — <url>` (after `[current]`, before `[needs approval]`), only to sessions that hold it. The
 mark stays until the owner hands the tab back with the same control.
 

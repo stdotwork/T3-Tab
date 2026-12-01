@@ -751,7 +751,7 @@ export async function checkAgentTools() {
       await closeTab(tab);
     });
 
-    await check('a tab the owner is using refuses act, run_js and loads, still reads, and a running batch stops at its next step', async () => {
+    await check('a tab the owner is using refuses act, run_js, loads and close, still reads and switches, and a running batch stops at its next step', async () => {
       const { tab, text: loaded } = await openAllowedPage('/count');
       const button = refFor(loaded, 'button "Count"');
       const ownerUse = (using) => browser.panel({ type: 'panel.ownerUse', tabId: tab, using });
@@ -767,6 +767,7 @@ export async function checkAgentTools() {
         ['tabs', { action: 'goto', tab, url: `${urls.allowed}/one` }],
         ['tabs', { action: 'reload', tab }],
         ['tabs', { action: 'back', tab }],
+        ['tabs', { action: 'close', tab }],
       ]) {
         const refused = await call(name, args);
         assert(refused.error && refused.text === line, `${name} ${args.action ?? ''} on a tab the owner is using: ${refused.text}`);
@@ -777,6 +778,8 @@ export async function checkAgentTools() {
       assert(!read.error && read.text.includes('button "Count"'), `read on a tab the owner is using: ${read.text}`);
       const shot = await call('screenshot', { tab });
       assert(shot.content.some((item) => item.type === 'image'), `screenshot on a tab the owner is using: ${shot.text}`);
+      const switched = await call('tabs', { action: 'switch', tab });
+      assert(!switched.error && switched.text.startsWith(`Switched to tab ${tab}`), `switch on a tab the owner is using: ${switched.text}`);
       const list = await call('tabs', {});
       assert(new RegExp(`^${tab}( \\[current\\])? \\[owner using\\] Count — `, 'm').test(list.text), `the list does not mark the tab: ${list.text}`);
       const counted = await call('run_js', { tab, expression: 'n.textContent' });
@@ -800,9 +803,9 @@ export async function checkAgentTools() {
       await ownerUse(false);
       const again = await call('run_js', { tab, expression: 'n.textContent' });
       assert(again.text === '"2"', `run_js after hand back: ${again.text}`);
-      // The mark goes with the tab.
+      // The mark goes with the tab, which the owner closes.
       await ownerUse(true);
-      await closeTab(tab);
+      await browser.worker(`chrome.tabs.remove(${tab})`);
       let marks = [tab];
       for (let attempt = 0; attempt < 50 && marks.includes(tab); attempt += 1) {
         await sleep(20);

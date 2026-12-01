@@ -163,6 +163,11 @@ export class FakeBrowser {
           return this.snapshot(this.addTab({ id: this.nextTabId, url: options.url ?? 'about:blank' }));
         },
         remove: async (id: number) => void this.tabs.delete(id),
+        update: async (id: number, props: { active?: boolean }) => {
+          const tab = this.mustTab(id);
+          if (props.active === true) for (const other of this.tabs.values()) other.active = other === tab;
+          return this.snapshot(tab);
+        },
         group: async (options: { tabIds: number[]; groupId?: number }) => {
           this.groupCalls.push(options);
           if (options.groupId !== undefined && this.goneGroups.has(options.groupId)) throw new Error(`No group with id: ${options.groupId}.`);
