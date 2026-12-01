@@ -10,6 +10,9 @@
  * none for its approvals, and only the keyed one answers: the first prompt fully on screen. A key answers only a press
  * that began after that card became keyed, never one typed into a field, nor while a popover, menu or dialog is open
  * (`approvalKey`).
+ *
+ * A request for a value only the owner enters carries a masked input. It is answered by click, and by Enter from its own
+ * input, which gives Fill and nothing else; the stack's keys never reach it, since a key typed into a field answers no card.
  */
 import { ArrowUpRight, Ellipsis, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -126,9 +129,11 @@ export interface ApprovalCardProps<D extends string> {
   /** A last item under More that leaves the card (the site settings). */
   onManage?: { label: string; run: () => void } | undefined;
   data?: Record<`data-${string}`, string | number | undefined>;
+  /** A masked input for a value only the owner enters; the primary answer waits until it holds something. */
+  secret?: { label: string; value: string; onChange: (value: string) => void } | undefined;
 }
 
-export function ApprovalCard<D extends string>({ id, model, presentation, onDecide, onGoToTab, onManage, data }: ApprovalCardProps<D>): ReactNode {
+export function ApprovalCard<D extends string>({ id, model, presentation, onDecide, onGoToTab, onManage, data, secret }: ApprovalCardProps<D>): ReactNode {
   const stack = useContext(StackContext);
   if (stack === undefined) throw new Error('An approval card needs an ApprovalStack');
   const locked = stack.locked(id);
@@ -176,6 +181,7 @@ export function ApprovalCard<D extends string>({ id, model, presentation, onDeci
   }, [id, seen]);
   const askId = useId();
   const { ask, detail, tab } = model;
+  const primaryDisabled = disabled || (secret !== undefined && secret.value === '');
   return (
     <div ref={element} className={`approval-card ${presentation}`} role="group" aria-labelledby={askId} data-keyed={keyed ? 'true' : undefined} {...data}>
       <ShieldAlert size={ICON.sm} className="approval-icon" aria-hidden="true" />
@@ -199,8 +205,27 @@ export function ApprovalCard<D extends string>({ id, model, presentation, onDeci
           </div>
         )}
         <div className="approval-actions">
+          {secret === undefined ? null : (
+            <input
+              type="password"
+              className="approval-secret"
+              aria-label={secret.label}
+              placeholder={secret.label}
+              autoComplete="off"
+              spellCheck={false}
+              value={secret.value}
+              disabled={submitting}
+              onChange={(event) => secret.onChange(event.target.value)}
+              onKeyDown={(event) => {
+                // Enter from this input gives Fill, the card's primary answer, under the card's lock; no other key answers.
+                if (event.key !== 'Enter' || event.repeat || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                event.preventDefault();
+                if (!primaryDisabled && model.primary !== undefined) void decide(model.primary.decision);
+              }}
+            />
+          )}
           {model.decline === undefined ? null : <AnswerButton action={model.decline} disabled={disabled} hint={keyed ? 'Esc' : undefined} onClick={(decision) => void decide(decision)} />}
-          {model.primary === undefined ? null : <AnswerButton action={model.primary} primary disabled={disabled} hint={keyed ? '↵' : undefined} onClick={(decision) => void decide(decision)} />}
+          {model.primary === undefined ? null : <AnswerButton action={model.primary} primary disabled={primaryDisabled} hint={keyed ? '↵' : undefined} onClick={(decision) => void decide(decision)} />}
           {model.more.length === 0 && onManage === undefined ? null : <MoreMenu actions={model.more} disabled={disabled} onPick={(decision) => void decide(decision)} onManage={onManage} />}
         </div>
         {model.unanswerable === undefined ? null : <p className="approval-unanswerable">{model.unanswerable}</p>}

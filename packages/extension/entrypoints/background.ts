@@ -15,6 +15,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 import { initCdp } from '../src/cdp';
 import { handleDaemonReply, noteDaemonClose, noteDaemonProblem, noteSocketClosed, setDaemonConnector, setDaemonSocket } from '../src/daemon-link';
 import { forgetClosedTab, loadOpenerTrees, noteOpenedTab, replaceTreeTab } from '../src/opened-tabs';
+import { forgetOwnerFilled } from '../src/page';
 import { handlePanelRequest } from '../src/panel';
 import { isSidePanelSender } from '../src/panel-security';
 import { forgetPanelTab, keepPanelOnItsTab, openPanelOn } from '../src/panel-tab';
@@ -174,6 +175,7 @@ export default defineBackground(() => {
   chrome.tabs.onRemoved.addListener(reportTabClosed);
   chrome.tabs.onRemoved.addListener((tabId) => void sessionStore.forgetTab(tabId));
   chrome.tabs.onRemoved.addListener((tabId) => forgetSecrets(tabId));
+  chrome.tabs.onRemoved.addListener((tabId) => forgetOwnerFilled(tabId));
   chrome.tabs.onRemoved.addListener((tabId) => forgetClosedTab(tabId));
   // After the listener above, so a tab that closes while the stored trees load is not added.
   void loadOpenerTrees();

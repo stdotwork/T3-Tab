@@ -3,13 +3,17 @@
  * policy: the answers say exactly what they grant (`promptChoices`), answers stay disabled for 500 ms when a card
  * appears and whenever rows shift (the screen's `ApprovalStack`), cards are keyed so they never swap under the pointer,
  * and a card never takes focus, so no key press meant for the composer can answer it.
+ *
+ * A request for a value only the owner enters (`fill` with `secret`) is drawn in the same list, after the prompts, with a
+ * masked input. Its value goes to the service worker, which types it into the page, and to nothing else.
  */
 import type { ToolSession } from '@t3-tab/protocol';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { PermissionPrompt } from '../../src/permissions';
+import type { SecretRequest } from '../../src/secret-fill';
 import { ApprovalCard } from './Approval';
-import { promptApproval } from './approval-model';
+import { promptApproval, secretApproval } from './approval-model';
 import { panel } from './lib/api';
 
 const showTab = (tabId: number): void => {
@@ -24,21 +28,26 @@ const showTab = (tabId: number): void => {
 /** A browser prompt's id in its screen's `ApprovalStack`. */
 export const promptCardId = (promptId: string): string => `prompt:${promptId}`;
 
+/** A request for an owner-entered value's id in its screen's `ApprovalStack`. It takes no keys from the stack. */
+export const secretCardId = (requestId: string): string => `secret:${requestId}`;
+
 export function PromptCards({
   prompts,
+  secrets = [],
   currentTabId,
   askerName,
   onManageSites,
   overlay = false,
 }: {
   prompts: PermissionPrompt[];
+  secrets?: SecretRequest[] | undefined;
   currentTabId?: number | undefined;
   askerName?: ((session: ToolSession) => string) | undefined;
   onManageSites?: (() => void) | undefined;
   /** Floats over the screen above the composer instead of taking room from it (the new-thread screen). */
   overlay?: boolean;
 }): ReactNode {
-  if (prompts.length === 0) return null;
+  if (prompts.length === 0 && secrets.length === 0) return null;
   return (
     <ul className={overlay ? 'prompt-list overlay' : 'prompt-list'} aria-label="Pending permission prompts">
       {prompts.map((prompt) => {
@@ -60,6 +69,34 @@ export function PromptCards({
           </li>
         );
       })}
+      {secrets.map((request) => {
+        const here = currentTabId === undefined || request.tab.id === currentTabId;
+        return (
+          <li key={request.id} className="prompt-card" data-secret-id={request.id} data-tab-id={request.tab.id}>
+            <SecretCard request={request} asker={askerName?.(request.session) ?? request.session.name} onGoToTab={here ? undefined : () => showTab(request.tab.id)} here={here} />
+          </li>
+        );
+      })}
     </ul>
+  );
+}
+
+function SecretCard({ request, asker, onGoToTab, here }: { request: SecretRequest; asker: string; onGoToTab: (() => void) | undefined; here: boolean }): ReactNode {
+  // The value lives only in this card's state: nothing stores it, and it goes with the card.
+  const [value, setValue] = useState('');
+  return (
+    <ApprovalCard
+      id={secretCardId(request.id)}
+      model={secretApproval(request, asker)}
+      presentation="dock"
+      secret={{ label: 'Value', value, onChange: setValue }}
+      onDecide={async (decision) => {
+        if (decision === 'fill') await panel({ type: 'panel.secretFill', requestId: request.id, value });
+        else await panel({ type: 'panel.secretDecline', requestId: request.id });
+        setValue('');
+      }}
+      onGoToTab={onGoToTab}
+      data={{ 'data-here': here ? 'true' : 'false' }}
+    />
   );
 }

@@ -1,4 +1,4 @@
-export const PROTOCOL_VERSION = 6 as const;
+export const PROTOCOL_VERSION = 7 as const;
 /** Shown when the extension and the background program speak different protocol versions. It is also a WebSocket close reason, so at most 123 bytes. */
 export const PROTOCOL_MISMATCH = 'The T3-Tab extension and helper are different versions.';
 /** The close reason and error text that say which side is behind. Each fits a WebSocket close reason. */
@@ -130,8 +130,12 @@ export interface ActTypeStep {
   type: { ref?: string | undefined; text: string };
 }
 
+/**
+ * `secret` asks the owner for the value in the side panel instead: the extension types what the owner enters, and the value
+ * never leaves the browser.
+ */
 export interface ActFillStep {
-  fill: { ref: string; value: string };
+  fill: { ref: string; value: string } | { ref: string; secret: true };
 }
 
 export interface ActPressStep {
@@ -683,5 +687,5 @@ export interface NativeErrorResponse {
 
 export type NativeResponse = NativeDaemonResponse | NativeErrorResponse;
 
-export { actStepsText, cleanActSummary, namedKey, summaryForSteps, type ActStepSummary, type ActTarget } from './act-words.js';
+export { actStepsText, cleanActSummary, fieldWords, namedKey, summaryForSteps, type ActStepSummary, type ActTarget } from './act-words.js';
 import type { ActStepSummary } from './act-words.js';

@@ -66,6 +66,7 @@ export const actStepSchema = z
     dx: z.number().optional(),
     dy: z.number().optional(),
     ms: z.number().optional(),
+    secret: z.boolean().optional(),
   })
   .strict()
   .superRefine((step, context) => {
@@ -82,7 +83,8 @@ const STEP_FIELDS: Record<FlatStep['action'], [required: StepField[], optional: 
   click: [['ref'], []],
   hover: [['ref'], []],
   type: [['text'], ['ref']],
-  fill: [['ref', 'text'], []],
+  // `text`, or `secret` for the owner to enter the value: `convertStep` takes one of the two.
+  fill: [['ref'], ['text', 'secret']],
   select: [['ref', 'text'], []],
   press: [['key'], []],
   scroll: [[], ['ref', 'dx', 'dy']],
@@ -107,7 +109,7 @@ export function convertStep(step: FlatStep): ActStep | string {
   for (const field of NON_EMPTY) {
     if (step[field] === '') return `${action} ${field} is empty`;
   }
-  const { ref, text, key, dx, dy, ms } = step;
+  const { ref, text, key, dx, dy, ms, secret } = step;
   switch (action) {
     case 'click':
       return { click: { ref: ref ?? '' } };
@@ -116,7 +118,12 @@ export function convertStep(step: FlatStep): ActStep | string {
     case 'type':
       return { type: { ref, text: text ?? '' } };
     case 'fill':
-      return { fill: { ref: ref ?? '', value: text ?? '' } };
+      if (secret === true) {
+        if (text !== undefined) return 'fill takes text or secret, not both';
+        return { fill: { ref: ref ?? '', secret: true } };
+      }
+      if (text === undefined) return 'fill needs text, or secret: true for the owner to enter it';
+      return { fill: { ref: ref ?? '', value: text } };
     case 'select':
       return { select: { ref: ref ?? '', value: text ?? '' } };
     case 'press':
@@ -143,7 +150,7 @@ export const actShape = {
     .max(50)
     .describe(
       'Run in order; stops at the first failure. Fields by action: click, hover: ref. type: text, optional ref. ' +
-        'fill, select: ref, text. press: key (Enter, Escape, Control+A). scroll: ref, or dx and dy. ' +
+        'fill, select: ref, text. fill secret: true instead of text: the owner types it. press: key (Enter, Escape, Control+A). scroll: ref, or dx and dy. ' +
         `wait: ms (0-${MAX_WAIT_MS}) or text to wait for. A field check slower than 150 ms needs a wait step.`,
     ),
   // Its length is checked when the call runs: the schema stays smaller.

@@ -286,6 +286,17 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
   too. `act` collects the page's secrets before every step, since any step can submit a form. A tree is forgotten when its
   last tab closes. A lookup along the opener chain at reply time was rejected: an opener's secrets are dropped when it
   closes, and a form can be sent sideways or upward in the tree, not only down.
+- **The owner types secrets, not the agent.** An agent that needs a password, a PIN or a one-time code in a field sends
+  `fill` with `secret: true` and no text. The side panel then shows a card ("<agent> wants you to enter “Password” on
+  <site>") with a masked input, Decline and Fill, as T3 Code asks for a sudo password itself rather than passing it through
+  the model. The value goes from the panel to the extension's service worker and into the page, and to nothing else: not
+  the daemon, the MCP server, the agent or its thread. The reply says only that the owner filled the field. The value is
+  remembered as a secret of the tab, and the field as one the owner filled, so later reads, titles and addresses hide it,
+  also when it is short or the field is plain text. The ordinary act prompt still comes first, and Decline or the prompt
+  timeout fails the step. Asking in the agent's own thread (MCP elicitation) was rejected for this: the answer would go
+  through the MCP server, which is the path the value must not take. The card is answered by click or by Enter in its own
+  input, never by the keys that answer browser prompts, so a key meant for something else cannot send a value. The tool
+  schema grows by one optional field, which every model request carries.
 - **Agents that reach for the tools by themselves get a collapsed tab group, not a window of their own.** A session not
   started from the side panel (an MCP client of the owner's own, a T3 thread not started from the panel) has its tabs
   in its tab group in the owner's window, created collapsed; panel-started sessions keep an expanded group. A separate

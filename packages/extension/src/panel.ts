@@ -23,7 +23,8 @@ import {
   type SitePermission,
   type StoredSitePermission,
 } from './permissions';
-import { claimStore, permissionPrompts, sessionStore, siteStore } from './runtime';
+import { claimStore, permissionPrompts, secretRequests, sessionStore, siteStore } from './runtime';
+import type { SecretRequest } from './secret-fill';
 import { canSessionUseTab, type StoredSession } from './sessions';
 import { expandStartedCollapsedGroup } from './tabs';
 
@@ -45,6 +46,8 @@ export interface PanelState {
   /** The thread holding the panel's tab, so opening the panel on that tab shows it. */
   tabThread?: TabThread;
   pending: PermissionPrompt[];
+  /** Values an agent asked the owner to enter (`fill` with `secret`), without any value. */
+  secrets: SecretRequest[];
   sites: StoredSitePermission[];
   /** The last requests let through without a prompt because the thread has full access in T3 Code. */
   autoAllowed: AutoAllowed[];
@@ -96,6 +99,9 @@ export type PanelRequest =
   | { type: 'panel.shareTab'; sessionId: string; tabId?: number }
   | { type: 'panel.unshareTab'; sessionId: string; tabId?: number }
   | { type: 'panel.decide'; promptId: string; decision: PermissionDecision }
+  /** The owner's value for a `fill` with `secret`: it goes into the page from here and to nothing else. */
+  | { type: 'panel.secretFill'; requestId: string; value: string }
+  | { type: 'panel.secretDecline'; requestId: string }
   | { type: 'panel.setSite'; origin: string; setting: SitePermission };
 
 /** The extension API the side panel uses; the end-to-end harness calls the same messages. */
@@ -170,6 +176,14 @@ export async function handlePanelRequest(
     await permissionPrompts.decide(request.promptId, request.decision);
     return { ok: true };
   }
+  if (request.type === 'panel.secretFill') {
+    secretRequests.fill(request.requestId, request.value);
+    return { ok: true };
+  }
+  if (request.type === 'panel.secretDecline') {
+    secretRequests.decline(request.requestId);
+    return { ok: true };
+  }
   await siteStore.set(request.origin, request.setting);
   return { ok: true };
 }
@@ -190,7 +204,7 @@ async function panelState(tabId: number | undefined): Promise<PanelState> {
     }
   }
   const tabThread = currentTab === undefined ? undefined : await threadOnTab(currentTab.id, sessions).catch(() => undefined);
-  return { sessions, pending, sites: visibleSites, currentTab, autoAllowed: permissionPrompts.autoAllowed(), ...(tabThread === undefined ? {} : { tabThread }) };
+  return { sessions, pending, secrets: secretRequests.list(), sites: visibleSites, currentTab, autoAllowed: permissionPrompts.autoAllowed(), ...(tabThread === undefined ? {} : { tabThread }) };
 }
 
 /** The thread whose session can use this tab, or whose conversation the owner shared it with. */
@@ -420,6 +434,12 @@ function parsePanelRequest(value: unknown): PanelRequest {
       candidate.decision === 'decline')
   ) {
     return { type: 'panel.decide', promptId: candidate.promptId, decision: candidate.decision };
+  }
+  if (candidate.type === 'panel.secretFill' && typeof candidate.requestId === 'string' && typeof candidate.value === 'string') {
+    return { type: 'panel.secretFill', requestId: candidate.requestId, value: candidate.value };
+  }
+  if (candidate.type === 'panel.secretDecline' && typeof candidate.requestId === 'string') {
+    return { type: 'panel.secretDecline', requestId: candidate.requestId };
   }
   if (
     candidate.type === 'panel.setSite' &&

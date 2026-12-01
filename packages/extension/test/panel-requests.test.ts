@@ -99,6 +99,35 @@ describe('the panel\'s setup, pairing and thread requests', () => {
   });
 });
 
+describe('a value only the owner enters', () => {
+  it('shows the request without a value, and takes the owner\'s value to the step and to nothing else', async () => {
+    const { handlePanelRequest, secretRequests } = await load();
+    const value = secretRequests.ask({ origin: 'https://shop.test', session: alice, tab: { id: 5, title: 'Cart' }, field: { role: 'textbox', name: 'Card PIN' } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const state = (await handlePanelRequest({ type: 'panel.state', tabId: 5 })) as { secrets: Array<{ id: string }>; pending: unknown[] };
+    expect(state.pending).toEqual([]);
+    expect(state.secrets).toEqual([{ id: expect.any(String), origin: 'https://shop.test', session: alice, tab: { id: 5, title: 'Cart' }, field: { role: 'textbox', name: 'Card PIN' } }]);
+    const [request] = state.secrets;
+    expect(await handlePanelRequest({ type: 'panel.secretFill', requestId: request?.id, value: '4417-owner' })).toEqual({ ok: true });
+    await expect(value).resolves.toBe('4417-owner');
+    // Neither the daemon nor the agent's thread hears of it.
+    expect(daemon.askDaemon).not.toHaveBeenCalled();
+    expect(daemon.sendPromptNotice).not.toHaveBeenCalled();
+  });
+
+  it('declines from the panel, and refuses a request with the wrong fields', async () => {
+    const { handlePanelRequest, secretRequests } = await load();
+    const value = secretRequests.ask({ origin: 'https://shop.test', session: bob, tab: { id: 5, title: 'Cart' } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const [request] = secretRequests.list();
+    for (const wrong of [{ type: 'panel.secretFill', requestId: request?.id }, { type: 'panel.secretFill', requestId: request?.id, value: 5 }, { type: 'panel.secretDecline' }]) {
+      await expect(handlePanelRequest(wrong), JSON.stringify(wrong)).rejects.toThrow('Invalid panel request');
+    }
+    expect(await handlePanelRequest({ type: 'panel.secretDecline', requestId: request?.id })).toEqual({ ok: true });
+    await expect(value).rejects.toThrow('The owner declined to enter the value on https://shop.test.');
+  });
+});
+
 /** What T3 reports as each thread's mode. A test changes it to change T3's answer; the panel is not involved. */
 const threadModes: Record<string, string | Error> = {};
 

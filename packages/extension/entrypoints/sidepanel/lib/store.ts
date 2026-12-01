@@ -3,6 +3,7 @@ import type { AgentConversation, T3State as T3RunState } from '@t3-tab/protocol'
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { PermissionPrompt, StoredSitePermission } from '../../../src/permissions';
+import type { SecretRequest } from '../../../src/secret-fill';
 import type { PanelTab, TabThread } from '../../../src/panel';
 import type { StoredSession } from '../../../src/sessions';
 import { BUILD_ID } from '../../../src/build-id';
@@ -41,6 +42,8 @@ export interface LiveState {
   /** The first answer about this tab has arrived. */
   tabLoaded?: boolean;
   prompts: PermissionPrompt[];
+  /** Values an agent asked the owner to enter (`fill` with `secret`). */
+  secrets: SecretRequest[];
   sites: StoredSitePermission[];
   sessions: StoredSession[];
   autoAllowed: AutoAllowed[];
@@ -49,7 +52,7 @@ export interface LiveState {
   changes: number;
 }
 
-let live: LiveState = { loaded: false, helper: { connected: false }, prompts: [], sites: [], sessions: [], autoAllowed: [], conversations: [], changes: 0 };
+let live: LiveState = { loaded: false, helper: { connected: false }, prompts: [], secrets: [], sites: [], sessions: [], autoAllowed: [], conversations: [], changes: 0 };
 const listeners = new Set<() => void>();
 
 const same = (left: unknown, right: unknown): boolean => left === right || JSON.stringify(left) === JSON.stringify(right);
@@ -70,11 +73,11 @@ export const headlessRender = params.get('headless') === '1';
 
 async function refreshPanelState(): Promise<void> {
   try {
-    const state = await panel<{ currentTab?: PanelTab; tabThread?: TabThread; pending: PermissionPrompt[]; sites: StoredSitePermission[]; sessions?: StoredSession[]; autoAllowed?: AutoAllowed[] }>({
+    const state = await panel<{ currentTab?: PanelTab; tabThread?: TabThread; pending: PermissionPrompt[]; secrets?: SecretRequest[]; sites: StoredSitePermission[]; sessions?: StoredSession[]; autoAllowed?: AutoAllowed[] }>({
       type: 'panel.state',
       ...(fixedTabId === undefined ? {} : { tabId: fixedTabId }),
     });
-    const next: Partial<LiveState> = { prompts: state.pending, sites: state.sites, sessions: state.sessions ?? [], autoAllowed: state.autoAllowed ?? [], tabLoaded: true };
+    const next: Partial<LiveState> = { prompts: state.pending, secrets: state.secrets ?? [], sites: state.sites, sessions: state.sessions ?? [], autoAllowed: state.autoAllowed ?? [], tabLoaded: true };
     if (state.currentTab !== undefined) next.currentTab = state.currentTab;
     if (state.tabThread !== undefined) next.tabThread = state.tabThread;
     merge(next);
@@ -288,8 +291,8 @@ export async function refreshRunsNow(): Promise<void> {
   if (started) schedulePolls();
 }
 
-export function applyHeadlessState(state: { currentTab?: PanelTab; pending: PermissionPrompt[]; sites: StoredSitePermission[]; sessions?: StoredSession[]; autoAllowed?: AutoAllowed[]; helper?: HelperState; setup?: SetupState | null }): void {
-  const next: Partial<LiveState> = { prompts: state.pending, sites: state.sites, sessions: state.sessions ?? [], autoAllowed: state.autoAllowed ?? [], loaded: true, tabLoaded: true };
+export function applyHeadlessState(state: { currentTab?: PanelTab; pending: PermissionPrompt[]; secrets?: SecretRequest[]; sites: StoredSitePermission[]; sessions?: StoredSession[]; autoAllowed?: AutoAllowed[]; helper?: HelperState; setup?: SetupState | null }): void {
+  const next: Partial<LiveState> = { prompts: state.pending, secrets: state.secrets ?? [], sites: state.sites, sessions: state.sessions ?? [], autoAllowed: state.autoAllowed ?? [], loaded: true, tabLoaded: true };
   if (state.currentTab !== undefined) next.currentTab = state.currentTab;
   // The harness reads this state from a worker that is linked to the helper, so the helper counts as connected unless the
   // state says otherwise (as it does to draw the setup card).

@@ -273,6 +273,36 @@ describe('act tool', () => {
     });
   });
 
+  it('sends a fill the owner enters without a value and says the owner filled it, never what with', async () => {
+    const initial = signInPage();
+    // The extension redacts the field the owner filled, whatever kind of field it is.
+    const filled = initial.map(({ value: _value, ...node }) => (node.id === '5' ? { ...node, props: { ...node.props, password: true } } : { ...node, ...(_value === undefined ? {} : { value: _value }) }));
+    let batch: Record<string, unknown> | undefined;
+    const link = fakeBrowser({
+      'page.read': () => page(initial),
+      'page.act': (params) => {
+        batch = params as unknown as Record<string, unknown>;
+        return page(filled);
+      },
+    });
+    await runTool(link, SESSION, 'read', {});
+    const reply = text(await runTool(link, SESSION, 'act', { tab: 7, steps: [{ action: 'fill', ref: 'e2', secret: true }] }));
+    expect(reply).toBe('tab 7\ne2 filled by the owner.\nNo changes since the last read.');
+    expect(batch).toMatchObject({ steps: [{ fill: { ref: 'e2', secret: true } }], summary: [{ action: 'fill', target: { role: 'textbox', name: 'Email' } }] });
+    expect(JSON.stringify(batch)).not.toContain('value');
+  });
+
+  it('does not say the owner filled a field when that step failed', async () => {
+    const link = fakeBrowser({
+      'page.read': () => page(signInPage()),
+      'page.act': () => ({ ...page(signInPage()), failure: { step: 1, action: 'fill', error: 'The owner declined to enter the value on http://localhost.' } }),
+    });
+    await runTool(link, SESSION, 'read', {});
+    const failure = await runTool(link, SESSION, 'act', { tab: 7, steps: [{ action: 'fill', ref: 'e2', secret: true }] }).catch((error: Error) => error.message);
+    expect(failure).toContain('Step 1 (fill) failed: The owner declined to enter the value on http://localhost.');
+    expect(failure).not.toContain('filled by the owner');
+  });
+
   it('keeps a value the page changed in the reply, and counts only the steps before a failure', async () => {
     const initial = signInPage();
     const masked = initial.map((node) => (node.id === '5' ? { ...node, value: 'GRACE@EXAMPLE.COM' } : node));

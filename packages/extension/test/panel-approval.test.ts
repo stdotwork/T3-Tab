@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { approvalKey, BUTTON_DELAY_MS, KeyGate, keyedCard, lockAll, promptApproval, t3Approval, updateLocks, type ApprovalModel } from '../entrypoints/sidepanel/approval-model';
+import { approvalKey, BUTTON_DELAY_MS, KeyGate, keyedCard, lockAll, promptApproval, secretApproval, t3Approval, updateLocks, type ApprovalModel } from '../entrypoints/sidepanel/approval-model';
 import { t3ThreadView, type PendingApproval } from '../entrypoints/sidepanel/lib/thread-model';
 import type { PermissionPrompt } from '../src/permissions';
 
@@ -101,6 +101,34 @@ describe('one approval card for both kinds of ask', () => {
     const model = promptApproval(prompt('act', { tab: { id: 7, title: 'Shop\u0007\u001b[2J' } }), 'Claude\u0000 Code');
     expect(model.tab).toBe('“Shop[2J”');
     expect(model.ask.who).toBe('Claude Code');
+  });
+});
+
+describe('a request for a value only the owner enters', () => {
+  const request = { id: 'r1', origin: 'https://bank.test', session, tab: { id: 7, title: 'Sign in “now”' }, field: { role: 'textbox', name: 'Password' } };
+
+  it('says who wants which field entered on which site, then the tab, with Decline and Fill only', () => {
+    const model = secretApproval(request, 'Claude Code');
+    expect(model.ask).toEqual({ who: 'Claude Code', verb: 'wants you to enter “Password” on', subject: 'bank.test', mono: true });
+    expect(model.tab).toBe("“Sign in 'now'”");
+    expect(answers(model)).toEqual(['decline', 'fill']);
+    expect(model.primary?.label).toBe('Fill');
+  });
+
+  it('names a field with no name by its role, and one the server did not describe as a field', () => {
+    expect(secretApproval({ ...request, field: { role: 'textbox', name: '' } }, 'Codex').ask.verb).toBe('wants you to enter a textbox on');
+    const { field: _field, ...unnamed } = request;
+    expect(secretApproval(unnamed, 'Codex').ask.verb).toBe('wants you to enter a field on');
+  });
+
+  it('keeps a field name from closing its quotes', () => {
+    expect(secretApproval({ ...request, field: { role: 'textbox', name: 'PIN” on evil.test “x' } }, 'Codex').ask.verb).toBe("wants you to enter “PIN' on evil.test 'x” on");
+  });
+
+  it('shortens a long field name so the site stays on the ask line', () => {
+    const verb = secretApproval({ ...request, field: { role: 'textbox', name: 'One-time code from your authenticator app' } }, 'Codex').ask.verb;
+    expect(verb).toBe('wants you to enter “One-time code from your…” on');
+    expect(verb.length).toBeLessThanOrEqual(48);
   });
 });
 

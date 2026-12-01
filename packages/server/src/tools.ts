@@ -210,7 +210,7 @@ async function runAct(
             act: true,
             cap,
           });
-  const whole = `${reply}${await openedLines(link, session, page)}`;
+  const whole = `${withOwnerFilled(reply, steps, page.failure?.step)}${await openedLines(link, session, page)}`;
   if (failed !== '') throw new Error(`${failed}${whole}`);
   return whole;
 }
@@ -351,11 +351,24 @@ async function openedLines(link: BrowserLink, session: ToolSession, page: ActFol
   return lines;
 }
 
+/**
+ * The reply with a line under its header for each field the owner filled for a `fill` with `secret` that ran: the agent
+ * learns that the field holds a value, never what it is.
+ */
+function withOwnerFilled(reply: string, steps: ActStep[], failedStep: number | undefined): string {
+  const done = failedStep === undefined ? steps : steps.slice(0, failedStep - 1);
+  const refs = [...new Set(done.flatMap((step) => ('fill' in step && 'secret' in step.fill ? [step.fill.ref] : [])))];
+  if (refs.length === 0) return reply;
+  const note = refs.map((ref) => `${ref} filled by the owner.`).join(' ');
+  const end = reply.indexOf('\n');
+  return end === -1 ? `${reply}\n${note}` : `${reply.slice(0, end)}\n${note}${reply.slice(end)}`;
+}
+
 /** The values a batch's steps set on elements, for the reply to leave out what the page shows back. */
 function setValues(steps: ActStep[]): SetValue[] {
   const sets: SetValue[] = [];
   for (const step of steps) {
-    if ('fill' in step) sets.push({ ref: step.fill.ref, kind: 'value', text: step.fill.value });
+    if ('fill' in step) sets.push('secret' in step.fill ? { ref: step.fill.ref, kind: 'secret', text: '' } : { ref: step.fill.ref, kind: 'value', text: step.fill.value });
     else if ('type' in step && step.type.ref !== undefined) sets.push({ ref: step.type.ref, kind: 'value', text: step.type.text, appends: true });
     else if ('select' in step) sets.push({ ref: step.select.ref, kind: 'select', text: step.select.value });
   }

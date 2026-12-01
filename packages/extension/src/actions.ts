@@ -16,10 +16,10 @@ import {
   setRecoveryOrigin,
 } from './cdp';
 import { formatChecks, formatError, SET_VALUE_IN, setFocusedValueExpression, type SetValueResult } from './field-values';
-import { readPage, rememberPageSecrets } from './page';
+import { noteOwnerFilled, readPage, rememberPageSecrets } from './page';
 import { originOf } from './permissions';
 import { scrollWithWheel } from './scroll';
-import { scrubKnown, scrubReported } from './secret-text';
+import { rememberSecrets, scrubKnown, scrubReported } from './secret-text';
 import type { StoredSession } from './sessions';
 import { isHttp, loadFailure, resolveSessionTab } from './tabs';
 import { settlePage, sleep } from './settle';
@@ -53,7 +53,16 @@ interface KeyStroke {
   text?: string;
 }
 
-/** Runs one ordered batch through CDP, settles after each step that can start work and at the end, and returns the resulting page read. */
+/**
+ * Asks the owner for the value of the `fill` with `secret` at this index of the batch, in the side panel; throws when the
+ * owner declines or the request lapses.
+ */
+export type AskSecret = (stepIndex: number) => Promise<string>;
+
+/**
+ * Runs one ordered batch through CDP, settles after each step that can start work and at the end, and returns the resulting
+ * page read. A `fill` with `secret` waits for the owner's value (`askSecret`) before the step's checks run.
+ */
 export async function actOnPage(
   session: StoredSession,
   tabId: number,
@@ -62,6 +71,7 @@ export async function actOnPage(
   expectedEpoch: number,
   expectedOrigin: string,
   reloadSession: () => Promise<StoredSession>,
+  askSecret?: AskSecret,
 ): Promise<PageActionResult> {
   setRecoveryOrigin(tabId, expectedOrigin);
   await ensureAttached(tabId);
@@ -147,7 +157,21 @@ export async function actOnPage(
     const epochBefore = documentEpoch(tabId);
     /** How long the settle after this step lasts at the least: a wait for a time, unless a dialog took the step. */
     let settleMinMs = 0;
+    /** The value the owner entered for a `fill` with `secret`; never part of what the batch reports. */
+    let secretValue: string | undefined;
     try {
+      let run = step;
+      // The owner enters the value first, so every check below runs on the page as it is once they did. A dialog takes
+      // the step instead, as for any fill.
+      if ('fill' in step && 'secret' in step.fill && openDialog(tabId) === undefined) {
+        if (askSecret === undefined) throw new Error('The owner cannot be asked for this value');
+        secretValue = await askSecret(index);
+        // Remembered before it is typed, so the page's reads, title and address hide it whatever happens next.
+        rememberSecrets(tabId, [secretValue]);
+        const filledId = backendIds[index];
+        if (filledId !== undefined && filledId !== null) noteOwnerFilled(tabId, filledId);
+        run = { fill: { ref: step.fill.ref, value: secretValue } };
+      }
       activeSession = await reloadSession();
       await assertActAccess(activeSession, tabId, expectedOrigin);
       const ref = actStepRef(step);
@@ -173,7 +197,7 @@ export async function actOnPage(
         }
         const backendId = backendIds[index];
         if (backendId === undefined || backendId === null) throw staleRef(ref, 'the ref has no DOM node id');
-        await runElementStep(tabId, step, backendId, ref);
+        await runElementStep(tabId, run, backendId, ref);
       } else if (waitMs !== undefined) {
         // Waited out by the settle below, which watches the page meanwhile.
         settleMinMs = waitMs;
@@ -188,10 +212,12 @@ export async function actOnPage(
     } catch (error) {
       // The step ran and the page opened a dialog; the next step can answer it.
       if (!(error instanceof DialogOpenError)) {
+        const message = error instanceof Error ? error.message : String(error);
         failure = {
           step: index + 1,
           action,
-          error: error instanceof Error ? error.message : String(error),
+          // A field's own error can quote what it was given (a date in the wrong format): never the owner's value.
+          error: secretValue === undefined ? message : withoutValue(tabId, message, secretValue),
         };
       }
     }
@@ -333,6 +359,7 @@ async function runElementStep(tabId: number, step: ActStep, backendId: number, r
     }
     case 'fill':
       if (!('fill' in step)) return;
+      if (!('value' in step.fill)) throw new Error('The owner has not entered the value');
       await scrollElementIntoView(tabId, backendId, ref);
       await focusElement(tabId, backendId, ref);
       // A date, a time, a color or a range takes its value whole; any other field is selected for the text to replace.
@@ -659,6 +686,13 @@ function actionOf(step: ActStep): ActAction {
   if ('scroll' in step) return 'scroll';
   if ('hover' in step) return 'hover';
   return 'wait';
+}
+
+/** A failed step's error with the owner's value taken out, as given, trimmed and as JSON quotes it. */
+function withoutValue(tabId: number, message: string, value: string): string {
+  let out = message;
+  for (const form of [value, value.trim(), JSON.stringify(value.trim()).slice(1, -1)]) if (form !== '') out = out.split(form).join('<redacted>');
+  return scrubKnown(tabId, out);
 }
 
 function staleRef(ref: string, detail?: string): Error {

@@ -1,0 +1,107 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ActStep, PageActionResult } from '@t3-tab/protocol';
+
+import { actOnPage, type AskSecret } from '../src/actions';
+import { documentEpoch, ensureAttached, initCdp } from '../src/cdp';
+import { knownSecrets } from '../src/secret-text';
+import type { StoredSession } from '../src/sessions';
+import { FakeBrowser } from './fake-browser';
+
+const ownerFilled: Array<[number, number]> = [];
+vi.mock('../src/settle', () => ({
+  sleep: async () => undefined,
+  settlePage: async () => ({ settled: true, timedOut: false, elapsedMs: 0 }),
+}));
+vi.mock('../src/page', () => ({
+  readPage: async (_session: unknown, tab: number): Promise<PageActionResult> => {
+    const current = await chrome.tabs.get(tab);
+    return { tab, title: current.title ?? '', url: current.url ?? '', epoch: 0, nodes: [] };
+  },
+  rememberPageSecrets: async (): Promise<void> => undefined,
+  noteOwnerFilled: (tab: number, backendId: number): void => void ownerFilled.push([tab, backendId]),
+}));
+
+const A = 'http://a.test';
+const session: StoredSession = { id: 's1', name: 'Session', groupId: 5, sharedTabIds: [], approvedOrigins: {}, currentOrigins: {} };
+const reload = async (): Promise<StoredSession> => session;
+
+const browser = new FakeBrowser();
+let tabId = 300;
+/** What the field answers when the step asks it to take a value: text, or a refusal of the value's format. */
+let fieldAnswer: unknown;
+
+beforeAll(() => {
+  browser.install();
+  initCdp();
+});
+
+beforeEach(() => {
+  browser.reset();
+  ownerFilled.length = 0;
+  fieldAnswer = { text: true };
+  tabId += 10;
+  browser.addTab({ id: tabId, groupId: 5, url: `${A}/login`, title: 'Login' });
+  browser.commandHook = (_id, method) => {
+    if (method === 'DOM.resolveNode') return { object: { objectId: 'field-1' } };
+    if (method === 'Runtime.callFunctionOn') return { result: { value: fieldAnswer } };
+    return undefined;
+  };
+});
+
+async function run(steps: ActStep[], askSecret?: AskSecret): Promise<PageActionResult> {
+  await ensureAttached(tabId);
+  browser.reportMainDocument(tabId, `loader-${tabId}`);
+  return await actOnPage(session, tabId, steps, steps.map((_, index) => 40 + index), documentEpoch(tabId), A, reload, askSecret);
+}
+
+const typed = (): unknown[] => browser.commands.filter((command) => command.tabId === tabId && command.method === 'Input.insertText').map((command) => command.params?.text);
+
+describe('a fill whose value the owner enters', () => {
+  it('asks for the step by its index, types what the owner entered and remembers it as a secret of the tab', async () => {
+    const asked: number[] = [];
+    const result = await run([{ click: { ref: 'e1' } }, { fill: { ref: 'e2', secret: true } }], async (index) => {
+      asked.push(index);
+      return 'Owner-Secret-42';
+    });
+    expect(result.failure).toBeUndefined();
+    expect(asked).toEqual([1]);
+    expect(typed()).toEqual(['Owner-Secret-42']);
+    expect(knownSecrets(tabId)).toContain('Owner-Secret-42');
+    // The field itself is redacted on later reads of this document, whatever kind of field it is.
+    expect(ownerFilled).toEqual([[tabId, 41]]);
+  });
+
+  it('fails the step in one line and types nothing when the owner declines', async () => {
+    const result = await run([{ fill: { ref: 'e2', secret: true } }, { click: { ref: 'e3' } }], async () => {
+      throw new Error('The owner declined to enter the value on http://a.test.');
+    });
+    expect(result.failure).toEqual({ step: 1, action: 'fill', error: 'The owner declined to enter the value on http://a.test.' });
+    expect(typed()).toEqual([]);
+    expect(browser.commands.some((command) => command.method === 'Input.dispatchMouseEvent')).toBe(false);
+  });
+
+  it('fails when nobody can be asked', async () => {
+    const result = await run([{ fill: { ref: 'e2', secret: true } }]);
+    expect(result.failure?.error).toBe('The owner cannot be asked for this value');
+    expect(typed()).toEqual([]);
+  });
+
+  it('never quotes the value in an error the field gives', async () => {
+    fieldAnswer = { refused: 'date' };
+    const result = await run([{ fill: { ref: 'e2', secret: true } }], async () => ' Owner "quoted" 99 ');
+    expect(result.failure?.step).toBe(1);
+    expect(result.failure?.error).toContain('e2 is a date input');
+    expect(result.failure?.error).not.toContain('quoted');
+    expect(result.failure?.error).not.toContain('99');
+  });
+
+  it('runs the checks after the owner answered: a page that moved meanwhile is not filled', async () => {
+    const ran = run([{ fill: { ref: 'e2', secret: true } }], async () => {
+      browser.navigate(tabId, 'http://b.test/elsewhere', '');
+      return 'Owner-Secret-43';
+    });
+    await expect(ran).rejects.toThrow(/moved from http:\/\/a\.test to http:\/\/b\.test/);
+    expect(typed()).toEqual([]);
+  });
+});
