@@ -540,9 +540,11 @@ export async function sendCommand<T = Record<string, unknown>>(
   params?: Record<string, unknown>,
   timeoutMs = COMMAND_TIMEOUT_MS,
 ): Promise<T> {
+  let delivered = false;
   for (let attempt = 1; ; attempt += 1) {
     try {
       await ensureAttached(tabId);
+      if (delivered) return {} as T;
       return await send<T>(tabId, method, params, timeoutMs);
     } catch (error) {
       // The debugger can be detached behind our back (the user closes the banner, DevTools opens, another
@@ -552,10 +554,10 @@ export async function sendCommand<T = Record<string, unknown>>(
       // The detach event can arrive after the reattach, so it cannot be what marks the session as lost.
       markDetached(tabId);
       // Input that was in flight has already reached the page (a click that focuses a login field is what
-      // brings a password manager's frame in), so sending it again would press twice.
+      // brings a password manager's frame in), so sending it again would press twice. Only the reattach is retried:
+      // the frame can drop the debugger again while it is being reattached.
       if (method.startsWith('Input.') && /while handling command/i.test(error instanceof Error ? error.message : '')) {
-        await ensureAttached(tabId);
-        return {} as T;
+        delivered = true;
       }
     }
   }
