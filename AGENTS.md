@@ -986,6 +986,13 @@ in memory (`packages/server/src/agents/`), so they end when it stops.
     warning and the tool call still runs without the tabs. If the MCP server cannot use the file (missing, readable
     by others, another owner, not a regular file, or no valid code), it reports that to the daemon, the
     conversation shows a warning, and the agent's first browser tool reply says it has no shared tabs.
+  - Windows has no file modes (Node reports every file as readable by all) and no `O_NOFOLLOW`. There the daemon
+    makes each turn's folder private with `icacls <folder> /inheritance:r /grant:r *<SID>:(OI)(CI)F`, the SID being
+    the owner's from `whoami /user`, before it writes the code, and fails the turn's start if that fails. The MCP
+    server takes the file only when `lstat` shows a regular file (not a link), its real path is `claim` in a `run-`
+    folder of `claims` under the state folder (`%USERPROFILE%\.local\state\t3-tab` unless `XDG_STATE_HOME` is set),
+    and the file it opened has the device and file index `lstat` saw; it skips the mode check. Elsewhere the checks
+    are unchanged.
   - A T3 thread's agent starts its MCP servers from its own config, so the code has to be in its first message,
     in a line asking it to call `tabs` with `{"claim": "<code>"}`. That message stays in T3's stored transcript.
     The code there is harmless once used, and it expires after 10 minutes if it is not. If the provider restarts,
@@ -1014,7 +1021,7 @@ in memory (`packages/server/src/agents/`), so they end when it stops.
 | `.github/workflows/ci.yml`, jobs `Helper on Node 20` and `Helper on Node 22` | Same | Builds the helper with the pinned Node, then runs the same script with Node 20 or 22 on PATH, since the helper promises Node 20 or newer. |
 | `.github/workflows/release.yml` | Pushing a tag `v*` | Checks that `scripts/check-versions.mjs <tag>` finds every version number equal to the tag, runs the `Checks` steps, then zips the built extension as `t3-tab-extension-<version>.zip`, packs the helper, writes `SHA256SUMS` and creates a draft GitHub release with those files and generated notes. It publishes nothing and uses no secrets beyond the job's own token. |
 
-The unit tests that need a POSIX shell, file modes, process groups or `/proc` (T3 is checked through it, so there is no T3 off Linux) are skipped on the systems that lack them (`it.skipIf`, `describe.skipIf`). On Windows that leaves unchecked: direct runs of Claude Code and Codex (the fake CLIs are shell scripts), stopping them, and reading a claim file, which `takeClaimFile` refuses there because Node reports no private mode (`not-private`), so a direct run on Windows gets no shared tabs.
+The unit tests that need a POSIX shell, file modes, process groups or `/proc` (T3 is checked through it, so there is no T3 off Linux) are skipped on the systems that lack them (`it.skipIf`, `describe.skipIf`). On Windows that leaves unchecked: direct runs of Claude Code and Codex (the fake CLIs are shell scripts) and stopping them. The claim file's Windows rules run on every system (`platform: 'win32'` in `agent-claim-file.test.ts`), and on Windows CI also with real `icacls`.
 
 Third-party actions are pinned to full commit SHAs with the version in a comment; Dependabot raises the updates.
 

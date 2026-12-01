@@ -388,6 +388,10 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
   - Direct runs pass the code in a `0600` file (`t3-tab mcp --claim-file <path>`) that the MCP
     server deletes as it reads it, keeping the code out of command lines, environment variables and
     prompt text. Each resumed turn gets a new code reflecting tabs still shared.
+  - On Windows a file mode says nothing, so "private" means the folder's access list instead: the daemon removes
+    the run folder's inherited access and grants only the owner, and the MCP server accepts only a regular file, not a
+    link, whose real path is inside T3-Tab's own claims folder. This was chosen over relying on the default access of
+    the user's profile folder, which an administrator or another program may have widened.
   - T3 Code threads include a claim line in their first message asking the agent to call `tabs` with
     `{"claim": "<code>"}` (hidden in the panel). Passing the code in the message was chosen over
     matching sessions by environment variables because T3 starts MCP servers from its own config

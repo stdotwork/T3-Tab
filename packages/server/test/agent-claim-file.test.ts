@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { takeClaimFile, writeClaimFile } from '../src/agents/claim-file.js';
+import { claimsFolder, takeClaimFile, writeClaimFile } from '../src/agents/claim-file.js';
 
 const CODE = 'abcdefghijklmnop1234';
 let root: string;
@@ -19,9 +19,11 @@ afterEach(async () => {
 });
 
 describe('claim files', () => {
-  // POSIX permission bits, owners and named pipes do not exist on Windows. takeClaimFile refuses every file there as
-  // not private (Node reports mode 0o666), so the tests that need it to read one are POSIX only.
+  // POSIX permission bits, owners and named pipes do not exist on Windows (Node reports every file as mode 0o666).
   const posix = it.skipIf(process.platform === 'win32');
+  const windowsOnly = it.skipIf(process.platform !== 'win32');
+  const take = async (path: string): Promise<Awaited<ReturnType<typeof takeClaimFile>>> =>
+    await takeClaimFile(path, { claimsFolder: claimsFolder(root) });
 
   posix('writes the code readable only by the owner, inside a private folder', async () => {
     const file = await writeClaimFile(root, CODE);
@@ -29,11 +31,11 @@ describe('claim files', () => {
     expect((await stat(dirname(file.path))).mode & 0o777).toBe(0o700);
   });
 
-  posix('gives the code once and deletes the file', async () => {
+  it('gives the code once and deletes the file', async () => {
     const file = await writeClaimFile(root, CODE);
-    expect(await takeClaimFile(file.path)).toEqual({ code: CODE });
+    expect(await take(file.path)).toEqual({ code: CODE });
     expect(await readdir(dirname(file.path))).toEqual([]);
-    expect(await takeClaimFile(file.path)).toEqual({ problem: 'missing' });
+    expect(await take(file.path)).toEqual({ problem: 'missing' });
   });
 
   it('removes its folder', async () => {
@@ -57,10 +59,10 @@ describe('claim files', () => {
     expect(await takeClaimFile(path)).toEqual({ problem: 'not-a-file' });
   });
 
-  posix('refuses content that is not a claim code', async () => {
-    const path = join(root, 'claim');
-    await writeFile(path, 'not a code', { mode: 0o600 });
-    expect(await takeClaimFile(path)).toEqual({ problem: 'invalid' });
+  it('refuses content that is not a claim code', async () => {
+    const file = await writeClaimFile(root, CODE);
+    await writeFile(file.path, 'not a code');
+    expect(await take(file.path)).toEqual({ problem: 'invalid' });
   });
 
   posix('refuses a file another user owns', async () => {
@@ -85,4 +87,83 @@ describe('claim files', () => {
     execFileSync('mkfifo', ['-m', '600', path]);
     expect(await takeClaimFile(path)).toEqual({ problem: 'not-a-file' });
   }, 3_000);
+
+  describe('on Windows', () => {
+    // These run on every system with the Windows rules, so the branch is checked where CI has no Windows too.
+    const takeAsWindows = async (path: string): Promise<Awaited<ReturnType<typeof takeClaimFile>>> =>
+      await takeClaimFile(path, { claimsFolder: claimsFolder(root), platform: 'win32' });
+
+    it('takes a file in a run folder although its mode says anyone can read it', async () => {
+      const file = await writeClaimFile(root, CODE);
+      await chmod(file.path, 0o666);
+      expect(await takeAsWindows(file.path)).toEqual({ code: CODE });
+      expect(await readdir(dirname(file.path))).toEqual([]);
+    });
+
+    it('refuses a file outside the claims folder', async () => {
+      const path = join(root, 'claim');
+      await writeFile(path, CODE, { mode: 0o600 });
+      expect(await takeAsWindows(path)).toEqual({ problem: 'not-private' });
+    });
+
+    it('refuses a file whose run folder is a link to a folder elsewhere', async () => {
+      const elsewhere = join(root, 'elsewhere');
+      await mkdir(elsewhere);
+      await writeFile(join(elsewhere, 'claim'), CODE, { mode: 0o600 });
+      await mkdir(claimsFolder(root), { recursive: true });
+      const run = join(claimsFolder(root), 'run-linked');
+      await symlink(elsewhere, run, 'junction');
+      expect(await takeAsWindows(join(run, 'claim'))).toEqual({ problem: 'not-private' });
+    });
+
+    it('refuses a link to a claim file', async (context) => {
+      const file = await writeClaimFile(root, CODE);
+      const link = join(dirname(file.path), 'link');
+      try {
+        await symlink(file.path, link, 'file');
+      } catch (error) {
+        // Windows lets only an administrator or developer mode make a file link.
+        if ((error as NodeJS.ErrnoException).code === 'EPERM') context.skip();
+        throw error;
+      }
+      expect(await takeClaimFile(link, { claimsFolder: dirname(dirname(file.path)), platform: 'win32' })).toEqual({ problem: 'not-a-file' });
+    });
+
+    it('makes each run folder private to the current user before writing the code', async () => {
+      const calls: string[][] = [];
+      const file = await writeClaimFile(root, CODE, {
+        platform: 'win32',
+        run: async (command, args) => {
+          calls.push([command, ...args]);
+          return command === 'whoami' ? '"host\\ada","S-1-5-21-1-2-3-1001"\r\n' : '';
+        },
+      });
+      expect(calls).toEqual([
+        ['whoami', '/user', '/fo', 'csv', '/nh'],
+        ['icacls', dirname(file.path), '/inheritance:r', '/grant:r', '*S-1-5-21-1-2-3-1001:(OI)(CI)F'],
+      ]);
+    });
+
+    it('writes no code and leaves no folder when the folder cannot be made private', async () => {
+      await expect(
+        writeClaimFile(root, CODE, {
+          platform: 'win32',
+          run: async (command) => {
+            if (command === 'icacls') throw new Error('Access is denied.');
+            return '"host\\ada","S-1-5-21-1-2-3-1001"';
+          },
+        }),
+      ).rejects.toThrow('could not make the folder for this turn');
+      expect(await readdir(claimsFolder(root))).toEqual([]);
+    });
+
+    windowsOnly('gives the run folder one entry, the current user with full control', async () => {
+      const file = await writeClaimFile(root, CODE);
+      const folder = dirname(file.path);
+      const listed = execFileSync('icacls', [folder], { encoding: 'utf8' });
+      const entries = listed.split(/\r?\n\s*\r?\n/)[0]!.replace(folder, '').split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '');
+      const user = execFileSync('whoami', { encoding: 'utf8' }).trim().toLowerCase();
+      expect(entries.map((entry) => entry.toLowerCase())).toEqual([`${user}:(oi)(ci)(f)`]);
+    });
+  });
 });
