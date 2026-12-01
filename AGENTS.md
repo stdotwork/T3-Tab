@@ -551,7 +551,7 @@ wheel scroll reads the scroll position of the page and of the elements under the
 world) before and after, and the step fails with a reason when nothing moved although the page or one of them had room. The
 reading stops at a scroller that overflows on the wheel's axis and whose `overscroll-behavior` keeps the wheel, and treats a page with `overflow` hidden or clipped
 as having no room; a page at its end or one that does not scroll is not an error. In a tab the owner can see a scroll is never
-failed, because a page may take the wheel itself. A screenshot of a tab the owner cannot see gives up after 3 seconds
+failed, because a page may take the wheel itself. A screenshot of a tab the owner cannot see gives up after 4 seconds
 (a `CommandTimeoutError` for `Page.captureScreenshot`) and says the tab is in the background; a tab the owner can see keeps the
 browser's 15 second limit. The messages do not tell the agent to `tabs switch`, which moves the owner's view.
 The settle probe runs in an isolated world (`privateWorld` in `cdp.ts`), so its observer and counter are not on the page.

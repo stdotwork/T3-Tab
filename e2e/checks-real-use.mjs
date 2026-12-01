@@ -242,7 +242,7 @@ export async function checkRealUse() {
       );
       assert(!filled.error, `fill: ${filled.text}`);
       assert((await read(tab)).text.includes('value="ada"'), 'read after the frame appeared');
-      // In front: a background tab left idle may draw no frame within the capture's 3 seconds, frame or not.
+      // In front: a background tab left idle may draw no frame within the capture's 4 seconds, frame or not.
       assert(!(await call('tabs', { action: 'switch', tab })).error, 'switch after the frame appeared');
       const shot = await call('screenshot', { tab });
       assert(shot.error === false, `screenshot after the frame appeared: ${shot.text}`);
