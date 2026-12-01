@@ -226,6 +226,24 @@ describe('requests on a tab the owner is using', () => {
     expect(browser.tabs.get(MINE)?.url).toBe(`${SHOP}/cart`);
   });
 
+  it('refuses tabs.close and leaves the tab open, but still switches to it', async () => {
+    const { sessionStore, setOwnerUsing, call } = await load();
+    await sessionStore.register(alice);
+    await sessionStore.share(alice.id, MINE, SHOP);
+    await sessionStore.share(alice.id, THEIRS, SHOP);
+    await setOwnerUsing(MINE, true);
+    await expect(call('tabs.close', { tab: MINE })).rejects.toThrow(ownerUsingMessage(MINE));
+    expect(browser.tabs.has(MINE)).toBe(true);
+    const switched = await call('tabs.switch', { tab: MINE });
+    expect(switched.tab.id).toBe(MINE);
+    expect(browser.tabs.get(MINE)?.active).toBe(true);
+    // Another tab of the session closes as before, and the marked one once handed back.
+    await expect(call('tabs.close', { tab: THEIRS })).resolves.toEqual({ closed: THEIRS });
+    await setOwnerUsing(MINE, false);
+    await expect(call('tabs.close', { tab: MINE })).resolves.toEqual({ closed: MINE });
+    expect(browser.tabs.has(MINE)).toBe(false);
+  });
+
   it('still reads and screenshots the tab', async () => {
     const { sessionStore, siteStore, setOwnerUsing, call } = await load();
     await sessionStore.register(alice);
