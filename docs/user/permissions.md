@@ -23,7 +23,7 @@ say). Threads started from the panel get an expanded group. Agents work in their
 
 Every tool refuses browser pages and other extensions' pages: `chrome:`, `brave:`, `edge:`, `devtools:`,
 `chrome-extension:` and `view-source:` addresses, the Chrome Web Store, and anything that is not `http` or `https`.
-(The panel can still offer to share a Chrome Web Store tab; an agent cannot use it.)
+The panel does not offer to share such a tab either.
 
 ## Site settings
 

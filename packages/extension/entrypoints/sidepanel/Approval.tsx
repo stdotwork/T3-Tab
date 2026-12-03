@@ -18,7 +18,7 @@ import { ArrowUpRight, Ellipsis, ShieldAlert, TriangleAlert } from 'lucide-react
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { errorText } from './lib/api';
-import { approvalKey, COVERING, KeyGate, keyedCard, lockAll, updateLocks, type ApprovalAction, type ApprovalModel } from './approval-model';
+import { approvalKey, COVERING, KeyGate, keyedCard, lockAll, menuPlace, updateLocks, type ApprovalAction, type ApprovalModel } from './approval-model';
 import { ICON, useDismiss } from './ui';
 
 interface Slot {
@@ -259,19 +259,27 @@ function AnswerButton<D extends string>({ action, primary = false, disabled, hin
 }
 
 /**
- * T3's More: the answers that are not Decline or the primary one, each with what it grants. It opens above its button
- * in a fixed layer, so a scrolling list of cards cannot clip it.
+ * T3's More: the answers that are not Decline or the primary one, each with what it grants. It opens in a fixed layer,
+ * so a scrolling list of cards cannot clip it, and `menuPlace` keeps it inside the panel.
  */
 function MoreMenu<D extends string>({ actions, disabled, onPick, onManage }: { actions: ApprovalAction<D>[]; disabled: boolean; onPick: (decision: D) => void; onManage: { label: string; run: () => void } | undefined }): ReactNode {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<CSSProperties>();
   const box = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   useDismiss(box, open, () => setOpen(false));
   useLayoutEffect(() => {
-    if (!open || trigger.current === null) return;
-    const rect = trigger.current.getBoundingClientRect();
-    setPlace({ position: 'fixed', right: Math.max(8, window.innerWidth - rect.right), bottom: window.innerHeight - rect.top + 4 });
+    if (!open) return;
+    const stand = (): void => {
+      if (trigger.current === null || menu.current === null) return;
+      const { width, height } = menu.current.getBoundingClientRect();
+      setPlace({ position: 'fixed', ...menuPlace(trigger.current.getBoundingClientRect(), { width, height }, { width: window.innerWidth, height: window.innerHeight }) });
+    };
+    stand();
+    // The panel's width is the owner's to drag while the menu is open.
+    window.addEventListener('resize', stand);
+    return () => window.removeEventListener('resize', stand);
   }, [open]);
   return (
     <div className="approval-more" ref={box}>
@@ -289,7 +297,7 @@ function MoreMenu<D extends string>({ actions, disabled, onPick, onManage }: { a
         <Ellipsis size={ICON.md} aria-hidden="true" />
       </button>
       {open ? (
-        <div className="popover approval-menu" role="menu" aria-label="More approval options" style={place ?? { visibility: 'hidden' }}>
+        <div className="popover approval-menu" ref={menu} role="menu"aria-label="More approval options" style={place ?? { visibility: 'hidden' }}>
           {actions.map((action) => (
             <button
               type="button"

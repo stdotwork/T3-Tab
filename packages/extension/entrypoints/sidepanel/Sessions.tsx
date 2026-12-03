@@ -8,14 +8,14 @@ import { useState, type ReactNode } from 'react';
 
 import { askerName, clientName, type Screen } from './Frame';
 import { errorText, panel } from './lib/api';
-import { refreshPanel, type LiveState } from './lib/store';
+import { canShareTab, refreshPanel, type LiveState } from './lib/store';
 import type { T3State } from './lib/t3-client';
 import { ICON, IconButton } from './ui';
 
 export function ActiveSessions({ live, state, onOpen }: { live: LiveState; state: T3State; onOpen: (screen: Screen) => void }): ReactNode {
   const [error, setError] = useState<string>();
   const tab = live.currentTab;
-  const shareable = tab !== undefined && /^https?:/.test(tab.url);
+  const shareable = canShareTab(tab);
   const nameOf = askerName(live, state);
   const toggle = async (sessionId: string, shared: boolean): Promise<void> => {
     if (tab === undefined) return;

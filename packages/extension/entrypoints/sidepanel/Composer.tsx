@@ -12,7 +12,7 @@ import { acceptFor, attachmentProblems, draftAttachment, fileBase64, transferFil
 import { choiceLabel, isModelName, reasoningOption, RUNTIME_MODES, type Choice, type PickerProvider } from './lib/catalog';
 import { linkLabel, newElementKey, type DraftElement } from './lib/element-context';
 import { compactModelName } from './lib/model-short-name';
-import { refreshPanel, type LiveState } from './lib/store';
+import { canShareTab, refreshPanel, type LiveState } from './lib/store';
 import { t3, type ChatAttachment } from './lib/t3-client';
 import { insertDictation } from './lib/voice';
 import { GLYPH_STROKE, ICON, ProviderIcon, useDismiss, useInkAlign } from './ui';
@@ -735,7 +735,7 @@ export function useElementPicks(live: LiveState, onProblem: (text: string | unde
   const [items, setItems] = useState<DraftElement[]>([]);
   const tab = live.currentTab;
   const picking = live.pick === 'picking' || live.pick === 'capturing';
-  const available = tab !== undefined && /^https?:/.test(tab.url);
+  const available = canShareTab(tab);
   const problem = useRef(onProblem);
   problem.current = onProblem;
   useEffect(() => {

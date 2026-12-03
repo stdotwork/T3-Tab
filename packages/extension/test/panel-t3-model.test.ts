@@ -132,8 +132,9 @@ describe('what a thread shows', () => {
     );
     const fill = { steps: [{ action: 'fill', ref: 'e2', text: 'ada@example.com' }, { action: 'fill', ref: 'e3', text: 'hunter2' }, { action: 'click', ref: 'e4' }] };
     // Still running: no reply yet, so the tab is the one last replied about.
-    const running = browserStepLabel('act', fill, undefined, refs);
-    expect(running).toBe('Filled “Email” and “Password”, clicked “Sign in”');
+    const running = browserStepLabel('act', fill, undefined, refs, undefined, 'running');
+    expect(running).toBe('Filling “Email” and “Password”, clicking “Sign in”');
+    expect(browserStepLabel('act', fill, 'tab 5\nNo changes since the last read.', refs)).toBe('Filled “Email” and “Password”, clicked “Sign in”');
     expect(running).not.toMatch(/hunter2|ada@/);
     expect(browserStepLabel('act', { steps: [{ action: 'click', ref: 'e5' }] }, 'tab 5\nNo changes since the last read.', refs)).toBe('Clicked “Reset your password”');
     // Another tab's e4 is another element; a key that is a character is typing, so it is not named.
@@ -214,7 +215,7 @@ describe('what a thread shows', () => {
     const work = view.rows.find((row) => row.kind === 'work');
     expect(work?.kind === 'work' ? work.entries.map((entry) => [entry.icon, entry.label, entry.status]) : []).toEqual([
       ['page-read', 'Read shop.example', 'done'],
-      ['page-act', 'Clicked “Add to cart”', 'running'],
+      ['page-act', 'Clicking “Add to cart”', 'running'],
     ]);
   });
 
@@ -236,10 +237,76 @@ describe('what a thread shows', () => {
       const work = t3ThreadView(projection, replies).rows.find((row) => row.kind === 'work');
       return work?.kind === 'work' ? work.entries.map((entry) => entry.label) : [];
     };
-    expect(labels(new Map())).toEqual(['Read the page', 'mcp__other__thing', 'Clicked an element on the page']);
+    expect(labels(new Map())).toEqual(['Read the page', 'mcp__other__thing', 'Clicking an element on the page']);
     const reply = toolOutputText({ content: [{ type: 'text', text: 'tab 3: Shop — https://shop.example/\ne7 button "Add to cart"' }] });
-    expect(labels(new Map([['2', reply ?? null]]))).toEqual(['Read shop.example', 'mcp__other__thing', 'Clicked “Add to cart”']);
+    expect(labels(new Map([['2', reply ?? null]]))).toEqual(['Read shop.example', 'mcp__other__thing', 'Clicking “Add to cart”']);
     expect(toolOutputText([{ type: 'image', data: 'x' }])).toBeUndefined();
+  });
+
+  it('words a browser step by where it stands: in progress while it runs or waits on the owner, past only once done', () => {
+    const shop = 'tab 3: Shop — https://soundhaus.example/\ne7 button "Add to cart"\ne8 textbox "Email"';
+    const step = (id: string, status: string, input: unknown, output?: string) => ({
+      item: { id, type: 'dynamic_tool', runId: 'r', status, toolName: 'mcp__backseat-browser__act', input, ...(output === undefined ? {} : { output }) },
+    });
+    const click = { steps: [{ action: 'click', ref: 'e7' }] };
+    const fill = { steps: [{ action: 'fill', ref: 'e8', text: 'ada@example.com' }] };
+    const entries = (items: T3Projection['visibleTurnItems']) => {
+      const view = t3ThreadView({
+        thread: { id: 't', title: 'T' },
+        runs: [{ id: 'r', status: 'running', ordinal: 1 }],
+        runtimeRequests: [],
+        visibleTurnItems: [
+          { item: { id: 'u', type: 'user_message', text: 'Buy it', runId: 'r' } },
+          { item: { id: 'read', type: 'dynamic_tool', runId: 'r', status: 'completed', toolName: 'mcp__backseat-browser__read', input: {}, output: shop } },
+          ...items,
+        ],
+      });
+      return view.rows.flatMap((row) => (row.kind === 'work' ? row.entries.slice(1).map((entry) => [entry.label, entry.status]) : []));
+    };
+    // The browser's permission card is up: the act call is still running in T3, and T3 may mark it waiting.
+    expect(entries([step('a', 'running', click)])).toEqual([['Clicking “Add to cart”', 'running']]);
+    expect(entries([step('a', 'waiting', fill)])).toEqual([['Filling “Email”', 'waiting']]);
+    expect(entries([step('a', 'pending', click)])).toEqual([['Clicking “Add to cart”', 'running']]);
+    // Allowed and done.
+    expect(entries([step('a', 'completed', click, 'tab 3\nNo changes since the last read.')])).toEqual([['Clicked “Add to cart”', 'done']]);
+    // Declined, or the prompt lapsed: the reply is the extension's error line.
+    expect(entries([step('a', 'failed', click, 'Permission declined for https://soundhaus.example.')])).toEqual([['Not allowed to click “Add to cart”', 'failed']]);
+    expect(entries([step('a', 'failed', { tab: 9, steps: [{ action: 'click', ref: 'e1' }] }, 'Permission declined for https://other.example.')])).toEqual([
+      ['Not allowed to click an element on other.example', 'failed'],
+    ]);
+    expect(entries([step('a', 'failed', fill, 'Permission for https://soundhaus.example timed out and was declined.')])).toEqual([['Not allowed to fill “Email”', 'failed']]);
+    // A provider that marks an error reply finished still gets the declined words.
+    expect(entries([step('a', 'completed', click, 'Permission declined for https://soundhaus.example.')])).toEqual([['Not allowed to click “Add to cart”', 'done']]);
+    // Failed for another reason, or stopped mid-step.
+    expect(entries([step('a', 'failed', click, 'Step 1 (click) failed: e7 is no longer on the page')])).toEqual([['Couldn\'t click “Add to cart”', 'failed']]);
+    expect(entries([step('a', 'interrupted', click)])).toEqual([['Stopped while clicking “Add to cart”', 'done']]);
+    // Other browser tools follow the same tenses.
+    expect(browserStepLabel('read', {}, undefined, undefined, undefined, 'running')).toBe('Reading the page');
+    expect(browserStepLabel('tabs', { action: 'open', url: 'https://a.example/x' }, undefined, undefined, undefined, 'running')).toBe('Opening a.example');
+    expect(browserStepLabel('tabs', { action: 'open', url: 'https://a.example/x' }, 'Permission declined for https://a.example.', undefined, undefined, 'failed')).toBe('Not allowed to open a.example');
+    expect(browserStepLabel('screenshot', {}, 'Tab 4 is gone.', undefined, undefined, 'failed')).toBe("Couldn't take a screenshot of the page");
+    expect(browserStepLabel('run_js', {}, undefined, undefined, undefined, 'running')).toBe('Running JavaScript on the page');
+  });
+
+  it('words a direct run\'s browser step in progress while it runs, and as declined once the owner declined it', () => {
+    const view = (status: 'running' | 'done' | 'failed', output?: string) =>
+      directThreadView({
+        id: 'c',
+        via: 'claude',
+        title: 'T',
+        status: 'running',
+        messages: [],
+        updatedAt: 0,
+        items: [
+          { id: 'u', kind: 'user', text: 'Buy it' },
+          { id: 'r', kind: 'tool', name: 'read', status: 'done', output: 'tab 3: Shop — https://soundhaus.example/\ne7 button "Add to cart"' },
+          { id: 'a', kind: 'tool', name: 'act', status, summary: '{"steps":[{"action":"click","ref":"e7"}]}', ...(output === undefined ? {} : { output }) },
+        ],
+      }).rows.flatMap((row) => (row.kind === 'work' ? row.entries.slice(1).map((entry) => [entry.label, entry.status]) : []));
+    expect(view('running')).toEqual([['Clicking “Add to cart”', 'running']]);
+    expect(view('done', 'tab 3\nNo changes since the last read.')).toEqual([['Clicked “Add to cart”', 'done']]);
+    expect(view('failed', 'Permission declined for https://soundhaus.example.')).toEqual([['Not allowed to click “Add to cart”', 'failed']]);
+    expect(view('failed', 'Tab 3 is gone.')).toEqual([['Couldn\'t click “Add to cart”', 'failed']]);
   });
 
   it('keeps the whole steps of a direct run whose arguments were cut off', () => {
@@ -257,7 +324,7 @@ describe('what a thread shows', () => {
       ],
     });
     const work = view.rows.find((row) => row.kind === 'work');
-    expect(work?.kind === 'work' ? work.entries.map((entry) => entry.label) : []).toEqual(['Read site.example', 'Clicked “Sign in”']);
+    expect(work?.kind === 'work' ? work.entries.map((entry) => entry.label) : []).toEqual(['Read site.example', 'Clicking “Sign in”']);
   });
 
   it('shows a direct run that failed without an error item, and message times', () => {
