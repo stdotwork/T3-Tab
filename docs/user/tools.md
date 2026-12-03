@@ -1,6 +1,6 @@
 # Tools reference
 
-The MCP server (`backseat-browser mcp`, over stdio) gives an agent five tools. This page is for people wiring
+The MCP server (`backseat-browser mcp`, which an agent starts and talks to over standard input and output) gives an agent five tools. This page is for people wiring
 Backseat Browser into an agent or reading an agent's transcript; agents get the same information from the tool
 definitions.
 
@@ -8,8 +8,9 @@ Every tool takes an optional `tab` (a tab id from `tabs`). Without it, a tool us
 `[current]` in `tabs list`: the tab the agent last opened or switched to, or that you handed it. Moving between tabs
 yourself does not change it.
 
-Every call is subject to [permissions](./permissions.md): it may wait for your answer to a prompt, for up to 60
-seconds by default. Set a client's tool timeout above 310 seconds.
+Every call is subject to [permissions](./permissions.md) and may wait for your answer to a prompt. An `act` call waits
+up to 60 seconds for it; the other tools give up after 30 seconds, while the card stays up for 60 (see
+[troubleshooting](./troubleshooting.md#a-call-waits-then-fails)). Set a client's tool timeout above 310 seconds.
 
 ## `tabs`
 

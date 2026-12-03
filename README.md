@@ -27,7 +27,7 @@ pages, click, type and open tabs. A side panel lets you start an agent on the ta
 questions there.
 
 It does not run a model of its own. The agent you already use does the work: Claude Code, Codex, a T3 Code thread or
-any other MCP client.
+any other program that can use MCP (Model Context Protocol) tools.
 
 ## What you get
 
@@ -38,37 +38,43 @@ any other MCP client.
 - **Passwords stay out.** Password fields and other secret values are removed in the browser before a page reaches
   the agent. When an agent needs a password typed, you type it in the side panel. [What is and is not
   covered](./docs/user/privacy.md).
-- **Works with your agents.** Claude Code, Codex, T3 Code and any MCP client, through five tools: `tabs`, `read`,
-  `screenshot`, `act` and `run_js`.
+- **Works with your agents.** Claude Code, Codex, T3 Code, or any other program that can use MCP tools, through five
+  tools: `tabs`, `read`, `screenshot`, `act` and `run_js`.
 - **A side panel for threads.** Start or continue a thread with your current tab. With T3 Code running, the panel
-  is a T3 Code client; without it, it runs Claude Code or Codex directly.
-- **Low token cost.** The five tool definitions are about 600 tokens. In a benchmark of local tasks with a real
+  is a T3 Code client (Linux only for now); without it, it runs Claude Code or Codex directly.
+- **Low token cost.** The five tool definitions are about 600 tokens. In a benchmark on local test pages with a real
   model, agents used 0.22x to 0.57x the tool tokens they used with Chrome DevTools MCP, Playwright MCP,
-  agent-browser and Playwriter, and 0.89x against Chrome DevTools MCP's `--slim` mode
-  ([method, and where it loses](./docs/decisions.md#how-it-is-checked)).
+  agent-browser and Playwriter. Against Chrome DevTools MCP's `--slim` mode it used 0.89x on local pages but 1.20x
+  on public sites ([method, and where it loses](./docs/decisions.md#how-it-is-checked)).
 
 ## Install
 
 Backseat Browser is early. The extension is not in a browser store yet and the helper is not on npm yet, so for now
 you build the extension from this repository. Only Linux has been run; macOS and Windows are written but untested.
 
-You need a Chromium-based browser (Chrome, Chromium, Brave, Edge or Vivaldi) and Node.js 20 or newer.
+You need a Chromium-based browser (Chrome, Chromium, Brave, Edge or Vivaldi). Building needs the Node.js and pnpm
+versions pinned in `package.json` (Node.js 26.13.1, pnpm 12.21.0); the installed helper runs on Node.js 20 or newer.
 
-1. **Build and load the extension.** Follow the [development runbook](./docs/operations/00_development.md) to run
-   `pnpm install` and `pnpm build`, then load `packages/extension/.output/chrome-mv3` as an unpacked extension on the
-   browser's extensions page. A welcome tab opens with the next step.
-2. **Install the helper**, the small program that connects the browser to your agents. Run this from any folder:
+1. **Build the extension and the helper** in a clone of this repository:
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/stdotwork/backseat-browser/main/scripts/install-test-build.sh | sh
+   pnpm install --frozen-lockfile
+   pnpm build
    ```
 
-   Once the package is on npm, this becomes `npx backseat-browser@latest setup`. The side panel shows the command
-   that fits your build, and finds the helper a few seconds after it is installed.
+   Load `packages/extension/.output/chrome-mv3` as an unpacked extension on the browser's extensions page.
+2. **Install the helper**, the small program that connects the browser to your agents. From the same folder:
+
+   ```sh
+   node packages/helper/dist/cli.js setup
+   ```
+
+   It copies the helper into a folder of your own and registers it with your browsers; the side panel finds it a
+   few seconds later. Once the package is on npm, this step becomes `npx backseat-browser@latest setup`.
 3. **Add your agents.** In the side panel, open Settings → General → Connections and press Add next to Claude
    Code or Codex.
 
-[Install](./docs/user/install.md) covers T3 Code, other MCP clients, other browser profiles, updating and removing it.
+[Install](./docs/user/install.md) covers T3 Code, other agents, other browser profiles, updating and removing it.
 
 ## Try it
 

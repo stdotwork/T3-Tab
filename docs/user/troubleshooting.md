@@ -5,20 +5,21 @@ helper last ran into and what to do about it. The common cases:
 
 ## The panel says the helper is missing
 
-Run the command the panel shows, in a terminal. The panel checks again every few seconds and needs no reload. If the
+Install the helper as [install](./install.md#2-install-the-helper) describes (the panel shows the test build's
+command; from a clone, `node packages/helper/dist/cli.js setup` does the same). The panel checks again every few seconds and needs no reload. If the
 shell says `npx` or `node` is not found, install Node.js 20 or newer from <https://nodejs.org>. The test command also
 needs `curl` and `tar`.
 
 ## The helper is not registered, or registered for another extension
 
-Run the setup command again so it registers the helper for this browser. If the browser runs with its own
+Run `setup` again so it registers the helper for this browser. If the browser runs with its own
 `--user-data-dir`, pass that folder to `setup` (see [install](./install.md#a-browser-with-its-own-profile-folder)).
 If `setup` says it found no browser, name it with `--browser`.
 
 ## The helper or the extension is behind
 
-The two must speak the same protocol version, and the panel says which one is older. If it is the helper, run the
-setup command again; no reload is needed. If it is the extension, update or reload it on the browser's extensions page.
+The two must speak the same protocol version, and the panel says which one is older. If it is the helper, run
+`setup` again; no reload is needed. If it is the extension, update or reload it on the browser's extensions page.
 
 ## After a rebuild, the panel closes or says it is still an old build
 
@@ -39,7 +40,7 @@ share one from the panel.
 ## A page cannot be read
 
 Browser pages (`chrome:` and the like), other extensions' pages, `view-source:` addresses and the Chrome Web Store are
-refused by every tool. Sharing is not offered for them either.
+refused by every tool. The panel can still offer to share a Chrome Web Store tab, but an agent cannot use it.
 
 ## "The browser upgraded the address to https and the https site did not answer"
 
@@ -49,9 +50,12 @@ because the browser reports both the same way.
 
 ## A call waits, then fails
 
-A prompt was waiting for your answer and timed out after 60 seconds, or was declined. The extension's
-toolbar badge shows how many prompts are waiting; open the side panel to answer them. A card for another tab has a
-**Go to tab** button.
+A prompt was declined, or waited too long. An agent's call stops waiting after 30 seconds for a read, a screenshot,
+opening or moving a tab, or a script, and after 60 seconds for clicking and typing, when the card itself times out.
+A card for one of the first kinds stays up for 60 seconds, but an answer after the first 30 no longer reaches the
+agent: an **Allow once** then still opens the tab or runs the read, and the agent does not see the result. Answer
+sooner, or let the agent call again. The extension's toolbar badge shows how many prompts are waiting; a card for
+another tab has a **Go to tab** button.
 
 ## Which version do I have?
 

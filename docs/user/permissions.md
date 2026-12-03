@@ -6,14 +6,16 @@ reads, opens, acts or runs a script, unless you have allowed that site.
 ## Which tabs an agent can use
 
 - **Tabs it opens.** Each agent session gets its own tab group, and the tabs it opens go into that group, behind the
-  tab you are on. A tab that one of its pages opens (a link with `target="_blank"`, say) joins the same group.
+  tab you are on. A tab that one of its pages opens (a link with `target="_blank"` or a popup, say) joins the same group, but with no
+  approval: the agent asks before it reads it.
 - **Tabs you share.** An agent cannot see your other tabs until you share one:
   - On the new-thread screen, the chip above the message box shows the tab the next message shares: the panel's own
     tab, or the whole tab group if you made that group.
-  - In a thread, **Share this tab** adds the panel's tab to the next message. A tab the thread already holds is shown
-    filled; one waiting for the next message is outlined.
-  - On the Threads screen, **Using the browser** lists every connected agent session, with how many tabs it holds and
-    a button that shares or stops sharing the current tab with it. A green dot on the Threads button means at least one
+  - In a T3 Code thread, **Share this tab** adds the panel's tab to the next message. A direct run keeps the tabs it
+    started with. A tab the thread already holds is shown filled, and its × button takes it back from the thread;
+    one waiting for the next message is outlined.
+  - On the Threads screen, **Using the browser** lists every connected agent session, with how many of your tabs are
+    shared with it and a button that shares or stops sharing the current tab with it. A green dot on the Threads button means at least one
     session is connected.
 
 A group you see collapsed in your tab strip belongs to an agent you started outside the panel (from your own terminal,
@@ -21,6 +23,7 @@ say). Threads started from the panel get an expanded group. Agents work in their
 
 Every tool refuses browser pages and other extensions' pages: `chrome:`, `brave:`, `edge:`, `devtools:`,
 `chrome-extension:` and `view-source:` addresses, the Chrome Web Store, and anything that is not `http` or `https`.
+(The panel can still offer to share a Chrome Web Store tab; an agent cannot use it.)
 
 ## Site settings
 
@@ -50,7 +53,9 @@ example `click “Add to cart”`), on which site and in which tab. A card for a
 
 Enter and Escape answer only the card that shows their keys, and only when you are not typing in a text box. A card's
 buttons do nothing for half a second after it appears or moves, so a click meant for something else does not answer
-it. A prompt you leave unanswered for 60 seconds is declined. One session can have at most three prompts waiting.
+it. A prompt you leave unanswered for 60 seconds is declined. For a read, a screenshot, opening or moving a tab, or a
+script, the agent stops waiting after 30 seconds, so answer those sooner (see
+[troubleshooting](./troubleshooting.md#a-call-waits-then-fails)). One session can have at most three prompts waiting.
 
 Some agents also show the question in their own thread (clients that support MCP form questions). The first answer
 counts. An answer there allows only that one request; site-wide settings are made only in the side panel.
@@ -62,7 +67,8 @@ read that tab and take screenshots without asking again while the tab stays on t
 JavaScript ask every time, unless the site is set to `allow`: **Allow once** covers one call, which can be a batch of
 several steps.
 
-When the tab moves to another site, the agent asks again before it reads the new site. Until then it sees only the
+When the tab moves to another site, the agent asks again before it reads the new site. Tabs that a session's tab
+opens start with no approval either. Until then it sees only the
 site's origin and `[needs approval]` in its tab list, not the title or address.
 
 An approval belongs to one session. When an agent's session ends (the helper restarted, for example), its tab group,

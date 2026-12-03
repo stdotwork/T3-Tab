@@ -35,8 +35,9 @@ an `act` reply shows and the tab list.
 ## Typing a password without the agent seeing it
 
 An agent can ask you to fill a field yourself. A card in the side panel says which agent asks, the field and the site.
-Type the value into the card's masked box and press **Fill** (or **Decline**). The extension types it into the page;
-the agent, the helper and the agent's thread never get the value. The agent's reply says only `e8 filled by the
+Type the value into the card's masked box and press **Fill** (or **Decline**). The extension types it into the page.
+This step does not send the value to the agent, the helper or the agent's thread, but once it is in the page, a later
+`run_js` call or a screenshot can still see it. The agent's reply says only `e8 filled by the
 owner.` (with its own reference for the field). After that, reads of that page show the field as `value=<redacted>`,
 whatever kind of field it is.
 
@@ -56,8 +57,8 @@ Redaction is best effort over what pages commonly do. It does not catch:
 - a secret that never was in a field's value, such as one a script writes as plain text, or one the page shows in a
   different form (reformatted, or encoded in a way other than the usual address encodings);
 - a field masked some other way, such as dots drawn by a script or a font;
-- secret fields past the limits of one read (3,000 values, 5,000 fields, 200,000 elements) or inside a closed shadow
-  root that nothing names;
+- secret fields past the limits of one read (3,000 values, 5,000 fields, 200,000 elements) or inside a part of the page
+  that its scripts keep closed to outside code (a closed shadow root) when nothing on the page is named after it;
 - a tab's secrets after 30 minutes, or after the extension's background worker restarted: Backseat Browser remembers
   the values it saw in a tab for that long, so a later page in that tab that shows them again can still hide them;
 - `run_js` and screenshots, as above.
@@ -66,7 +67,7 @@ Removing a value shorter than four characters from the rest of the page would hi
 value is removed only from the field itself and the names tied to it.
 
 The full list, with the reasons, is in [secrets and redaction](../internals/06_secrets-and-redaction.md#not-covered).
-Backseat Browser protects your browser from websites and from other users of the machine, not from programs running
+Backseat Browser protects your browser from websites and from other users or machines, not from programs running
 as you, which can already read your browser profile.
 
 ## Picking an element
