@@ -1,0 +1,132 @@
+# Sessions and permissions
+
+How the daemon ties an agent to a session, which tabs a session may see, where its tab group shows, and how site
+settings, per-tab approvals and prompts decide what it may do. What Backseat Browser does and does not protect against
+is in [trust model](./06_secrets-and-redaction.md#trust-model).
+
+## Sessions
+
+The daemon issues each session id and binds it to the control connection that registered it; tool requests on another
+socket, or with another id, are refused. Tabs a session opens go into its own Chromium tab group. It can list and use
+only tabs in that group or tabs the owner shares from the side panel.
+
+## Where a session's tab group shows
+
+Where that group shows depends on who started the session (`startedFromPanel` in `claims.ts`, `attachToSessionGroup`
+in `tabs.ts`). A session is panel-started when a claim grant lists it (a direct run redeems its code before its first
+tool call) or when the T3 thread the daemon proved it runs for is one the panel bound a claim to. Its group is
+expanded, and expanded again with each tab it opens, as before.
+
+Any other session reached for the tools by itself (an MCP client of the owner's own, a T3 thread not started from the
+panel): its group is created collapsed with its first tab, one chip in the owner's tab strip, and Backseat Browser
+never collapses it again, so a group the owner expanded stays open.
+
+A session taken for self-started whose claim arrives after its first tab (a panel-launched T3 agent that opened a tab
+before claiming, or a thread that could not be proven, off Linux) has its group expanded once, when it redeems the
+code or when the panel binds the code to its proven thread (`expandStartedCollapsedGroup`). Only a group Backseat
+Browser created collapsed is expanded that way; the owner's own groups are never collapsed or expanded.
+
+The tabs open in the background either way, and act, screenshots and scrolling work in a collapsed group's tab as in
+any background tab; `tabs switch` brings the tab to the front, which expands its group, as Chrome does. A later turn
+of a direct run that has no tabs left to share gets no code, so it holds no grant and its group starts collapsed.
+
+## Opening a tab
+
+`tabs open` asks first, for the requested address: nothing is created, fetched or run until the owner says yes. Then
+the page loads in a new tab behind the one the owner is on, with the debugger attached on `about:blank` first. If a
+redirect takes it to another origin, the tab stays in the session's group unapproved, and the reply names the origin
+and says to read it to ask for access; an origin that is already allowed just carries on. `read` with a url that no
+readable tab of the session shows, and `tabs goto` with a url in a session that has no tab, ask the same `open`
+prompt, with no tab named, before anything is created.
+
+## When a session ends
+
+When the control connection closes (the daemon stopped or restarted), that session is over: the daemon forgot it, with
+its tab group, approvals and shared tabs. An MCP server does not resume it. A call that was in flight fails, and the
+next tool call starts a new session on a new connection, through `ensureDaemon`, which restarts the daemon if needed;
+if that fails, the error says why and the call after it tries again. The first browser tool reply after that says the
+earlier session ended and that its tabs and approvals are gone, so the agent opens tabs again or asks the owner to
+share one. A claim code, and a claim-file report, go with the first registration that succeeds and are never sent
+again, because a code works once: a direct run's new session starts without the owner's tabs. The new session id is
+bound to its new socket like any other. No tool reports the link on its own: the next call is how an agent learns it
+ended.
+
+## Site settings and approvals
+
+Site permissions are stored per HTTP(S) origin: `ask` by default, `read` or `allow`. `read` lets sessions read the
+site without a prompt and never covers opening, acting or `run_js`; `allow` covers all four. A read prompt's lasting
+choice sets `read`; the lasting choice of an open, act or `run_js` prompt sets `allow`. Every prompt and site button
+says what it grants.
+
+Each session also records the origins approved for each tab by opening it, reading it, acting on it, or sharing it. A
+tab commit to a different origin clears those approvals; `read` and `screenshot` then show a `read` prompt, while
+`act` and `run_js` keep prompting for action. `tabs list`, `switch` and `open` show only the origin and
+`[needs approval]` for a member tab whose current origin the session has not approved (and the site is not set to
+`read` or `allow`). A tab opened from a tab of a session, through `chrome.webNavigation.onCreatedNavigationTarget`,
+joins that session's group without inheriting origin approval; a tab opened from any other tab, such as one of the
+owner's own (shared or not), is left alone.
+
+## Prompts
+
+A prompt names its site and its tab's title, or, for a page being opened (which has no tab yet), the address it would
+load.
+
+An act prompt also says what the batch will do (`click “Add to cart”`): the MCP server builds that from each step's
+action and the role and name its reads printed for the step's ref (`RefTable.targetOf`, `actSummary` in `tools.ts`),
+sends it with `page.act` as `summary`, and the extension keeps it only when it describes that very batch
+(`summaryForSteps`: one entry per step, each with that step's action and, for a key, its key, every field checked as
+`cleanActSummary` does), else the prompt says "act on". It never holds the text a step types, the option it picks, or
+a key that is a character (a key is shown only as a named key or a shortcut with each modifier once, at most 24
+characters), and its names are the MCP server's own, from its read of the tree the extension redacted; the extension
+cannot tell them from names a program running as the owner made up, which is outside Backseat Browser's
+[trust model](./06_secrets-and-redaction.md#trust-model). The daemon passes the steps on with the prompt, checked the
+same way (`parsePromptNotice`), so the question in the agent's thread names the action too.
+
+A prompt can time out or be declined, and one session may have at most three waiting prompts. The side panel keeps
+prompt rows stable and disables a prompt's buttons for 500 ms when it appears, again whenever a row is removed or
+inserted above another, whenever it becomes the card Enter and Escape answer, and when the panel is shown again after
+it was hidden. A thread's T3 approval is in the same lock list as the browser prompts (after them), so a prompt
+answered above it locks it too.
+
+A permission prompt shows as a card in the side panel and, when the agent's client supports MCP form elicitation, in
+the thread the agent runs in. The first answer counts and closes the other. An accepted question allows that one
+request; site-wide grants are made only in the side panel. `claude -p` and `codex exec` cancel these questions, so a
+direct run asks in the side panel only.
+
+T3 Code's Full access can answer a prompt instead of the owner; see [Full access](./09_t3-code.md#full-access).
+
+## Checks during a call
+
+Membership, restricted-page and approved-origin checks run again after every permission wait and before every `act`
+step. `run_js` runs only in the main frame's JavaScript context after the browser reports that context's origin as the
+approved one, pinned by `uniqueContextId` (`mainWorldContext` in `packages/extension/src/cdp.ts`), so a navigation
+that replaced the page makes the call fail; the agent's text is never part of a check. A screenshot records the
+document epoch and address before the capture and discards the image if either changed. An `act` batch stops if a
+document from another origin replaced the page during a step other than `wait`, checked after the step's input and
+again after it settles (for the step before a `wait` for a time, after that wait), so a page that came and went is
+caught too; a new document on the approved origin, such as the page a `press Enter` submits to, is fine. CDP input
+cannot be aimed at one document, so input that reached such a page is reported, not prevented. A tab that moves while
+approval is pending or between steps is refused until its new origin is approved. Site setting writes are serialised.
+
+## Restricted pages
+
+Every browser tool refuses `chrome:`, `brave:`, `edge:`, `devtools:`, `chrome-extension:`, `view-source:`, the Chrome
+Web Store and other non-HTTP(S) pages.
+
+## The owner's mark on a tab
+
+The owner can mark a tab an agent holds as theirs while they work in it ("I'm using this tab" in the side panel,
+`owner-use.ts`; the tab ids in `chrome.storage.session` under `ownerUsing`, a mark dropped when its tab closes and
+moved when `tabs.onReplaced` swaps the tab). While it is marked, `act`, `run_js` and a load that moves the tab
+(`goto`, `back`, `forward`, `reload`) refuse at once, before any prompt, with one line (`ownerUsingMessage` in the
+protocol package): `The owner is using tab <id>; ask them to hand it back, or work in another tab.`
+
+The check runs again after every permission wait and before every `act` step, where the origin check runs, so a batch
+already running stops at its next step with that line as the step's failure; a step already sent is not taken back. A
+`fill` with `secret` in such a batch fails the same way before the owner is asked for its value.
+
+`read`, `find` and `screenshot` still work, `tabs open` is unaffected (a new tab is not the owner's), and so is
+`tabs switch`, which only brings the tab to the front; `tabs close` refuses with the same line, since closing the tab
+would take the owner's work away. `tabs list` shows the tab as `<id> [owner using] <title> — <url>` (after
+`[current]`, before `[needs approval]`), only to sessions that hold it. The mark stays until the owner hands the tab
+back with the same control.

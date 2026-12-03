@@ -1,0 +1,92 @@
+# Installing the helper
+
+The helper is the part of Backseat Browser that lives on the machine: the daemon, the native host and the MCP server
+in one bundled file. This page describes how an owner gets it, what `setup` and `uninstall` write and remove, and how
+the panel reports a missing or broken helper. Running the CLI from a checkout is in
+[development](../operations/00_development.md).
+
+Users add the extension from the browser's store and run one command from any folder:
+`npx backseat-browser@latest setup`.
+
+## The welcome tab
+
+On a fresh install (`runtime.onInstalled` with reason `install`) the extension opens a tab of its own, `welcome.html`,
+whose one button, "Copy the command and open Backseat Browser", copies the command and opens the side panel on that
+tab, so the owner does not have to find the toolbar icon, which the browser keeps under the puzzle piece until it is
+pinned. The browser opens a side panel only from a user gesture: called from the service worker with none,
+`sidePanel.open` fails with "may only be called in response to a user gesture", so `onInstalled` cannot open the panel
+itself; from a click on the extension's own page it opens, also after an `await` of 200 ms (checked in headless
+Chromium; a `--load-extension` browser counts every launch as an install, so every test browser gets the tab).
+
+## The setup card
+
+The panel opens on the new-thread screen; while the helper is not connected, one setup card above the composer says
+why, shows the command with a copy button and the live state, and the composer stays usable: a task typed meanwhile is
+kept, Send waits, and the card goes by itself once the helper connects (`SetupCard` in `Setup.tsx`; there is no setup
+screen and no Start).
+
+## The command
+
+The command is held in `packages/extension/src/helper-command.ts`, with the test command the prototype build shows
+until the package is published, behind one constant, `HELPER_CHANNEL`. It needs Node.js 20 or newer; without it the
+shell reports `npx` or `node` not found and the panel keeps showing the command.
+
+Switching `HELPER_CHANNEL` to npm is part of the first
+[release](../operations/03_release.md#before-the-first-npm-and-store-release).
+
+## What `setup` does
+
+`setup` runs from the bundled file (an unbundled build refuses; `__BACKSEAT_BROWSER_VERSION__` is set only by the
+bundler):
+
+- It copies the bundle to the per-user helper folder (`helperLayout` in `packages/server/src/helper-layout.ts`:
+  `$XDG_DATA_HOME` or `~/.local/share/backseat-browser` on Linux, `~/Library/Application Support/Backseat Browser` on
+  macOS, `%LOCALAPPDATA%\Backseat Browser` on Windows) and writes the launchers `backseat-browser` and `native-host`
+  (`.cmd` on Windows) that run it with the Node that ran `setup`, or `node` on PATH if that one is gone.
+  `install.json` records the version and everything `setup` wrote.
+- It registers the native host for every browser it finds (`install-native-host.ts`): Chromium, Chrome, Brave, Edge
+  and Vivaldi. Linux and macOS write `NativeMessagingHosts/com.backseatbrowser.native.json` in the browser's profile
+  folder (Linux honours `XDG_CONFIG_HOME`), and also in the profile folder of a browser process running with its own
+  `--user-data-dir`, which a browser reads instead of its usual folder (`runningProfiles`: `/proc` on Linux, `ps` on
+  macOS). Browsers running headless and profiles under a temporary folder are test browsers and are skipped;
+  `--user-data-dir <folder>` names a folder to serve whatever it is, running or not. Windows adds an HKCU key per
+  browser (`Software\<vendor>\NativeMessagingHosts\com.backseatbrowser.native`, through `reg.exe`) pointing at one
+  manifest file in the helper folder. The manifest allows `EXTENSION_IDS` (the manifest `key`'s ID, plus
+  `STORE_EXTENSION_ID` once set in `packages/protocol/src/index.ts`).
+- It stops a running daemon whose `daemon.json` shows another helper or protocol version (after an authenticated
+  health check, so a reused process number is never signalled), so the browser's next connection starts the new one.
+- `--agents` also adds Backseat Browser to Claude Code and Codex when found; the panel's Add buttons do the same one
+  agent at a time (`Setup.addAgent`). The entry is the launcher with `mcp` (`mcpCommand`), or Node and the installed
+  file on Windows, never a checkout path or the npx cache. `--print` describes without writing.
+- `uninstall` (also from the installed `backseat-browser`) first removes every registration in `install.json` and the
+  usual places and the native host launcher, so the browser can no longer start the helper, then stops the daemon,
+  removes agent entries, the helper folder, stops a daemon that started in between, and removes the state folder; a
+  manifest that is not Backseat Browser's is left alone. With `--claude` or `--codex` it removes only those agents'
+  entries and keeps the rest, which the other agent and the browser still use.
+- With no browser link written, `setup` says how to name one (`--browser`, `--user-data-dir`) and exits 1. `--help`,
+  `-h` and `help` print usage and exit 0, for the program and for each command.
+
+## Finding the helper while the browser runs
+
+A browser reads the native host manifest again on every `sendNativeMessage`, so a helper installed while the browser
+runs is found without a reload (checked in headless Chromium, in the end-to-end run). The panel asks every three
+seconds while the helper is missing; the browser starts the daemon through the native host. The panel's helper state
+says why it is missing (`HelperProblem` in `daemon-link.ts`): not registered, registered for another extension ID, the
+native host stopped, or the helper or the extension is behind (the side that sees the other's newer or older protocol
+version says so), and shows the command or a pointer to the extensions page accordingly.
+
+## Helper connection errors
+
+Whatever the helper connection last hit is shown in the setup card and in the helper row of Settings → Connections
+(`helperNote` in `Setup.tsx`, from `HelperState` in `daemon-link.ts`): a native messaging error, a `native.error` from
+the host, or a WebSocket that never opened or was closed, with its code and reason (`noteSocketClosed`), each with its
+one action; "Run this in a terminal" appears only when the browser reports no helper registered, and "Connecting"
+while no attempt has failed yet.
+
+`e2e/checks-stale-worker.mjs` renders each of these errors (see
+[panel and worker builds](./01_architecture.md#panel-and-worker-builds)).
+
+## Platforms
+
+The macOS and Windows registrations are written and unit-tested (`helper-install.test.ts`) but have not been run on
+those systems. Linux was run, with Node 26.13.1 only.
