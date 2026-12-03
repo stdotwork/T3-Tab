@@ -23,6 +23,17 @@ steps, then zips the built extension as `backseat-browser-extension-<version>.zi
 `SHA256SUMS` and creates a draft GitHub release with those files and generated notes. It publishes nothing and uses no
 secrets beyond the job's own token.
 
+## Steps
+
+1. On a branch, run `node scripts/set-version.mjs 0.2.0` and open a pull request. `node scripts/check-versions.mjs`
+   runs in CI and fails when any version disagrees.
+2. After it is merged, tag the merge commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. A version
+   with a dash (`0.2.0-rc.1`) makes a pre-release; the extension manifest keeps only its numeric part.
+3. The `Release` workflow drafts a release with `backseat-browser-extension-<version>.zip`, the packed helper
+   `backseat-browser-<version>.tgz`, `SHA256SUMS` and generated notes. Read the draft, edit the notes, and publish it
+   from the GitHub page. A tag that fails a check drafts nothing: fix it on a branch, delete the tag
+   (`git push origin :v0.2.0`) and tag again.
+
 ## Before the first npm and store release
 
 - **The helper's command.** The panel shows the test build's install command until `HELPER_CHANNEL` in
