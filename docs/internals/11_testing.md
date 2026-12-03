@@ -79,7 +79,9 @@ Then `e2e/extension.e2e.mjs` itself launches headless Playwright Chromium with t
 native host and two MCP clients, and checks the loopback link and the browser tools against a local test site (a form,
 links and a section that appears on a click): `tabs`, `read` with its diff, `find` and ref subtrees, and `screenshot`,
 `act` and `run_js`. A page of boxes (`/boxes`: a flex cart link, a block title before its stars, inline text and an
-inline block) checks that `read` joins text as it is laid out ([joining text](./03_reading-pages.md#joining-text)).
+inline block) checks that `read` joins text as it is laid out ([joining text](./03_reading-pages.md#joining-text)),
+and that a passphrase with a space, once typed into its field, is taken out of its echo in two blocks and of a link
+made of them ([text is matched as a stream](./06_secrets-and-redaction.md)).
 
 It also checks session tab groups, socket-bound session ids, tab sharing, read and action prompts, cross-origin
 navigation and `window.open`, restricted pages, password redaction and a regex timeout.
