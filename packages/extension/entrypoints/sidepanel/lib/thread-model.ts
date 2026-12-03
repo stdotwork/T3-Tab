@@ -5,7 +5,7 @@
 import type { ActAction, ActStepSummary, ActTarget, AgentConversation, AgentItem } from '@backseat-browser/protocol';
 import { actStepsText, withoutClaimNote } from '@backseat-browser/protocol';
 
-import { withoutContextLinks } from './element-context';
+import { withoutContextLinks, withoutElementBlocks } from './element-context';
 
 /** A step's kind, which picks its icon: T3's kinds, then one per browser tool (`page-*`). */
 export type WorkIcon =
@@ -739,7 +739,7 @@ export function directThreadView(conversation: AgentConversation): ThreadView {
     if (item.kind === 'user') {
       work = undefined;
       trailing = [];
-      rows.push({ kind: 'user', id: item.id, text: item.text, ...(item.at === undefined ? {} : { at: item.at }) });
+      rows.push({ kind: 'user', id: item.id, text: withoutElementBlocks(item.text), ...(item.at === undefined ? {} : { at: item.at }) });
     } else if (item.kind === 'assistant') {
       if (item.text.trim() === '') return;
       const row: Extract<Row, { kind: 'assistant' }> = { kind: 'assistant', id: item.id, text: item.text, streaming: item.streaming === true, ...(item.at === undefined ? {} : { at: item.at }) };
