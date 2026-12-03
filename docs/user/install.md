@@ -10,7 +10,8 @@ administrator rights are needed.
 - Node.js 20 or newer to run the helper. Building from a clone needs the exact versions pinned in `package.json`
   (Node.js 26.13.1 and pnpm 12.21.0).
 - At least one agent: [Claude Code](https://claude.com/product/claude-code),
-  [Codex](https://developers.openai.com/codex/cli), [T3 Code](https://t3.codes), or any other MCP client (a program that can use tools over MCP, the Model Context Protocol).
+  [Codex](https://developers.openai.com/codex/cli), [T3 Code](https://t3.codes), or any other MCP client (a program
+  that can use tools over MCP, the Model Context Protocol).
 
 Only Linux has been run. The macOS and Windows installs are written and unit-tested but have not been run on those
 systems, so expect problems there and please [report them](https://github.com/stdotwork/backseat-browser/issues).
@@ -134,12 +135,14 @@ for your answer to a prompt. [Tools](./tools.md) lists what the agent gets.
 
 ## Update
 
-Pull and rebuild the clone, reload the extension on the extensions page, and run `setup` again. If a helper of another version is running, `setup` stops it and the browser starts
-the new one. When the extension and the helper are out of step, the side panel says which one is behind: run the
-command for the helper, or reload or update the extension on the extensions page.
+Pull and rebuild the clone, reload the extension on the extensions page, and run `setup` again. If a helper of another
+version is running, `setup` stops it and the browser starts the new one. When the extension and the helper are out of
+step, the side panel says which one is behind: run the command for the helper, or reload or update the extension on
+the extensions page.
 
 To see which helper you have, run the launcher with `--version`, for example
-`~/.local/share/backseat-browser/backseat-browser --version` on Linux (`backseat-browser.cmd` on Windows), or look at `install.json` in the helper folder.
+`~/.local/share/backseat-browser/backseat-browser --version` on Linux (`backseat-browser.cmd` on Windows), or look at
+`install.json` in the helper folder.
 
 ## Uninstall
 

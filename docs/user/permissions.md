@@ -6,8 +6,8 @@ reads, opens, acts or runs a script, unless you have allowed that site.
 ## Which tabs an agent can use
 
 - **Tabs it opens.** Each agent session gets its own tab group, and the tabs it opens go into that group, behind the
-  tab you are on. A tab that one of its pages opens (a link with `target="_blank"` or a popup, say) joins the same group, but with no
-  approval: the agent asks before it reads it.
+  tab you are on. A tab that one of its pages opens (a link with `target="_blank"` or a popup, say) joins the same
+  group, but with no approval: the agent asks before it reads it.
 - **Tabs you share.** An agent cannot see your other tabs until you share one:
   - On the new-thread screen, the chip above the message box shows the tab the next message shares: the panel's own
     tab, or the whole tab group if you made that group.
@@ -15,8 +15,8 @@ reads, opens, acts or runs a script, unless you have allowed that site.
     started with. A tab the thread already holds is shown filled, and its × button takes it back from the thread;
     one waiting for the next message is outlined.
   - On the Threads screen, **Using the browser** lists every connected agent session, with how many of your tabs are
-    shared with it and a button that shares or stops sharing the current tab with it. A green dot on the Threads button means at least one
-    session is connected.
+    shared with it and a button that shares or stops sharing the current tab with it. A green dot on the Threads
+    button means at least one session is connected.
 
 A group you see collapsed in your tab strip belongs to an agent you started outside the panel (from your own terminal,
 say). Threads started from the panel get an expanded group. Agents work in their tabs in the background either way.

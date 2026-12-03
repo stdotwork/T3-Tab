@@ -6,9 +6,9 @@ helper last ran into and what to do about it. The common cases:
 ## The panel says the helper is missing
 
 Install the helper as [install](./install.md#2-install-the-helper) describes (the panel shows the test build's
-command; from a clone, `node packages/helper/dist/cli.js setup` does the same). The panel checks again every few seconds and needs no reload. If the
-shell says `npx` or `node` is not found, install Node.js 20 or newer from <https://nodejs.org>. The test command also
-needs `curl` and `tar`.
+command; from a clone, `node packages/helper/dist/cli.js setup` does the same). The panel checks again every few
+seconds and needs no reload. If the shell says `npx` or `node` is not found, install Node.js 20 or newer from
+<https://nodejs.org>. The test command also needs `curl` and `tar`.
 
 ## The helper is not registered, or registered for another extension
 

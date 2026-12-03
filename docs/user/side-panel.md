@@ -14,9 +14,9 @@ Backseat Browser never runs a model. The panel hands your message to an agent in
   (or press **Connect** on the "T3 Code is running" row) and becomes a T3 Code client: threads run in T3 Code, show
   up in its sidebar, and use its projects, models and permission modes. Connecting to T3 Code works on Linux only.
   **Settings → General → Connections → Disconnect from T3 Code** ends it until you open the panel again.
-- **Directly**, when the panel is not connected to T3 Code. The helper runs Claude Code or Codex itself, one
-  process per turn, started in your home folder or the folder you pick under the heading, with Backseat Browser's tools and no others: no shell, no file
-  editing. The conversation lives in the helper's memory and ends when the helper stops.
+- **Directly**, when the panel is not connected to T3 Code. The helper runs Claude Code or Codex itself, one process
+  per turn, started in your home folder or the folder you pick under the heading, with Backseat Browser's tools and no
+  others: no shell, no file editing. The conversation lives in the helper's memory and ends when the helper stops.
 
 The model chip in the message box picks the agent and model. With T3 Code, the model picker's footer also sets the
 thread's permission mode, including [Full access](./permissions.md#t3-codes-full-access).
@@ -65,11 +65,11 @@ microphone access, because a side panel cannot show that question itself. Withou
 
 ## Threads screen
 
-The button at the top left opens the thread list: a search row, then the threads, as in T3 Code's sidebar. Below
-them, **Using the browser** lists every agent session connected to the browser, including agents you started
-yourself, with how many of your tabs are shared with it and a button to share the current tab with it. On the thread-list
-button, a dot in the theme's warning colour (amber in the default theme) means a thread waits for your answer; a
-green dot means at least one session is connected.
+The button at the top left opens the thread list: a search row, then the threads, as in T3 Code's sidebar. Below them,
+**Using the browser** lists every agent session connected to the browser, including agents you started yourself, with
+how many of your tabs are shared with it and a button to share the current tab with it. On the thread-list button, a
+dot in the theme's warning colour (amber in the default theme) means a thread waits for your answer; a green dot means
+at least one session is connected.
 
 ## Settings
 

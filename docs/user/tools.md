@@ -1,8 +1,8 @@
 # Tools reference
 
-The MCP server (`backseat-browser mcp`, which an agent starts and talks to over standard input and output) gives an agent five tools. This page is for people wiring
-Backseat Browser into an agent or reading an agent's transcript; agents get the same information from the tool
-definitions.
+The MCP server (`backseat-browser mcp`, which an agent starts and talks to over standard input and output) gives an
+agent five tools. This page is for people wiring Backseat Browser into an agent or reading an agent's transcript;
+agents get the same information from the tool definitions.
 
 Every tool takes an optional `tab` (a tab id from `tabs`). Without it, a tool uses the session's current tab, marked
 `[current]` in `tabs list`: the tab the agent last opened or switched to, or that you handed it. Moving between tabs
