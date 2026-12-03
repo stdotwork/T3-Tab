@@ -15,7 +15,7 @@ import { errorText, panel } from './lib/api';
 import { projectName } from './lib/new-thread';
 import { choiceLabel } from './lib/catalog';
 import { directElementsText, elementFiles, elementImages, t3Context, t3References } from './lib/element-context';
-import { headlessRender, refreshRunsNow, setOwnerUsing, startPolling, useLive, useShareTargets, useTabStored, type LiveState } from './lib/store';
+import { canShareTab, headlessRender, refreshRunsNow, setOwnerUsing, startPolling, useLive, useShareTargets, useTabStored, type LiveState } from './lib/store';
 import { t3, type T3State } from './lib/t3-client';
 import { directThreadView, type ThreadView } from './lib/thread-model';
 
@@ -88,7 +88,7 @@ function ThreadScreen({ screen, live, state, onNav }: { screen: Extract<Screen, 
   }, [loadTabs, live.changes]);
   const held = tab !== undefined && heldTabs.some((entry) => entry.id === tab.id);
   // A T3 thread can take another tab with a message; a direct run keeps the tabs it started with.
-  const shareable = screen.source === 't3' && tab !== undefined && !held && /^https?:/.test(tab.url);
+  const shareable = screen.source === 't3' && tab !== undefined && !held && canShareTab(tab);
   const targets = useShareTargets(shareable ? tab : undefined, live.changes);
   const guard = async (action: () => Promise<unknown>): Promise<void> => {
     setError(undefined);

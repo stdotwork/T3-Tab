@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ panel: vi.fn(), readStored: vi.fn(), writeStored: vi.fn() }));
@@ -208,5 +211,36 @@ describe('the pace of the timed poll of direct runs', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(since()).toBe(2);
     vi.useRealTimers();
+  });
+});
+
+describe('which tabs the panel offers to share', () => {
+  const tabAt = (url: string) => ({ id: 7, title: 'A page', url });
+
+  it('offers a regular http(s) page and refuses every page the tools refuse', async () => {
+    const { canShareTab } = await load();
+    expect(canShareTab(tabAt('https://example.com/'))).toBe(true);
+    expect(canShareTab(tabAt('http://localhost:3000/app'))).toBe(true);
+    for (const url of [
+      'chrome://version',
+      'chrome-extension://gggnknbjooockcnnocejdolfdpjifebm/sidepanel.html',
+      'view-source:https://example.com',
+      'about:blank',
+      'file:///tmp/page.html',
+      'https://chromewebstore.google.com/detail/example',
+      'https://chrome.google.com/webstore/detail/example',
+      '',
+    ]) {
+      expect(canShareTab(tabAt(url)), url).toBe(false);
+    }
+    expect(canShareTab(undefined)).toBe(false);
+  });
+
+  it('has no second test of a page scheme in the panel, so no screen offers a page the tools refuse', () => {
+    const dir = join(__dirname, '..', 'entrypoints', 'sidepanel');
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => /\.tsx?$/.test(name));
+    expect(files.length).toBeGreaterThan(10);
+    const own = files.filter((name) => readFileSync(join(dir, name), 'utf8').includes('/^https?:/'));
+    expect(own, 'a file tests the scheme itself instead of canShareTab').toEqual([]);
   });
 });
