@@ -87,8 +87,9 @@ The Threads screen is T3's sidebar: the search row, then the threads, each row e
 it, where T3's sidebar keeps its own status, "Using the browser" lists every connected agent session in one slim row,
 named by its T3 thread when it has one and otherwise by its agent, with how many tabs are shared with it
 (`sharedTabIds`, not the tabs it opened) and a toggle that shares the current tab with it. The toggle is left out on a
-page that is not `http:` or `https:` (`Sessions.tsx` tests only the scheme, so a Chrome Web Store tab still gets it,
-although every tool refuses that tab). A green dot on the Threads
+page every tool refuses (`canShareTab` in `lib/store.ts`, which asks `restrictedPageReason`: a `chrome:` page, another
+extension's page, the Chrome Web Store, anything that is not `http:` or `https:`). The tab chip, the "Using the
+browser" toggles, what a message shares and "Pick element" all use that one test. A green dot on the Threads
 button says at least one session is connected.
 
 ## A thread
