@@ -1035,6 +1035,14 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
     // Nothing holds the tab: no control.
     await render({ helper: { connected: true }, setup: null, currentTab: held, currentTabHeld: false, ownerUsing: [] });
     await panelPage.locator('.composer-chips .owner-use').waitFor({ state: 'detached' });
+    // The tab chip is offered on a web page and on none of the pages every tool refuses, including an https one (the Chrome Web Store).
+    await render({ helper: { connected: true }, setup: null, currentTab: held, currentTabHeld: false, ownerUsing: [] });
+    await panelPage.locator('.composer-chips .tab-chip').waitFor();
+    for (const url of ['https://chromewebstore.google.com/detail/example', 'https://chrome.google.com/webstore/detail/example', 'chrome://version']) {
+      await render({ helper: { connected: true }, setup: null, currentTab: { ...held, url }, currentTabHeld: false, ownerUsing: [] });
+      await panelPage.locator('.composer-chips .tab-chip').waitFor({ state: 'detached' });
+      assert((await panelPage.locator('.composer-chips .tab-chip').count()) === 0, `The panel offers to share ${url}, which every tool refuses`);
+    }
     await render({ helper: { connected: true }, setup: null });
   }
 

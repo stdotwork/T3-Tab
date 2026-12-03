@@ -11,7 +11,7 @@ import { errorText, panel } from './lib/api';
 import { resolveChoice, selectionFor, type Choice } from './lib/catalog';
 import { directElementsText, elementFiles, elementImages, t3Context, t3References } from './lib/element-context';
 import { DEFAULT_PROJECT_KEY, NO_PROJECT, pickableProjects, resolveProject } from './lib/new-thread';
-import { refreshRunsNow, setOwnerUsing, useShareTargets, useStored, useTabStored, type LiveState } from './lib/store';
+import { canShareTab, refreshRunsNow, setOwnerUsing, useShareTargets, useStored, useTabStored, type LiveState } from './lib/store';
 import { useT3Connect } from './lib/t3-connect';
 import { helperReady, SETUP_WAIT, SetupCard, T3ConnectRow } from './Setup';
 import { t3, type Project, type T3State } from './lib/t3-client';
@@ -180,7 +180,7 @@ export function NewThread({ live, state, onOpen, onNav }: { live: LiveState; sta
   const project = resolveProject({ projects, tabChoice: tabProject, defaultProject, lastProject, noProjectAvailable: noProject });
   const provider = catalog.providers.find((entry) => entry.id === choice?.provider);
   const tab = live.currentTab;
-  const shareable = tab !== undefined && /^https?:/.test(tab.url);
+  const shareable = canShareTab(tab);
   const targets = useShareTargets(tab, live.changes);
   // An agent holds this tab: the owner can mark it as theirs while they work in it. A marked tab keeps the control, so it can
   // always be handed back.
