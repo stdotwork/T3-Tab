@@ -237,8 +237,9 @@ provider's prompt (checked against T3 0.1.14-nightly.20261130 with a recording p
 image. The read lines go at the head of the record's `htmlPreview` as an HTML comment, since the record has no field
 for them. A direct run gets a block of text after the message (`Picked element:`, `url:`, `title:`, `as read:`,
 `selector:`, `html:`) and the crop as an image (`lib/element-context.ts`). Sending a picked element shares the tab
-with a new thread or a T3 thread, as the tab chip does; a direct run's later turn keeps the tabs it had. The thread
-shows a context link as its label.
+with a new thread or a T3 thread, as the tab chip does; a direct run's later turn keeps the tabs it had. The owner's
+message in the thread shows each element as its label: a T3 thread's context link, and a direct run's blocks at the
+end of the message (`withoutElementBlocks`), so the crop is named once, on the helper's `[image: …]` line.
 
 Not covered: an attribute value that holds a secret in another form than the field showed it (HTML-escaped, say), and
 a crop that shows what the page draws, a filled field included.
