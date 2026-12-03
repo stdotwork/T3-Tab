@@ -295,6 +295,44 @@ describe('per-site permission prompts', () => {
     await expect(waiting).rejects.toThrow('The agent stopped waiting for this request, so its permission prompt was withdrawn.');
   });
 
+  it('lets nothing through when the request was cancelled while a site setting or Full access was checked', async () => {
+    const request = new AbortController();
+    const sites = new MemorySites();
+    sites.sites.set('https://allowed.test', 'allow');
+    const get = sites.get.bind(sites);
+    sites.get = async (origin) => {
+      request.abort();
+      return await get(origin);
+    };
+    const requester = { requestId: 'r1', signal: request.signal };
+    await expect(new PermissionPrompts(sites).authorize('https://allowed.test', 'act', session, tab, undefined, undefined, requester)).rejects.toThrow(
+      'The agent stopped waiting for this request, so it was not run.',
+    );
+
+    const later = new AbortController();
+    const fullAccess = new PermissionPrompts(new MemorySites(), {
+      fullAccess: async () => {
+        later.abort();
+        return true;
+      },
+    });
+    await expect(
+      fullAccess.authorize('https://t3.test', 'run_js', session, tab, undefined, undefined, { requestId: 'r2', signal: later.signal }),
+    ).rejects.toThrow('was not run');
+  });
+
+  it('lets nothing through when the owner allows once in the same turn as the cancel', async () => {
+    const prompts = new PermissionPrompts(new MemorySites(), { makeId: () => 'p1' });
+    const request = new AbortController();
+    const waiting = prompts.authorize('https://same.test', 'act', session, tab, undefined, undefined, { requestId: 'r1', signal: request.signal });
+    waiting.catch(() => undefined);
+    await until(() => prompts.list().length === 1);
+    const decided = prompts.decide('p1', 'allow-once');
+    request.abort();
+    await decided;
+    await expect(waiting).rejects.toThrow('was not run');
+  });
+
   it('shows no prompt for a request the daemon stopped waiting for before it was asked', async () => {
     const opened: string[] = [];
     const prompts = new PermissionPrompts(new MemorySites(), { onOpen: ({ id }) => void opened.push(id) });

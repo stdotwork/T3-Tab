@@ -215,7 +215,29 @@ describe('a tool call the MCP server stops waiting for', () => {
     ]);
   });
 
-  it('ignores a cancel for a call of another connection', async () => {
+  it('tells the browser to drop the requests of a connection that closed', async () => {
+    const handle = await start();
+    const browser = await open(handle, true);
+    const fromDaemon = listen(browser);
+    browser.on('message', (data) => {
+      const message = JSON.parse(data.toString()) as Record<string, unknown>;
+      if (message.type === 'browser.request' && message.method === 'session.register') {
+        browser.send(JSON.stringify({ type: 'browser.response', protocolVersion: PROTOCOL_VERSION, requestId: message.requestId, ok: true, result: { registered: true } }));
+      }
+    });
+    const caller = await agent(handle, 'Codex CLI');
+    caller.socket.send(JSON.stringify({ type: 'control.request', protocolVersion: PROTOCOL_VERSION, requestId: 'call-1', method: 'read', session: caller.session, params: {} }));
+    await until(() => fromDaemon.some((message) => message.method === 'page.read'), 'the read request');
+    const read = fromDaemon.find((message) => message.method === 'page.read');
+
+    caller.socket.close();
+    await until(() => fromDaemon.some((message) => message.type === 'browser.cancel'), 'the cancel');
+    expect(fromDaemon.filter((message) => message.type === 'browser.cancel')).toEqual([
+      { type: 'browser.cancel', protocolVersion: PROTOCOL_VERSION, requestId: read?.requestId },
+    ]);
+  });
+
+  it('acts on a cancel only from the connection whose call it is', async () => {
     const handle = await start();
     const browser = await open(handle, true);
     const fromDaemon = listen(browser);
@@ -229,9 +251,16 @@ describe('a tool call the MCP server stops waiting for', () => {
     const other = await agent(handle, 'Claude Code');
     caller.socket.send(JSON.stringify({ type: 'control.request', protocolVersion: PROTOCOL_VERSION, requestId: 'call-1', method: 'read', session: caller.session, params: {} }));
     await until(() => fromDaemon.some((message) => message.method === 'page.read'), 'the read request');
+    const read = fromDaemon.find((message) => message.method === 'page.read');
     other.socket.send(JSON.stringify({ type: 'control.cancel', protocolVersion: PROTOCOL_VERSION, requestId: 'call-1' }));
     await settle();
     expect(fromDaemon.filter((message) => message.type === 'browser.cancel')).toEqual([]);
+    // The same cancel from the call's own connection is acted on.
+    caller.socket.send(JSON.stringify({ type: 'control.cancel', protocolVersion: PROTOCOL_VERSION, requestId: 'call-1' }));
+    await until(() => fromDaemon.some((message) => message.type === 'browser.cancel'), 'the cancel');
+    expect(fromDaemon.filter((message) => message.type === 'browser.cancel')).toEqual([
+      { type: 'browser.cancel', protocolVersion: PROTOCOL_VERSION, requestId: read?.requestId },
+    ]);
   });
 });
 

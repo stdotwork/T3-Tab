@@ -96,9 +96,18 @@ the MCP server cancelled its tool call, because the agent's client sent `notific
 MCP server's 310 seconds (`control.cancel`). The extension then withdraws a prompt or a
 [request for a value](./06_secrets-and-redaction.md#the-card) still waiting for that request (`requester` in
 `PermissionPrompts.authorize`), its question in the agent's thread closes, and a later answer finds nothing to decide.
-A link to the daemon that closes cancels the requests that came over it the same way, and a session that ends cancels
-its own prompts (`cancelSession`). Not covered: an answer that reaches the extension before the cancel does still runs
-the request, and a request let through without a prompt is not stopped once it runs.
+A control connection that closes cancels its tool calls the same way, a link to the daemon that closes cancels the
+requests that came over it, and a session that ends cancels its own prompts (`cancelSession`).
+
+A cancelled request also starts no page work it has not sent yet (`assertStillWanted` in `src/cancel.ts`), whether a
+prompt, a site setting or Full access let it through, and also when the owner's Allow once was applied just before the
+cancel arrived: the check runs after `authorize` and again just before the work. That work is opening or moving a tab, reading,
+a screenshot, a `run_js` script, closing a tab, each `act` step, and typing a value the owner entered. Not covered: a
+step or script already sent to the page is not taken back, and a read or screenshot already under way finishes (its
+result is dropped).
+
+Both ends must have this change: an extension without it sends no request id, so its prompts still count against the
+30 seconds, and a daemon without it never cancels. `PROTOCOL_VERSION` was not raised for it.
 
 The side panel keeps
 prompt rows stable and disables a prompt's buttons for 500 ms when it appears, again whenever a row is removed or

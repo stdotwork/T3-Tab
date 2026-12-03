@@ -121,6 +121,9 @@ export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle>
       else if (role === 'control') handleControlMessage(webSocket, browsers, control, agents, data);
     });
     const forget = (): void => {
+      // A control connection that closed waits for none of its tool calls: the browser drops what they wait on.
+      for (const call of control.calls.get(webSocket)?.values() ?? []) call.abort();
+      control.calls.delete(webSocket);
       browsers.delete(webSocket);
       connection?.close();
       browserPromptsGone(control, webSocket);

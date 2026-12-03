@@ -1,5 +1,6 @@
 import { actStepRef, type ActAction, type ActFailure, type ActStep, type PageActionResult } from '@backseat-browser/protocol';
 
+import { assertStillWanted, RequestCancelledError } from './cancel';
 import {
   answerDialog,
   blockedLoadCount,
@@ -73,6 +74,8 @@ export async function actOnPage(
   expectedOrigin: string,
   reloadSession: () => Promise<StoredSession>,
   askSecret?: AskSecret,
+  /** Aborts when the background program stops waiting for the batch: no step starts after that. */
+  signal?: AbortSignal,
 ): Promise<PageActionResult> {
   setRecoveryOrigin(tabId, expectedOrigin);
   await ensureAttached(tabId);
@@ -144,6 +147,8 @@ export async function actOnPage(
     const step = steps[index];
     if (step === undefined) continue;
     const action = actionOf(step);
+    // Nobody waits for the batch any more: the steps already sent stay done, the rest do not start.
+    assertStillWanted(signal);
 
     // Field changes since the last settle may have started work the page answers a moment later: a debounced check
     // that enables Submit, a navigation on a timer. Settle once before a step that acts on the page's answer, not
@@ -172,6 +177,8 @@ export async function actOnPage(
         // A tab the owner took while the batch ran: the step stops here, without asking them for a value.
         await assertNotOwnerUsing(tabId);
         secretValue = await askSecret(index);
+        // A value entered as the batch was given up is never typed.
+        assertStillWanted(signal);
         // Remembered before it is typed, so the page's reads, title and address hide it whatever happens next.
         rememberSecrets(tabId, [secretValue]);
         const filledId = backendIds[index];
@@ -216,6 +223,7 @@ export async function actOnPage(
       // may have taken the input, so the batch stops.
       if (action !== 'wait') assertSameOriginSince(tabId, epoch, expectedOrigin, action);
     } catch (error) {
+      if (error instanceof RequestCancelledError) throw error;
       // The step ran and the page opened a dialog; the next step can answer it.
       if (!(error instanceof DialogOpenError)) {
         const message = error instanceof Error ? error.message : String(error);

@@ -1,5 +1,6 @@
 import type { BrowserMethods } from '@backseat-browser/protocol';
 
+import { assertStillWanted } from './cancel';
 import { ensureAttached, mainWorldContext, sendCommand, setRecoveryOrigin } from './cdp';
 import { originOf, restrictedPageError } from './permissions';
 import type { StoredSession } from './sessions';
@@ -35,6 +36,8 @@ export async function evaluatePage(
   source: string,
   expectedOrigin: string,
   reloadSession: () => Promise<StoredSession>,
+  /** Aborts when the background program stops waiting: the script does not start after that. */
+  signal?: AbortSignal,
 ): Promise<BrowserMethods['page.eval']['result']> {
   const expression = source.trim();
   if (expression === '') throw new Error('run_js needs an expression');
@@ -57,6 +60,7 @@ export async function evaluatePage(
   const asBody = `(async () => {\n${describe}\nreturn __backseatBrowserDescribe(await (async () => {\n${expression}\n})());\n})()`;
   const wrapped = (await compiles(tabId, context.id, asExpression)) ? asExpression : asBody;
   let evaluated: RuntimeResult;
+  assertStillWanted(signal);
   try {
     evaluated = await sendCommand<RuntimeResult>(tabId, 'Runtime.evaluate', {
       expression: wrapped,

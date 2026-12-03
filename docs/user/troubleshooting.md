@@ -52,8 +52,13 @@ because the browser reports both the same way.
 
 A prompt was declined, or waited too long: a card you leave for 60 seconds is declined, and the agent's call fails
 with it. The agent waits for the card as long as it is up. When the agent stops waiting first (its app cancelled the
-call), the card goes away and nothing runs. Let the agent call again. The extension's toolbar badge shows how many
-prompts are waiting; a card for another tab has a **Go to tab** button.
+call), the card goes away and nothing more runs; a click, typing or script already sent to the page is not undone. Let
+the agent call again. The extension's toolbar badge shows how many prompts are waiting; a card for another tab has a
+**Go to tab** button.
+
+This needs the helper and the extension from the same build. With an older one of either, a read, a screenshot,
+opening or moving a tab, or a script still gives up after 30 seconds while its card stays up, and an answer after that
+runs without the agent seeing the result.
 
 ## Which version do I have?
 

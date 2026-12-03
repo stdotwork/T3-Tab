@@ -1,5 +1,7 @@
 import type { ActStepSummary, ToolSession } from '@backseat-browser/protocol';
 
+import { assertStillWanted } from './cancel';
+
 /**
  * What the owner has granted a site: `ask` prompts for everything, `read` lets sessions read it without a
  * prompt, `allow` also lets them open pages, act and run JavaScript there.
@@ -128,7 +130,8 @@ export class PermissionPrompts {
   /**
    * Lets a request through or throws. `full-access` holds for this one request: the caller must not record an origin
    * approval for it, so later requests on the origin follow T3's live mode. When `requester`'s signal aborts, a prompt
-   * still waiting is withdrawn and the call throws, so an answer after that runs nothing.
+   * still waiting is withdrawn and the call throws, so an answer after that runs nothing; a signal that aborted while a
+   * request was let through without a prompt throws too.
    */
   async authorize(
     origin: string,
@@ -138,6 +141,20 @@ export class PermissionPrompts {
     url?: string,
     steps?: ActStepSummary[],
     requester?: PromptRequester,
+  ): Promise<AuthorizeResult> {
+    const pass = await this.letThrough(origin, tool, session, tab, url, steps, requester);
+    assertStillWanted(requester?.signal);
+    return pass;
+  }
+
+  private async letThrough(
+    origin: string,
+    tool: PromptKind,
+    session: ToolSession,
+    tab: PromptTab | undefined,
+    url: string | undefined,
+    steps: ActStepSummary[] | undefined,
+    requester: PromptRequester | undefined,
   ): Promise<AuthorizeResult> {
     const setting = await this.store.get(origin);
     if (settingCovers(setting, tool)) return 'approved';

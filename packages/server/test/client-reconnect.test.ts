@@ -220,14 +220,24 @@ describe('a tool call the agent stops waiting for', () => {
     ]);
   });
 
-  it('sends no cancel for a call that was answered', async () => {
+  it('cancels only the call that was cancelled, not one that was answered before', async () => {
     const daemon = await startFake();
     const session = new DaemonSession(env());
-    const call = new AbortController();
-    expect(text(await session.callTool('tabs', {}, call.signal))).toMatch(/^ok from /);
-    call.abort();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(daemon.received.filter((message) => message.type === 'control.cancel')).toEqual([]);
+    const answered = new AbortController();
+    expect(text(await session.callTool('tabs', {}, answered.signal))).toMatch(/^ok from /);
+    answered.abort();
+    daemon.holdTools = true;
+    const held = new AbortController();
+    const result = session.callTool('read', {}, held.signal);
+    result.catch(() => undefined);
+    await waitFor(() => daemon.received.some((message) => message.method === 'read'));
+    held.abort();
+    await expect(result).rejects.toThrow('The tool call was cancelled');
+    await waitFor(() => daemon.received.some((message) => message.type === 'control.cancel'));
+    const heldCall = daemon.received.find((message) => message.method === 'read');
+    expect(daemon.received.filter((message) => message.type === 'control.cancel')).toEqual([
+      { type: 'control.cancel', protocolVersion: PROTOCOL_VERSION, requestId: heldCall?.requestId },
+    ]);
   });
 });
 

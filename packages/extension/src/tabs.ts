@@ -1,5 +1,6 @@
 import { NO_TAB_MESSAGE, type TabInfo } from '@backseat-browser/protocol';
 
+import { assertStillWanted } from './cancel';
 import {
   blockedLoadCount,
   blockedLoadSince,
@@ -310,10 +311,12 @@ export async function describeSessionTab(session: StoredSession, tabId: number, 
   return await describeTab(session, tab, true, siteSetting);
 }
 
-export async function closeSessionTab(session: StoredSession, tabId: number): Promise<number> {
+export async function closeSessionTab(session: StoredSession, tabId: number, signal?: AbortSignal): Promise<number> {
   await resolveSessionTab(session, tabId);
   // The owner is working in this tab: closing it would take their work away.
   await assertNotOwnerUsing(tabId);
+  // Nobody waits for the close any more.
+  assertStillWanted(signal);
   await chrome.tabs.remove(tabId);
   return tabId;
 }
