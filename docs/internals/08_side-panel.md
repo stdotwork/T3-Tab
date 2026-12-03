@@ -56,8 +56,8 @@ and the toolbar button calls
 `chrome.sidePanel.setOptions({ tabId, path: 'sidepanel.html?tabId=<id>', enabled: true })` and `open` for that tab, so
 other tabs show no panel until the owner opens one there. The tab chip is always that tab. Each tab's panel keeps its
 draft, its project and the screen it was on in session storage, removed when the tab closes. Opened on a tab a thread
-holds, the panel shows that thread. Opened on any other tab it shows a new thread (`NewThread.tsx` lists no threads working
-elsewhere; the Threads screen does); a permission card for another tab says so and has a Go to tab button.
+holds, the panel shows that thread. Opened on any other tab it shows a new thread; threads working elsewhere are on
+the Threads screen, not listed there. A permission card for another tab says so and has a Go to tab button.
 
 ## The new-thread heading
 
