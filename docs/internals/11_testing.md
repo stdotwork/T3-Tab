@@ -56,8 +56,9 @@ extension's worker hands its socket to the daemon.
 behind the owner's tab, that its reply carries the page (drawn by script too) and is the baseline of the next `read`,
 that `read` and `goto` with a url open a tab in an empty session behind the same prompt and take `find`, that `read`
 with the address of a tab the session has reads that tab without loading it again and opens a new tab for any other
-address, leaving the first where it was, that a load's reply leaves out a page too long for it (a page of long text
-without reading it) and a page a redirect took to an unapproved origin and names a dialog the page opened, that every
+address, leaving the first where it was, that `tabs open`, `read` with a url and `goto` still open their tab in a
+normal window, and group it, while a popup window holds the focus, that a load's reply leaves out a page too long for
+it (a page of long text without reading it) and a page a redirect took to an unapproved origin and names a dialog the page opened, that every
 tool works on that hidden tab, that the session's group is created collapsed and a click, a scroll and a screenshot
 work in it while it stays collapsed, that a new tab leaves a group the owner expanded open and the owner's own groups
 as they were, redirects, `find` past a display cut, link addresses, key spellings, `goto`, `back`, `forward` and a
