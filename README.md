@@ -14,7 +14,6 @@
   <a href="./CONTRIBUTING.md">Contributing</a>
 </p>
 
-<!-- A short video will replace this image later. -->
 <p align="center">
   <img src="./.github/readme/demo-loop.webp" width="100%" alt="Claude Code asks in the Backseat Browser side panel before it clicks “Add to cart”; after Allow once, the item is added to the cart" />
 </p>
