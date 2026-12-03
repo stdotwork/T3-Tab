@@ -2,8 +2,12 @@
 
 ## Using Backseat Browser
 
-User guides are coming in the next PR. Until then, the [README](../README.md) says what Backseat Browser does and how
-to install it.
+- [Install](./user/install.md): the extension, the helper, connecting your agents, updating and removing it
+- [Permissions and tab sharing](./user/permissions.md): site settings, prompts, tab groups and T3 Code's Full access
+- [Privacy](./user/privacy.md): what an agent can see, what is redacted, and what is not covered
+- [The side panel](./user/side-panel.md): threads, T3 Code and direct runs, attachments, pick element, dictation, themes
+- [Tools reference](./user/tools.md): the five MCP tools
+- [Troubleshooting](./user/troubleshooting.md)
 
 ---
 

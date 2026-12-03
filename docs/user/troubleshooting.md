@@ -1,0 +1,66 @@
+# Troubleshooting
+
+The side panel's setup card, and **Settings → General → Connections → Helper**, show what the connection to the
+helper last ran into and what to do about it. The common cases:
+
+## The panel says the helper is missing
+
+Install the helper as [install](./install.md#2-install-the-helper) describes (the panel shows the test build's
+command; from a clone, `node packages/helper/dist/cli.js setup` does the same). The panel checks again every few
+seconds and needs no reload. If the shell says `npx` or `node` is not found, install Node.js 20 or newer from
+<https://nodejs.org>. The test command also needs `curl` and `tar`.
+
+## The helper is not registered, or registered for another extension
+
+Run `setup` again so it registers the helper for this browser. If the browser runs with its own
+`--user-data-dir`, pass that folder to `setup` (see [install](./install.md#a-browser-with-its-own-profile-folder)).
+If `setup` says it found no browser, name it with `--browser`.
+
+## The helper or the extension is behind
+
+The two must speak the same protocol version, and the panel says which one is older. If it is the helper, run
+`setup` again; no reload is needed. If it is the extension, update or reload it on the browser's extensions page.
+
+## After a rebuild, the panel closes or says it is still an old build
+
+The panel reloads the extension by itself once when its build differs from the extension's background worker. If it
+still says it is an old build, reload the extension on the extensions page.
+
+## An agent says no browser is connected
+
+Make sure the browser is open with the extension turned on; the browser starts the helper by itself. If the agent
+still says so, open the side panel to see the helper's state. If the message
+says the extension was refused, the helper and the extension are out of step: see above.
+
+## An agent says the earlier session ended
+
+The helper restarted, so the agent's tab group, approvals and shared tabs are gone. It can open tabs again, or you can
+share one from the panel.
+
+## A page cannot be read
+
+Browser pages (`chrome:` and the like), other extensions' pages, `view-source:` addresses and the Chrome Web Store are
+refused by every tool. The panel can still offer to share a Chrome Web Store tab, but an agent cannot use it.
+
+## "The browser upgraded the address to https and the https site did not answer"
+
+The browser tries `https` before it loads an `http` address, and the load fails when the site does not answer on
+`https` in time. The browser does this, not Backseat Browser. An extension that blocks requests gives the same error,
+because the browser reports both the same way.
+
+## A call waits, then fails
+
+A prompt was declined, or waited too long. An agent's call stops waiting after 30 seconds for a read, a screenshot,
+opening or moving a tab, or a script, and after 60 seconds for clicking and typing, when the card itself times out.
+A card for one of the first kinds stays up for 60 seconds, but an answer after the first 30 no longer reaches the
+agent: an **Allow once** then still opens the tab or runs the read, and the agent does not see the result. Answer
+sooner, or let the agent call again. The extension's toolbar badge shows how many prompts are waiting; a card for
+another tab has a **Go to tab** button.
+
+## Which version do I have?
+
+Run the helper's launcher with `--version` (on Linux, `~/.local/share/backseat-browser/backseat-browser --version`),
+or look at `install.json` in the [helper folder](./install.md#2-install-the-helper).
+
+Still stuck? [Open an issue](https://github.com/stdotwork/backseat-browser/issues/new/choose) with the browser, system,
+helper version and the panel's message. Do not post passwords or private page content.

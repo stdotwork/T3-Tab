@@ -1,0 +1,178 @@
+# Install Backseat Browser
+
+Backseat Browser has two parts: a browser extension, and a small helper program that connects the browser to your
+agents. The browser starts the helper by itself when it is needed. Everything installs for your user only; no
+administrator rights are needed.
+
+## Requirements
+
+- A Chromium-based browser: Chrome, Chromium, Brave, Edge or Vivaldi.
+- Node.js 20 or newer to run the helper. Building from a clone needs the exact versions pinned in `package.json`
+  (Node.js 26.13.1 and pnpm 12.21.0).
+- At least one agent: [Claude Code](https://claude.com/product/claude-code),
+  [Codex](https://developers.openai.com/codex/cli), [T3 Code](https://t3.codes), or any other MCP client (a program
+  that can use tools over MCP, the Model Context Protocol).
+
+Only Linux has been run. The macOS and Windows installs are written and unit-tested but have not been run on those
+systems, so expect problems there and please [report them](https://github.com/stdotwork/backseat-browser/issues).
+Connecting the side panel to T3 Code, and T3 Code's Full access, work on Linux only.
+
+## 1. Add the extension
+
+The extension is not in a browser store yet, so you build it from this repository, with Node.js 26.13.1 and pnpm
+12.21.0 (the versions in the root `package.json`). The build also makes the helper.
+
+```sh
+git clone https://github.com/stdotwork/backseat-browser
+cd backseat-browser
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+Open the browser's extensions page (`chrome://extensions`, or the same page in your browser), turn on Developer mode,
+choose **Load unpacked** and pick `packages/extension/.output/chrome-mv3`.
+
+A welcome tab opens. Its button copies the helper command and opens the side panel. Later you open the panel from the
+extension's toolbar button; the browser keeps it under the puzzle piece until you pin it.
+
+## 2. Install the helper
+
+From the same folder, after `pnpm build`:
+
+```sh
+node packages/helper/dist/cli.js setup
+```
+
+This runs the built helper's `setup`, which copies it into a folder of your own (below), so it keeps working wherever
+the clone is. The side panel finds it a few seconds after `setup` finishes, with no reload or browser restart.
+
+The side panel's setup card shows a different command, the test build's install script:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/stdotwork/backseat-browser/main/scripts/install-test-build.sh | sh
+```
+
+It downloads a packed helper from this repository's `helper-test-build` prerelease and runs the same `setup`. It
+needs `curl`, `tar` and a POSIX shell, so it does not work on Windows, and the helper it downloads may be older than
+your clone. Use the command above when you built from a clone. Once the package is on npm, both are replaced by:
+
+```sh
+npx backseat-browser@latest setup
+```
+
+`setup` copies the helper into a folder of your own and registers it with every supported browser it finds:
+
+| System | Helper folder | How the browser finds it |
+| --- | --- | --- |
+| Linux | `~/.local/share/backseat-browser` (`$XDG_DATA_HOME/backseat-browser` if set) | A manifest in `NativeMessagingHosts/` in each browser's profile folder |
+| macOS | `~/Library/Application Support/Backseat Browser` | The same, under `~/Library/Application Support/<browser>` |
+| Windows | `%LOCALAPPDATA%\Backseat Browser` | A key under `HKCU\Software\<browser>\NativeMessagingHosts` |
+
+Options for `setup` (to the test command, pass them as `| sh -s -- <options>`):
+
+| Option | What it does |
+| --- | --- |
+| `--browser <chromium\|chrome\|brave\|edge\|vivaldi>` | Register only this browser. Repeat for more. Use it when none is found. |
+| `--user-data-dir <folder>` | Also register the browser that uses this profile folder. Repeat for more. |
+| `--agents` | Also add Backseat Browser to Claude Code and Codex, when found. |
+| `--print` | Say what would be done and change nothing. |
+
+`setup` exits with status 1 when it registered no browser, and says which option to use.
+
+### A browser with its own profile folder
+
+A browser started with `--user-data-dir` reads the registration from that folder only. `setup` finds such browsers
+while they are running. For one that is not running, name its folder:
+
+```sh
+node packages/helper/dist/cli.js setup --user-data-dir ~/my-browser-profile
+```
+
+Browsers running headless, and profiles in a temporary folder, are treated as test browsers and skipped unless you
+name their folder this way.
+
+## 3. Connect your agents
+
+### Claude Code and Codex
+
+In the side panel, open **Settings → General → Connections** and press **Add** next to Claude Code or Codex, or
+pass `--agents` to `setup`. This adds a user-level MCP server named `backseat-browser` to that agent's own config
+(`~/.claude.json` for Claude Code; `~/.codex/config.toml` for Codex, or `$CODEX_HOME/config.toml` if that is set), so
+every session you start yourself gets the tools. Codex's entry sets a tool timeout of 330 seconds, because a call can
+wait for your answer to a prompt.
+
+You do not need this for threads you start from the side panel: those get the tools by themselves.
+
+### T3 Code
+
+When T3 Code is running on the same machine, the side panel connects to it and starts its threads in T3 Code (see
+[the side panel](./side-panel.md)). For threads you start in T3 Code itself, add Backseat Browser to T3 Code's MCP
+servers, as [T3 Code's docs](https://github.com/pingdotgg/t3code/blob/main/docs/user/tools.md) describe, with the
+command below.
+
+### Any other MCP client
+
+Add a server that the client starts as a local program (MCP calls this a "stdio" server, since it talks over standard
+input and output), running the helper's launcher with the argument `mcp`. On Linux:
+
+```json
+{
+  "mcpServers": {
+    "backseat-browser": {
+      "command": "/home/you/.local/share/backseat-browser/backseat-browser",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+On macOS the launcher is `backseat-browser` in the helper folder in the table above. On Windows the launcher is
+`backseat-browser.cmd`, but agent entries run Node directly: the command is the path of `node.exe` and the arguments
+are the installed `cli.js` (`%LOCALAPPDATA%\Backseat Browser\cli.js`, written out in full) and `mcp`.
+
+If your client has a tool timeout, set it above 310 seconds: that is how long Backseat Browser itself waits, including
+for your answer to a prompt. [Tools](./tools.md) lists what the agent gets.
+
+## Update
+
+Pull and rebuild the clone, reload the extension on the extensions page, and run `setup` again. If a helper of another
+version is running, `setup` stops it and the browser starts the new one. When the extension and the helper are out of
+step, the side panel says which one is behind: run the command for the helper, or reload or update the extension on
+the extensions page.
+
+To see which helper you have, run the launcher with `--version`, for example
+`~/.local/share/backseat-browser/backseat-browser --version` on Linux (`backseat-browser.cmd` on Windows), or look at
+`install.json` in the helper folder.
+
+## Uninstall
+
+Run the installed helper's launcher with `uninstall`, for example:
+
+```sh
+~/.local/share/backseat-browser/backseat-browser uninstall
+```
+
+On macOS the launcher is in `~/Library/Application Support/Backseat Browser`; on Windows it is
+`backseat-browser.cmd` in `%LOCALAPPDATA%\Backseat Browser`. Once the package is on npm,
+`npx backseat-browser@latest uninstall` does the same.
+
+This removes everything `setup` added: the browser registrations, the Claude Code and Codex entries, the helper folder
+and its saved state, and stops the background program. To remove only one agent's entry and keep the rest, add
+`--claude` or `--codex`, or run `claude mcp remove -s user backseat-browser` or `codex mcp remove backseat-browser`.
+
+Then remove the extension on the browser's extensions page.
+
+## What the extension asks for
+
+| Permission | What it is for |
+| --- | --- |
+| `debugger` | Reads the page's accessibility tree and sends clicks, keys and scrolls through the browser's debugging protocol. Every tool works on a page this way. |
+| `nativeMessaging` | Starts and talks to the helper. |
+| `sidePanel` | The side panel. |
+| `tabs` and `tabGroups` | Lists and opens tabs, and keeps each agent's tabs in its own tab group. |
+| `webNavigation` | Sees when a page loads, changes site or opens another tab, so approvals follow the site a tab is really on. |
+| `storage` | Keeps your site settings, theme and drafts. |
+| `scripting` and access to all sites | Only to clear another extension's frame (a password manager's autofill menu, say) from a page, because the browser drops the debugger from a tab that has one. It runs only while a tool call you approved is on that site. |
+
+Access to all sites does not let an agent read or act on a site. That still needs your approval, site by site; see
+[permissions](./permissions.md).

@@ -34,7 +34,7 @@ body:
       label: Agent
       description: Which agent used the tools (Claude Code, Codex, a T3 Code thread or another MCP client), with its version and the model if you know it.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: steps
     attributes:
