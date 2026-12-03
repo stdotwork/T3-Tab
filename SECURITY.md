@@ -29,8 +29,9 @@ running as the owner, which can already read the owner's home folder, browser pr
 report that needs a program running as the owner (for example one that reads `daemon.json` or edits the owner's
 configuration files) is outside this model.
 
-Some limits are known and written down: [AGENTS.md](AGENTS.md) lists what redaction does not cover and what the
-checks on T3 Code's connection do and do not prove. A report that only repeats one of those is not a new
+Some limits are known and written down: [Secrets and redaction](docs/internals/06_secrets-and-redaction.md#not-covered)
+lists what redaction does not cover, and [T3 Code](docs/internals/09_t3-code.md) says what the checks on T3 Code's
+connection do and do not prove. A report that only repeats one of those is not a new
 vulnerability, but tell us if you think a limit is wrong.
 
 ## Supported versions

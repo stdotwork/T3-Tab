@@ -1,7 +1,7 @@
 # Design decisions (v1)
 
 This document records the lasting design decisions, tradeoffs and scope boundaries for Backseat Browser v1.
-For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
+For current behaviour, module paths and commands, see the [docs index](./README.md).
 
 ## What Backseat Browser is and is not
 

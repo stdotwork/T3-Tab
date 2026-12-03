@@ -21,7 +21,7 @@ been run.
   or tabs you share from the panel.
 - **Redaction.** Password fields and other secret values are removed in the extension, before a page leaves the
   browser, and show as `value=<redacted>` with no length. What this does not cover is listed in
-  [AGENTS.md](AGENTS.md).
+  [Secrets and redaction](docs/internals/06_secrets-and-redaction.md#not-covered).
 - **Small token cost.** The tool definitions are about 630 estimated tokens in all (CI fails above the limit in
   [bench/budget.json](bench/budget.json)). In a benchmark of local tasks with a real model (Haiku 5.5, 5 repeats),
   Backseat Browser used 0.22x to 0.57x the tokens that Chrome DevTools MCP (default), Playwright MCP, agent-browser and
@@ -122,7 +122,7 @@ To check which helper you have, run `backseat-browser --version`, or look at `in
 
 ## Developing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the commands and checks, [AGENTS.md](AGENTS.md) for how everything
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the commands and checks, [the docs](docs/README.md) for how everything
 works, and [docs/decisions.md](docs/decisions.md) for why it is built this way. Report a security problem as
 [SECURITY.md](SECURITY.md) describes, not in a public issue.
 

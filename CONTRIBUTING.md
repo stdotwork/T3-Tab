@@ -1,8 +1,8 @@
 # Contributing
 
-Thanks for helping. This page is the short version. [AGENTS.md](AGENTS.md) describes how the code and the checks
-work in depth, and [docs/decisions.md](docs/decisions.md) records why Backseat Browser is built this way and what is out of
-scope.
+Thanks for helping. This page is the short version. [AGENTS.md](AGENTS.md) holds the rules for working in this repo,
+[the docs](docs/README.md) describe how the code and the checks work in depth, and
+[docs/decisions.md](docs/decisions.md) records why Backseat Browser is built this way and what is out of scope.
 
 ## Setup
 

@@ -1,0 +1,161 @@
+# Actions
+
+How `act` runs a batch of steps, waits for the page, and reports what changed, and how it copes with dialogs, hidden
+tabs and other extensions' frames. The checks that stop a batch on another origin are in
+[sessions and permissions](./07_sessions-and-permissions.md#checks-during-a-call); a `fill` the owner answers is in
+[secrets and redaction](./06_secrets-and-redaction.md#values-only-the-owner-enters).
+
+## Steps
+
+`act` takes its steps as flat objects, `{ "action": "fill", "ref": "e7", "text": "Ada" }`, with the fields `ref`,
+`text`, `key`, `dx`, `dy`, `ms` and `secret` (`packages/server/src/tool-schemas.ts`): the schema the agent reads is
+one object so the tool definition stays small, and `convertStep` there refuses a step that is missing a field its
+action needs, carries one it does not take, or is out of range, then turns the step into the nested form the extension
+runs (`ActStep` in `packages/protocol`).
+
+## A ref the session does not hold
+
+A batch with a ref the session does not hold runs nothing. When such a ref is not shaped like one (`ref: "State"`, a
+name in place of `e12`), the error says what refs look like and lists, for up to three such names, the elements of the
+tab as it is now whose name (unescaped) or line holds the name, case-insensitive, links written into text included, as
+`find` prints them with their refs: those named exactly so first, five a name, then how many more match in all, so the
+agent can send the batch again without a separate read (`unknownRefError` in `tools.ts`). When the page was replaced
+since the session's refs were made, it lists nothing and says to read the page, because the new page's refs start
+again from `e1` and an old ref sent again would name another element. That read is `page.read` with `ifReadable`,
+which reads only when no prompt is needed (an origin the session holds on the tab, or a site set to `read` or `allow`,
+from one read of the site's setting) and otherwise fails without asking anyone; Full access alone never gives it,
+since it lets a request through without recording the origin. The error then only says to read the page.
+
+## How steps run and settle
+
+`act` resolves refs to backend DOM node ids, runs its steps through Chrome DevTools Protocol input and DOM commands,
+and settles after a click, a key press, a scroll, a hover, a wait and the last step by waiting for network, DOM and
+layout activity to stay quiet.
+
+A `fill`, `type` or `select` between other steps does not settle on its own: the batch settles once before the next
+step of the kinds above. The settle ends after 150 ms of quiet, so a check the page runs within about 150 ms of the
+field change (a short debounce) is in before the click, and a longer one may not be: the agent adds a `wait` step,
+which the `act` description says. A field step settles at once when a document was replaced or a request began while
+it ran, and the stale-ref error then names that step.
+
+A `wait` for a time is itself a settle that lasts at least that long (`settlePage` with `minMs`): it watches the page
+all the while and ends once the time has passed and the page has been quiet for the last 150 ms, quiet that began
+during the wait included, so a change in the wait's last 150 ms keeps it going. The step just before such a wait does
+not settle on its own, and the checks it would have run after its settle (another origin, a replaced page) run after
+the wait instead. A `wait` for text keeps the settle before it.
+
+A navigation invalidates refs held from before it.
+
+## Inputs the browser draws
+
+An input the browser draws as its own control (`time`, `date`, `datetime-local`, `month`, `week`, `color`, `range`)
+takes no inserted text, so `fill`, and `type` into one (with its ref, or after a click on it has focused one of its
+parts), sets its value whole in the format its `value` uses (`19:30`, `2026-12-01`, `2026-12-01T19:30`, `2026-12`,
+`2026-W49`, `#ff8800`, `70`) through the input's own setter and sends `input` and `change` (`field-values.ts`). A
+value in another format, or one the browser empties (`25:00`), fails the step in one line that says the format, and
+leaves the field as it was. `read` prints such an input as one field with its value,
+`e14 inputtime "Delivery time" value="19:30"`, without the hour, day or year spinbuttons and the picker button the
+browser draws inside it (`VALUE_ONLY_CHILDREN` in `format.ts`).
+
+## `run_js`
+
+`run_js` evaluates an expression or async function body in the page for cases the structured tools do not cover.
+
+Where it may run is in [checks during a call](./07_sessions-and-permissions.md#checks-during-a-call).
+
+## What an `act` reply shows
+
+### Tabs the batch opened
+
+An `act` reply names the tabs its steps opened (`noteOpenedTab` in `packages/extension/src/opened-tabs.ts`, from
+`chrome.webNavigation.onCreatedNavigationTarget`, once the tab is adopted), each as a load's reply shows a tab: a tab
+that joined the session shows only its origin and `[needs approval]` until the session may read it without a prompt
+(its site set to `read` or `allow`, or, on the origin the batch was let through for and only there, Full access), and
+the first one it may read comes with its page under a load's rules: up to `LOAD_REPLY_MAX`, read again for Full
+access, redacted as any read. What Full access let through this way is listed in `autoAllowed`.
+
+The whole reply stays within the cap: the batch's own part is cut first to leave the opened tabs their room, and a
+failed step's line (its error held to 1,000 characters) counts in it. The reply waits up to 5 seconds in all for those
+tabs to commit and load (`describeOpenedTabs` in `requests.ts`), and a tab still on its blank page after a second is
+said to be loading. A tab the session does not hold (opened from a tab the owner shared, or not adopted in time) is
+only counted.
+
+The opened tab carries no approval and does not become the current tab. It joins its opener's tree of openers
+(`joinTree` in `opened-tabs.ts`, from `adoptPopupTab`), and the secret values of a tree's tabs are taken out of the
+title and address of all of them (see [title and address](./06_secrets-and-redaction.md#title-and-address)), so a GET
+form sent into it, or by name into a tab a link opened earlier, does not show its password there.
+
+### With `find`
+
+With `find`, a batch that went through replies with the matching lines only, as `read` with `find`, and sets no
+baseline; an empty `find` is none.
+
+### Values the batch set
+
+An `act` reply leaves out what the batch itself set: a changed line whose only change is the value a `fill`, a `type`
+with a ref or a `select` gave it (`packages/server/src/reader/echo.ts`) is settled against the earlier read, so it is
+not a change, and the reply names those refs on one line (`Set e7, e8, e10.`). A line the page changed in any other
+way, or to another value (a mask, a rejected option, an `invalid` flag), and any line it cannot match to the step,
+stays in the reply.
+
+## JavaScript dialogs
+
+A dialog pauses the page, so every command that reaches it would hang. `cdp.ts` tracks `Page.javascriptDialogOpening`
+and fails such commands at once with a notice naming the dialog. `act` answers it: `press Enter` accepts,
+`press Escape` dismisses (in any of the usual spellings), and a `type` step without a ref holds a prompt's text until
+Enter. A step that opens a dialog counts as done, so the same batch can answer it. Answers run one at a time per tab
+and are refused if another dialog replaced the one checked; the browser's command names no dialog, so a replacement in
+the instant before it lands cannot be caught. A dialog from a frame of another origin is named by origin only and can
+only be dismissed. `tabs open` attaches the debugger on `about:blank` before loading the page, because a dialog opened
+before the debugger attached cannot be answered through it; on a tab the owner already had open, the tool says to ask
+the owner to answer it.
+
+## Background tabs
+
+Chromium never acknowledges wheel input on a hidden page and holds mouse input for seconds, so an `act` batch on a
+hidden tab turns on `Emulation.setFocusEmulationEnabled` while its steps run and off afterwards. So do a screenshot
+and a load through `tabs`, because a hidden page gets no animation frames and would stay blank if it renders from
+script. A load holds the tab visible from before it starts until the page settles (at most 4 seconds), which goes on
+after its reply. The page sees itself as visible and focused for that long.
+
+### Clicks in a hidden tab
+
+Focus emulation does not make a hidden page draw, and a page dispatches a mouse move only with a frame, so the browser
+can take up to a second to answer a move there. A click therefore sends its press without waiting for the move's
+answer: the press is a discrete event, and the page dispatches the queued move before it (`clickAt` in `actions.ts`).
+The click still fails with the move's error when the move failed. A `hover`, which is a move alone, still waits. A
+click whose move opens a dialog (a `mouseover` handler's `alert`) has already sent its press, which the page gets once
+the dialog is answered; its release is not sent.
+
+### Scrolling a tab the owner cannot see
+
+A tab the owner cannot see (not the active tab of its window, or in a window that is minimised, `visibility.ts`; a
+window that is merely not in focus is still on screen) that has been in the background for a few seconds can ignore
+the mouse wheel and draw no frame. There a wheel scroll reads the scroll position of the page and of the elements
+under the pointer (`scroll.ts`, in Backseat Browser's own world) before and after, and the step fails with a reason
+when nothing moved although the page or one of them had room. The reading stops at a scroller that overflows on the
+wheel's axis and whose `overscroll-behavior` keeps the wheel, and treats a page with `overflow` hidden or clipped as
+having no room; a page at its end or one that does not scroll is not an error. In a tab the owner can see a scroll is
+never failed, because a page may take the wheel itself.
+
+### Screenshots of a tab the owner cannot see
+
+A screenshot of a tab the owner cannot see gives up after 4 seconds (a `CommandTimeoutError` for
+`Page.captureScreenshot`) and says the tab is in the background; a tab the owner can see keeps the browser's 15 second
+limit. The messages do not tell the agent to `tabs switch`, which moves the owner's view.
+
+### The settle probe
+
+The settle probe runs in an isolated world (`privateWorld` in `cdp.ts`), so its observer and counter are not on the
+page.
+
+## Other extensions' frames
+
+Chromium drops `chrome.debugger` from a tab, and refuses to attach, while any frame in it belongs to another
+extension, such as a password manager's autofill menu; blocking the frame's request does not prevent it.
+`clearForeignFrames` (`foreign-frames.ts`) points those frames at `about:blank`, including inside closed shadow roots,
+and the debugger attaches again. This is the only use of the `scripting` permission and `<all_urls>` host access, and
+it runs only while the tab is on the origin the running tool call was approved for. Refs stay valid after a reattach
+only when the main document's loader id is unchanged and `chrome.webNavigation` saw no top-frame commit in between.
+Input that was in flight when the debugger dropped is not sent again; only the reattach is retried, since the frame
+can drop the debugger again during the reattach.

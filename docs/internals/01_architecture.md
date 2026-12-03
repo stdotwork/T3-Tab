@@ -1,0 +1,83 @@
+# Architecture
+
+Backseat Browser runs as four programs on the owner's machine, plus the types they share. This page says what each
+does, how they find and trust each other, and how they are kept on the same version. Terms are in the
+[glossary](./00_glossary.md).
+
+## Parts
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Extension | `packages/extension` | The service worker reads and drives pages over `chrome.debugger`, keeps site settings, approvals and claim codes, and redacts secrets. The side panel starts and continues agent sessions. |
+| Native host | `backseat-browser native-host` | Started by the browser through native messaging. It passes the extension its token, and the browser starts the daemon through it. |
+| Daemon | `backseat-browser daemon` | Issues sessions, links MCP servers to the extension, builds the text of reads (`packages/server/src/reader`), and runs direct runs and `t3` commands. |
+| MCP server | `backseat-browser mcp` | The stdio server each agent starts. It serves the tools and starts the daemon when needed. |
+| Protocol | `packages/protocol` | The versioned types the extension and the background programs share. |
+
+The three server commands are one file, `dist/cli.js` from `packages/server`, which `packages/helper` bundles for
+users (see [installing the helper](./02_installing-the-helper.md)).
+
+## The daemon and its tokens
+
+`daemon` listens on `127.0.0.1:8765` by default. Set `BACKSEAT_BROWSER_PORT` or pass `--port <number>` to change the
+port. Its random token is stored in `$XDG_STATE_HOME/backseat-browser/daemon.json` with mode `0600`, falling back to
+`$HOME/.local/state/backseat-browser/daemon.json`. The extension has its own random token in `extension.json` in the
+same folder, also `0600`, which the native host passes to the extension. The daemon gives the extension role only to
+that token together with the extension's `Origin`, so an MCP client using the `daemon.json` token cannot connect as
+the extension. Any program running as the owner can read either file or run `backseat-browser native-host` to get the
+extension token. The native host is normally started by Chromium, not by hand.
+
+## The MCP server
+
+`backseat-browser mcp` serves the `tabs`, `read`, `screenshot`, `act` and `run_js` tools over stdio and starts the
+daemon when needed.
+
+Its `tools/list` (`listedTools` in `mcp.ts`) is made from the same shapes the calls are checked against
+(`tool-schemas.ts`), without the keywords those checks enforce anyway (`$schema`, lengths, ranges, item counts,
+`additionalProperties`) and without `read`'s `regex` and `depth` (`READ_UNLISTED`), which a call may still pass: every
+call is checked against the whole shape by the SDK in the MCP server and again in the daemon. What `tab` defaults to
+is said once, in `read`'s description. Claude Code sends these definitions on every model request, so their wording is
+measured with `pnpm bench:agent` before it changes.
+
+A tool call that finds no browser says so, and when the daemon refused the extension's last connection in the past
+minute for another protocol version, it names which side is older.
+
+How a session lives and ends is in [sessions and permissions](./07_sessions-and-permissions.md).
+
+## Keeping the service worker alive
+
+The extension sends a WebSocket ping every 20 seconds while the daemon is connected so Chrome does not stop its
+service worker.
+
+## Protocol versions
+
+The extension, native host and daemon must speak the same `PROTOCOL_VERSION`. On a mismatch the link closes with a
+reason that says which side is behind (`mismatchReason` in the protocol package): when the helper is, the panel shows
+the setup command (running it updates the helper, no reload); when the extension is, it points to the browser's
+extensions page.
+
+The panel shows the same states while the helper is missing; see
+[installing the helper](./02_installing-the-helper.md#finding-the-helper-while-the-browser-runs).
+
+## Panel and worker builds
+
+An unpacked extension's panel files are read from disk each time the panel opens, but its service worker keeps the
+code it started with until the extension is reloaded (the daemon link's 20-second ping keeps it alive), so after a
+rebuild a new panel can talk to an old worker.
+
+Both carry `BUILD_ID` (`src/build-id.ts`, set per build by `wxt.config.ts`; `BACKSEAT_BROWSER_BUILD_ID` fixes it). The
+panel asks the worker `panel.build` first (`checkWorkerBuild` in `lib/store.ts`). A different ID, or a worker too old
+to know the request (it answers `Invalid panel request`), makes the panel write `backseatbrowser.workerReload` (its
+build ID and the time) to `chrome.storage.local` and call `chrome.runtime.reload()`, which closes the panel; opening
+it again finds the new worker.
+
+The write comes first and a reload already tried for the same panel build in the last five minutes is not repeated, so
+it cannot loop: the panel then says the extension is still an old build and to reload it on the extensions page.
+
+A failed request (the worker restarting) is asked again later and reloads nothing.
+
+`e2e/checks-stale-worker.mjs` swaps the files under a running browser, covers a worker too old to answer and a reload
+that does not help, and renders each error. Headless Chromium cannot bring back a `--load-extension` extension after
+`chrome.runtime.reload()`, so there the panel's call is recorded and the browser is restarted on the same profile
+without its cached worker script; the real call was not exercised in headless Chromium, and whether a real side panel
+comes back by itself after it was not checked.
