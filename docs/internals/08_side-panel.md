@@ -142,6 +142,10 @@ the action's names use, its own quote marks turned into `'` and its bidirectiona
 
 More holds the other answers with what each grants: for a browser prompt the lasting choice and Manage sites, for T3
 its own (such as Always allow this session and Cancel), with T3's warning on an answer shown as T3 shows it.
+The menu opens above its button (below it when there is no room above), with its right edge on the button's right
+edge, then moves so that it stays 12 px (the panel's gutter) inside every edge of the panel; the button sits where the
+card's answers end, so on a narrow panel the menu is placed by its own 272 px width, not by the button. It is placed
+again when the panel is resized while it is open (`menuPlace` in `approval-model.ts`).
 
 A T3 approval draws only the answers T3 offers: with no `accept` there is no primary answer, with no `decline` no
 Decline; with no options at all it offers T3's own defaults. Unless T3 reports the request's `responseCapability` as

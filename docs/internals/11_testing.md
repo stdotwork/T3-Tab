@@ -174,6 +174,10 @@ It fails when:
 - one bar's icons, or the composer row's glyphs, are drawn at different sizes or stroke weights;
 - an approval card's ink is over 160 px tall or its three answers are not on one row of one-line 28 px buttons inside
   it;
+- an approval card's More menu, opened on each card of a T3 approval (at its work-log row and above the composer) and
+  of the three browser prompts, has any edge of its box outside the panel (the page's own width and height), is not
+  opaque, or is painted over; a card asking for a value has no More menu, and the check fails if one is drawn or if
+  a card that should have a menu opens none;
 - the setup card or the Connect row is not in the composer's column between the heading and the composer, cuts off any
   of its content, or is over 260 px tall (the Connect row: over 42 px or more than one line);
 - a failed automatic attempt leaves error text on the Connect row;
