@@ -77,6 +77,13 @@ export const SITE = {
   </form>
   <script>window.addClicks = 0; document.getElementById('add').addEventListener('click', () => { window.addClicks += 1; });</script>
 </body></html>`,
+  '/boxes': `<!doctype html>
+<html lang="en"><head><meta charset="UTF-8" /><title>Boxes</title></head>
+<body>
+  <header style="display: flex; gap: 28px"><b>Shop</b><a href="/" style="display: flex; gap: 8px">Cart <i style="display: inline-flex">0</i></a></header>
+  <div><b style="display: block">Lasts all week</b><span>★★★★★</span><p>I charge it on Sundays.</p></div>
+  <p>Total: $<span id="whole">1,284</span>.50, <span style="display: inline-block">in</span>line</p>
+</body></html>`,
   '/about': `<!doctype html>
 <html lang="en">
   <head><meta charset="UTF-8" /><title>About</title></head>

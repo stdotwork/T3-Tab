@@ -72,7 +72,9 @@ node loses its children, because the bullets the browser draws for a password ar
 length. A field that cannot be checked (the browser could not resolve it, or the batch failed) is redacted too, and
 its value is looked for like a secret's; a dialog that opens during the read stops the read instead. When the private
 world was destroyed by a navigation, it is made again and the batch asked once more. `slimAxNodes` keeps a node's
-value only for the roles the reader prints one for, so no other role's value leaves the extension.
+value only for the roles the reader prints one for, so no other role's value leaves the extension. The layout snapshot a
+read takes to join text ([joining text](./03_reading-pages.md#joining-text)) holds every field's value too; only the ids
+of the elements laid out as boxes are kept from it.
 
 A standalone script making the calls of the first version of this check in headless Chromium (median of 5 alternating
 runs, Chromium 159, Node 26.12) took 12 ms instead of 9 ms for 30 fields, 80 ms instead of 58 ms for 260, and 0.76 s

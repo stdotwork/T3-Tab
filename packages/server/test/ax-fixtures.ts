@@ -1,6 +1,6 @@
 import type { AxNode, PageReadResult } from '@backseat-browser/protocol';
 
-type Extra = Partial<Pick<AxNode, 'value' | 'props' | 'ignored' | 'backendId'>>;
+type Extra = Partial<Pick<AxNode, 'value' | 'props' | 'ignored' | 'backendId' | 'box'>>;
 
 /** Builds one accessibility node; the backend id is the numeric id unless given. */
 export function ax(id: number, role: string, name = '', children: number[] = [], extra: Extra = {}): AxNode {

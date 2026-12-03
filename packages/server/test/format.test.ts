@@ -296,6 +296,61 @@ describe('tree to text', () => {
     expect(read(pair)).toEqual(['"BoldItalic"']);
   });
 
+  it('puts a space between text and a box of its own beside it, in a node that holds text, and none beside inline elements', () => {
+    // Shapes as Chromium builds them; `box` is what the extension marks from the element's layout.
+    const read = (nodes: AxNode[]): string[] => renderTree(nodes, new RefTable(), { all: false });
+    // <a style="display:flex">Cart <i style="display:inline-flex">0</i></a>: the link's name says it already.
+    const cart = [
+      ax(1, 'RootWebArea', '', [2]),
+      ax(2, 'link', 'Cart 0', [3, 4]),
+      ax(3, 'StaticText', 'Cart'),
+      ax(4, 'generic', '', [5], { ignored: true, box: true }),
+      ax(5, 'StaticText', '0'),
+    ];
+    expect(read(cart)).toEqual(['e1 link "Cart 0"']);
+    // <div><b style="display:block">Title</b><span>★★★★★</span><p>Body</p></div>
+    const review = [
+      ax(1, 'RootWebArea', '', [2]),
+      ax(2, 'generic', '', [3, 5, 6], { ignored: true, box: true }),
+      ax(3, 'generic', '', [4], { box: true }),
+      ax(4, 'StaticText', 'Lasts all week on my commute'),
+      ax(5, 'StaticText', '★★★★★'),
+      ax(6, 'paragraph', '', [7], { box: true }),
+      ax(7, 'StaticText', 'I charge it on Sundays.'),
+    ];
+    expect(read(review)).toEqual(['"Lasts all week on my commute ★★★★★"', '"I charge it on Sundays."']);
+    // <div>before<b style="display:block">Title</b>after</div>, as one line of text the parent holds.
+    const between = [
+      ax(1, 'RootWebArea', '', [2]),
+      ax(2, 'paragraph', '', [3, 4, 5]),
+      ax(3, 'StaticText', 'before'),
+      ax(4, 'generic', '', [6], { box: true }),
+      ax(5, 'StaticText', 'after'),
+      ax(6, 'StaticText', 'Title'),
+    ];
+    expect(read(between)).toEqual(['"before Title after"']);
+    // A box inside a node that is printed as one line: <div>Name<div>Value</div></div> under a named region.
+    const region = [
+      ax(1, 'RootWebArea', '', [2]),
+      ax(2, 'region', 'Spec', [3]),
+      ax(3, 'generic', '', [4, 5], { box: true }),
+      ax(4, 'StaticText', 'Name'),
+      ax(5, 'generic', '', [6], { box: true }),
+      ax(6, 'StaticText', 'Value'),
+    ];
+    expect(read(region)).toEqual(['e1 region "Spec"', '  "Name Value"']);
+    // Inline elements, a generic span (an id) and an inline block, still run on: $<span id="x">1,284</span>.50.
+    const inline = [
+      ax(1, 'RootWebArea', '', [2]),
+      ax(2, 'paragraph', '', [3, 4, 5], { box: true }),
+      ax(3, 'StaticText', '$'),
+      ax(4, 'generic', '', [6]),
+      ax(5, 'StaticText', '.50'),
+      ax(6, 'StaticText', '1,284'),
+    ];
+    expect(read(inline)).toEqual(['"$1,284.50"']);
+  });
+
   it('does not repeat the value of an editable combobox as its text, and keeps a select\'s options', () => {
     const nodes = [
       ax(1, 'RootWebArea', '', [2, 4]),

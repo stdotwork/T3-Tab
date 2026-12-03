@@ -1,6 +1,6 @@
 import type { PageReadResult } from '@backseat-browser/protocol';
 
-import { restrictToOriginFrames, slimAxNodes, type FrameInfo, type FramePolicy } from './ax';
+import { boxElements, restrictToOriginFrames, slimAxNodes, type FrameInfo, type FramePolicy } from './ax';
 import { CommandTimeoutError, DialogOpenError, documentEpoch, ensureAttached, forgetPrivateWorld, privateWorld, sendCommand, setRecoveryOrigin } from './cdp';
 import { redactPasswordValues, type FieldAnswer } from './password';
 import { knownSecrets, promoteAddressSecrets, rememberSecrets, scrubReported } from './secret-text';
@@ -35,6 +35,7 @@ export async function readTab(tabId: number, expectedOrigin: string, currentTab:
     throw new Error(`The page moved from ${expectedOrigin} to ${frames.mainOrigin ?? 'an unknown origin'} while reading; approve the new origin first.`);
   }
   const tree = await sendCommand<{ nodes?: unknown }>(tabId, 'Accessibility.getFullAXTree');
+  const boxes = await layoutBoxes(tabId);
   const withFrames = await addSameOriginFrames(tabId, tree.nodes, frames, expectedOrigin);
   const after = await currentTab();
   assertOrigin(after, expectedOrigin);
@@ -56,6 +57,7 @@ export async function readTab(tabId: number, expectedOrigin: string, currentTab:
       remembered: knownSecrets(tabId),
       onSecrets: (needles) => rememberSecrets(tabId, needles),
     }),
+    boxes,
   );
   // The title and address come from the browser, not the tree: a form that sends the password in the address puts it there.
   return {
@@ -65,6 +67,20 @@ export async function readTab(tabId: number, expectedOrigin: string, currentTab:
     epoch,
     nodes,
   };
+}
+
+/**
+ * The DOM nodes of the page's elements laid out as boxes of their own, from one snapshot of their computed `display` (its
+ * same-origin frames' too); none when the browser cannot say, and the reader then joins text as the tree alone shows it.
+ * Only node ids leave this function.
+ */
+async function layoutBoxes(tabId: number): Promise<Set<number>> {
+  try {
+    return boxElements(await sendCommand(tabId, 'DOMSnapshot.captureSnapshot', { computedStyles: ['display'] }));
+  } catch (error) {
+    if (error instanceof DialogOpenError) throw error;
+    return new Set();
+  }
 }
 
 function assertOrigin(tab: chrome.tabs.Tab, expectedOrigin: string): void {

@@ -112,6 +112,12 @@ export interface AxNode {
   children: string[];
   /** Stable for the life of one document; the key of a ref. */
   backendId?: number;
+  /**
+   * The element is laid out as a box of its own (its computed `display` is block-level: a block, a flex or grid item, a
+   * float, a table part), so its text never runs on from the text beside it. Inline elements, inline blocks included,
+   * have none.
+   */
+  box?: true;
 }
 
 export interface PageReadResult {

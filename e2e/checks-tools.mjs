@@ -33,6 +33,14 @@ export async function checkBrowserTools({ mcpClient, page, siteUrl }) {
   show('tabs open', opened);
   assert(/^Opened tab \d+ \[current\]: About — /.test(text(opened)) && text(opened).includes('# About'), `tabs open: ${text(opened)}`);
   const aboutId = Number(/^Opened tab (\d+)/.exec(text(opened))?.[1]);
+  // Text joins as the page lays it out: boxes side by side (a block, flex items) apart by a space, inline text run on.
+  const boxes = await call(mcpClient, 'tabs', { action: 'open', url: `${siteUrl}/boxes` });
+  show('tabs open (boxes)', boxes);
+  for (const expected of ['link "Cart 0"', '"Lasts all week ★★★★★"', '"Total: $1,284.50, inline"']) {
+    assert(text(boxes).split('\n').some((line) => line.endsWith(expected)), `read does not join ${expected} as laid out:\n${text(boxes)}`);
+  }
+  assert(!/^\s*"Cart ?0"$/m.test(text(boxes)), `read repeats the cart link's name as text:\n${text(boxes)}`);
+  await call(mcpClient, 'tabs', { action: 'close', tab: Number(/^Opened tab (\d+)/.exec(text(boxes))?.[1]) });
   const refusedOpen = await call(mcpClient, 'tabs', { action: 'open', url: 'chrome://settings' });
   assert(refusedOpen.isError === true && /restricted/.test(text(refusedOpen)), `tabs open chrome://: ${text(refusedOpen)}`);
   const switched = await call(mcpClient, 'tabs', { action: 'switch', tab: frontId });
