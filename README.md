@@ -16,10 +16,7 @@
 
 <!-- A short video will replace this image later. -->
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./.github/readme/hero-dark.webp" />
-    <img src="./.github/readme/hero-light.webp" width="100%" alt="A shop page in the browser, with the Backseat Browser side panel asking whether Claude Code may click “Add to cart”" />
-  </picture>
+  <img src="./.github/readme/demo-loop.webp" width="100%" alt="Claude Code asks in the Backseat Browser side panel before it clicks “Add to cart”; after Allow once, the item is added to the cart" />
 </p>
 
 Backseat Browser is a Chromium extension that gives coding agents your signed-in browser as tools: they can read
