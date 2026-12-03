@@ -23,7 +23,7 @@ afterEach(async () => {
 
 describe('background daemon', () => {
   it('writes a private token and protects the health endpoint', async () => {
-    directory = await mkdtemp(join(tmpdir(), 't3-tab-daemon-test-'));
+    directory = await mkdtemp(join(tmpdir(), 'backseat-browser-daemon-test-'));
     daemon = await startDaemon({ port: 0, stateDir: directory });
 
     const statePath = join(directory, 'daemon.json');

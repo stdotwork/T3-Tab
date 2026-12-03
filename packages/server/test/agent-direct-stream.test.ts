@@ -71,7 +71,7 @@ describe('claude -p --include-partial-messages', () => {
   it('names a tool without its server prefix and shortens its arguments to one line', () => {
     const line = JSON.stringify({
       type: 'assistant',
-      message: { id: 'm3', content: [{ type: 'tool_use', id: 't1', name: 'mcp__t3-tab__read', input: { tab: 4, find: 'x'.repeat(500) } }] },
+      message: { id: 'm3', content: [{ type: 'tool_use', id: 't1', name: 'mcp__backseat-browser__read', input: { tab: 4, find: 'x'.repeat(500) } }] },
     });
     const [part] = parseClaudeLine(line, newClaudeState()).parts ?? [];
     expect(part).toMatchObject({ op: 'tool', id: 't1', name: 'read', status: 'running' });
@@ -106,14 +106,14 @@ describe('codex exec --json items', () => {
   });
 
   it('follows an MCP tool call from started to completed, and to failed', () => {
-    expect(part('{"type":"item.started","item":{"id":"i2","type":"mcp_tool_call","server":"t3-tab","tool":"read","arguments":{"tab":1},"status":"in_progress"}}')).toEqual({
+    expect(part('{"type":"item.started","item":{"id":"i2","type":"mcp_tool_call","server":"backseat-browser","tool":"read","arguments":{"tab":1},"status":"in_progress"}}')).toEqual({
       op: 'tool', id: 'i2', name: 'read', summary: '{"tab":1}', status: 'running',
     });
     expect(
-      part('{"type":"item.completed","item":{"id":"i2","type":"mcp_tool_call","server":"t3-tab","tool":"read","arguments":{"tab":1},"result":{"content":[{"type":"text","text":"page"}]},"status":"completed"}}'),
+      part('{"type":"item.completed","item":{"id":"i2","type":"mcp_tool_call","server":"backseat-browser","tool":"read","arguments":{"tab":1},"result":{"content":[{"type":"text","text":"page"}]},"status":"completed"}}'),
     ).toMatchObject({ op: 'tool', id: 'i2', output: 'page', status: 'done' });
     expect(
-      part('{"type":"item.completed","item":{"id":"i3","type":"mcp_tool_call","server":"t3-tab","tool":"act","arguments":{},"error":{"message":"denied"},"status":"failed"}}'),
+      part('{"type":"item.completed","item":{"id":"i3","type":"mcp_tool_call","server":"backseat-browser","tool":"act","arguments":{},"error":{"message":"denied"},"status":"failed"}}'),
     ).toEqual({ op: 'tool', id: 'i3', name: 'act', output: 'denied', status: 'failed' });
   });
 

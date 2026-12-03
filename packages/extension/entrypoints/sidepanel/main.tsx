@@ -11,12 +11,12 @@ import { loadAppearance } from './lib/theme';
 
 // The end-to-end run draws prompts, the site list and the helper's state from state it supplies.
 if (headlessRender) {
-  (globalThis as typeof globalThis & { __t3tabRenderPanelState?: typeof applyHeadlessState }).__t3tabRenderPanelState = applyHeadlessState;
+  (globalThis as typeof globalThis & { __backseatBrowserRenderPanelState?: typeof applyHeadlessState }).__backseatBrowserRenderPanelState = applyHeadlessState;
 }
 
 // The harness that carries the panel's requests, or draws the panel from state it supplies, can also hand the panel's
 // T3 client threads and answer a thread's request the way T3's own app would.
-if (window.__t3tabPanelBridge !== undefined || headlessRender) (globalThis as typeof globalThis & { __t3tabT3?: typeof t3 }).__t3tabT3 = t3;
+if (window.__backseatBrowserPanelBridge !== undefined || headlessRender) (globalThis as typeof globalThis & { __backseatBrowserT3?: typeof t3 }).__backseatBrowserT3 = t3;
 
 guardPanelDrops();
 

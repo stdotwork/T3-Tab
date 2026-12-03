@@ -20,9 +20,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('gives up on the page\'s secret values within two seconds, making T3-Tab\'s world on a new document included', async () => {
+it('gives up on the page\'s secret values within two seconds, making Backseat Browser\'s world on a new document included', async () => {
   const tab = browser.addTab({ id: 41, url: 'http://a.test/form' });
-  // The browser never answers the command that makes T3-Tab's world.
+  // The browser never answers the command that makes Backseat Browser's world.
   browser.beforeCommand = async (_tabId, method) => {
     if (method === 'Page.createIsolatedWorld') await new Promise<never>(() => undefined);
   };

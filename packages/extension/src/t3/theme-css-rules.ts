@@ -1,5 +1,5 @@
 // Copied from T3 Code (https://github.com/pingdotgg/t3code), packages/shared/src/themeCss.ts, revision fb23f12f1f.
-// MIT License, Copyright (c) 2026 T3 Tools Inc. Changed for T3-Tab: see THIRD_PARTY_NOTICES.md.
+// MIT License, Copyright (c) 2026 T3 Tools Inc. Changed for Backseat Browser: see THIRD_PARTY_NOTICES.md.
 import { THEME_COLOR_ROLES } from "./theme-palettes";
 
 const FETCHES_BY_STRING = /image-set\(|\bsrc\(/i;

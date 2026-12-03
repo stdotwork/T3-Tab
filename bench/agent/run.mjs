@@ -4,12 +4,12 @@
 //
 //   pnpm bench:agent                                  every tool, every local task, Haiku 5.5, 5 repeats, plus a no-tool baseline
 //   pnpm bench:agent --sites real                     the same on the frozen held-out public-site tasks (real-tasks.mjs)
-//   pnpm bench:agent --tools t3tab,dt-slim --tasks form,login --repeats 1
+//   pnpm bench:agent --tools backseatbrowser,dt-slim --tasks form,login --repeats 1
 //   pnpm bench:agent --model claude-sonnet-5-5 --repeats 1 --label sonnet --tasks login,wizard,table
 //   options: --sites local|real --concurrency N (default 2, the most browsers at once) --out DIR --label NAME --max-turns N
 //            --timeout-min N --fresh --report-only
 //
-// Needs `pnpm build` first (T3-Tab's extension and daemon) and a model route in the environment
+// Needs `pnpm build` first (Backseat Browser's extension and daemon) and a model route in the environment
 // (ANTHROPIC_BASE_URL and ANTHROPIC_AUTH_TOKEN, or CLAUDE_CODE_OAUTH_TOKEN). Runs already in <out>/<label>/runs.jsonl are not repeated.
 import { appendFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -94,7 +94,7 @@ async function attemptJob({ tool, task }, worker, id, attempt) {
     XDG_DATA_HOME: join(dir, '.local', 'share'),
     XDG_STATE_HOME: join(dir, '.local', 'state'),
     XDG_CACHE_HOME: join(dir, '.cache'),
-    T3TAB_AGENT_RUN: dir,
+    BACKSEAT_BROWSER_AGENT_RUN: dir,
   };
   let site;
   let session;
@@ -102,7 +102,7 @@ async function attemptJob({ tool, task }, worker, id, attempt) {
   try {
     site = await startTaskSite();
     session = await tool.start({ dir, env, site: site.url, run, origins: real ? task.origins : [site.url] });
-    if (session.mcp !== undefined && session.mcp.env.T3TAB_AGENT_RUN === undefined) session.mcp.env.T3TAB_AGENT_RUN = dir;
+    if (session.mcp !== undefined && session.mcp.env.BACKSEAT_BROWSER_AGENT_RUN === undefined) session.mcp.env.BACKSEAT_BROWSER_AGENT_RUN = dir;
     const prompt = PROMPT(task.goal(site.url), session.hint, real);
     const transcriptFile = join(outDir, 'transcripts', `${id}.jsonl`);
     const result = await runClaude({
@@ -156,7 +156,7 @@ async function attemptJob({ tool, task }, worker, id, attempt) {
 
 /** Kills every process that carries this run's marker in its environment: tool servers, their daemons, browsers. */
 async function killMarked(mark) {
-  const needle = `T3TAB_AGENT_RUN=${mark}\0`;
+  const needle = `BACKSEAT_BROWSER_AGENT_RUN=${mark}\0`;
   for (let pass = 0; pass < 3; pass += 1) {
     let found = 0;
     for (const entry of await readdir('/proc').catch(() => [])) {

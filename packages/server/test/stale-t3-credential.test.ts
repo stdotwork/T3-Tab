@@ -18,7 +18,7 @@ afterEach(async () => {
 });
 
 async function temporary(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 't3-tab-stale-credential-'));
+  const directory = await mkdtemp(join(tmpdir(), 'backseat-browser-stale-credential-'));
   directories.push(directory);
   return directory;
 }
@@ -26,7 +26,7 @@ async function temporary(): Promise<string> {
 const CREDENTIAL = 't3-credential.json';
 const LEFTOVER = 't3-credential.json.0123456789abcdef.tmp';
 
-/** What an older T3-Tab left behind, next to files and folders that are not its own. */
+/** What an older Backseat Browser left behind, next to files and folders that are not its own. */
 async function seeded(): Promise<{ stateDir: string; outside: string }> {
   const stateDir = await temporary();
   const outside = join(await temporary(), 'outside');

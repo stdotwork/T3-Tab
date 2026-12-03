@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        T3-Tab does not run its own agent or model, and keeps its tool set small on purpose. docs/decisions.md lists
+        Backseat Browser does not run its own agent or model, and keeps its tool set small on purpose. docs/decisions.md lists
         what is out of scope.
   - type: textarea
     id: problem
@@ -17,7 +17,7 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: What would you like T3-Tab to do?
+      label: What would you like Backseat Browser to do?
     validations:
       required: true
   - type: textarea

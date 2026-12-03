@@ -16,19 +16,19 @@ const bundle = await rolldown({
   platform: 'node',
   logLevel: 'warn',
   resolve: {
-    alias: { '@t3-tab/protocol': join(here, '..', 'protocol', 'src', 'index.ts') },
+    alias: { '@backseat-browser/protocol': join(here, '..', 'protocol', 'src', 'index.ts') },
     extensionAlias: { '.js': ['.ts', '.js'] },
   },
-  transform: { target: 'node20', define: { __T3_TAB_VERSION__: JSON.stringify(version) } },
+  transform: { target: 'node20', define: { __BACKSEAT_BROWSER_VERSION__: JSON.stringify(version) } },
 });
 await mkdir(dirname(out), { recursive: true });
 await bundle.write({
   file: out,
   format: 'esm',
   // Some dependencies are CommonJS and call require().
-  banner: "import { createRequire as __t3tabCreateRequire } from 'node:module';\nconst require = __t3tabCreateRequire(import.meta.url);",
+  banner: "import { createRequire as __backseatBrowserCreateRequire } from 'node:module';\nconst require = __backseatBrowserCreateRequire(import.meta.url);",
   minify: false,
   sourcemap: false,
 });
 await chmod(out, 0o755);
-console.log(`t3-tab ${version}: wrote ${out}`);
+console.log(`backseat-browser ${version}: wrote ${out}`);

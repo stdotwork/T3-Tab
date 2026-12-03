@@ -1,4 +1,4 @@
-import type { AxNode } from '@t3-tab/protocol';
+import type { AxNode } from '@backseat-browser/protocol';
 
 /** Longest name kept for one node. The reader cuts what it prints; `find` searches all of this. */
 const MAX_NAME = 8_000;

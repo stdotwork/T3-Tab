@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 
-import { EXTENSION_ORIGIN, PROTOCOL_VERSION, type ToolSession } from '@t3-tab/protocol';
+import { EXTENSION_ORIGIN, PROTOCOL_VERSION, type ToolSession } from '@backseat-browser/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 
@@ -27,7 +27,7 @@ afterEach(async () => {
 });
 
 async function start(): Promise<DaemonHandle> {
-  directory = await mkdtemp(join(tmpdir(), 't3-tab-daemon-claim-'));
+  directory = await mkdtemp(join(tmpdir(), 'backseat-browser-daemon-claim-'));
   const agents = new Agents({ env: { PATH: '' }, server: { command: 'node', args: [] } });
   daemon = await startDaemon({ port: 0, stateDir: directory, agents });
   return daemon;
@@ -247,7 +247,7 @@ describe('claim failures', () => {
   });
 
   it('drops a code the browser refused, and warns in the conversation it belongs to', async () => {
-    directory = await mkdtemp(join(tmpdir(), 't3-tab-daemon-claim-'));
+    directory = await mkdtemp(join(tmpdir(), 'backseat-browser-daemon-claim-'));
     const bin = join(directory, 'bin');
     await mkdir(bin);
     await writeFile(join(bin, 'claude'), '#!/bin/sh\n');
@@ -281,7 +281,7 @@ describe('claim failures', () => {
 
 describe('a claim file the MCP server could not read', () => {
   async function withHeldRun(): Promise<{ agents: Agents; id: string; file: string }> {
-    directory = await mkdtemp(join(tmpdir(), 't3-tab-daemon-claim-'));
+    directory = await mkdtemp(join(tmpdir(), 'backseat-browser-daemon-claim-'));
     const bin = join(directory, 'bin');
     await mkdir(bin);
     await writeFile(join(bin, 'claude'), '#!/bin/sh\n');
@@ -289,7 +289,7 @@ describe('a claim file the MCP server could not read', () => {
     let file = '';
     const held = (_command: string, args: string[]): ChildProcess => {
       const config = JSON.parse(args[args.indexOf('--mcp-config') + 1] as string) as { mcpServers: Record<string, { args: string[] }> };
-      file = config.mcpServers['t3-tab']?.args.at(-1) as string;
+      file = config.mcpServers['backseat-browser']?.args.at(-1) as string;
       const child = new EventEmitter() as EventEmitter & Record<string, unknown>;
       child.stdin = new Writable({ write: (_chunk, _encoding, callback) => callback() });
       child.stdout = new PassThrough();
@@ -332,7 +332,7 @@ describe('a claim file the MCP server could not read', () => {
 
 describe('simultaneous first tool calls', () => {
   it('redeems the code once and warns about nothing', async () => {
-    directory = await mkdtemp(join(tmpdir(), 't3-tab-daemon-claim-'));
+    directory = await mkdtemp(join(tmpdir(), 'backseat-browser-daemon-claim-'));
     const agents = new Agents({ env: { PATH: '' }, server: { command: 'node', args: [] } });
     const failures: string[] = [];
     agents.claimFailed = (_code, reason) => void failures.push(reason);
@@ -402,7 +402,7 @@ describe('protocol version mismatch', () => {
     const call = async (): Promise<Record<string, unknown>> => await tool(socket, session);
     expect(await call()).toMatchObject({
       ok: false,
-      error: 'No browser is connected: the T3-Tab extension tried and was refused. The T3-Tab helper is older than the extension. Ask the owner to update T3-Tab.',
+      error: 'No browser is connected: the Backseat Browser extension tried and was refused. The Backseat Browser helper is older than the extension. Ask the owner to update Backseat Browser.',
     });
 
     const accepted = await open(handle, EXTENSION_ORIGIN);
@@ -410,6 +410,6 @@ describe('protocol version mismatch', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     accepted.close();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(await call()).toMatchObject({ ok: false, error: 'No browser is connected. Open the browser with the T3-Tab extension.' });
+    expect(await call()).toMatchObject({ ok: false, error: 'No browser is connected. Open the browser with the Backseat Browser extension.' });
   });
 });

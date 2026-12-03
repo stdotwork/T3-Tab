@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { EXTENSION_ORIGIN } from '@t3-tab/protocol';
+import { EXTENSION_ORIGIN } from '@backseat-browser/protocol';
 
 import { connectionRole, isExtensionOrigin, isLoopbackHostHeader, tokensMatch } from '../src/security.js';
 
@@ -36,7 +36,7 @@ describe('link security checks', () => {
     }
   });
 
-  it('accepts only the T3-Tab extension origin', () => {
+  it('accepts only the Backseat Browser extension origin', () => {
     expect(isExtensionOrigin(EXTENSION_ORIGIN)).toBe(true);
     expect(isExtensionOrigin('chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')).toBe(false);
     expect(isExtensionOrigin(`${EXTENSION_ORIGIN}/`)).toBe(false);

@@ -9,7 +9,7 @@ import {
   type BrowserTabCountMessage,
   type NativeDaemonRequest,
   type NativeResponse,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 import { defineBackground } from 'wxt/utils/define-background';
 
 import { initCdp } from '../src/cdp';
@@ -148,7 +148,7 @@ export default defineBackground(() => {
   // Open panels ask again at once when a pick starts, ends or is captured.
   initElementPick(() => void Promise.resolve(chrome.runtime.sendMessage({ type: 'panel.changed' })).catch(() => undefined));
   // The headless harness cannot open a real side panel; it calls the same panel function from the worker.
-  (globalThis as typeof globalThis & { __t3tabHandlePanelRequest?: typeof handlePanelRequest }).__t3tabHandlePanelRequest =
+  (globalThis as typeof globalThis & { __backseatBrowserHandlePanelRequest?: typeof handlePanelRequest }).__backseatBrowserHandlePanelRequest =
     handlePanelRequest;
   void keepPanelOnItsTab().catch(() => undefined);
   chrome.action.onClicked.addListener((tab) => {

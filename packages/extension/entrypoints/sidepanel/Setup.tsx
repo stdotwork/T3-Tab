@@ -65,7 +65,7 @@ export interface HelperNote {
 export function helperNote(live: LiveState): HelperNote {
   const { helper } = live;
   if (live.build === 'stuck') {
-    return { text: 'This extension is still an old build and could not reload itself. Reload T3-Tab on your browser’s extensions page.', short: 'the extension is an old build', command: false };
+    return { text: 'This extension is still an old build and could not reload itself. Reload Backseat Browser on your browser’s extensions page.', short: 'the extension is an old build', command: false };
   }
   if (live.build === 'reloading') return { text: 'Updating the extension', short: 'updating the extension', command: false, waiting: true };
   if (helper.connected) return { text: 'Running', short: '', command: false };
@@ -76,7 +76,7 @@ export function helperNote(live: LiveState): HelperNote {
     case 'pending':
       return { text: 'Connecting to the helper', short: 'connecting', command: false, waiting: true };
     case 'extension-outdated':
-      return { text: 'This extension is older than the helper. Reload T3-Tab on your browser’s extensions page, or update it.', short: 'the extension is out of date', command: false, ...(detail === undefined ? {} : { detail }) };
+      return { text: 'This extension is older than the helper. Reload Backseat Browser on your browser’s extensions page, or update it.', short: 'the extension is out of date', command: false, ...(detail === undefined ? {} : { detail }) };
     case 'helper-outdated':
       return { text: 'The helper on this machine is older than this extension. Run this to update it:', short: 'the helper is out of date', command: true, ...(detail === undefined ? {} : { detail }) };
     case 'blocked':
@@ -106,7 +106,7 @@ export function HelperStep({ live, icon = true }: { live: LiveState; icon?: bool
           </span>
         ) : null}
         <span className="setup-text">
-          <strong>T3-Tab helper</strong>
+          <strong>Backseat Browser helper</strong>
           <small>{note.text}</small>
           {note.detail === undefined ? null : <small className="helper-detail">The browser said: {note.detail}</small>}
         </span>
@@ -219,11 +219,11 @@ export function SetupCard({ live }: { live: LiveState }): ReactNode {
   useFreshSetup();
   const note = helperNote(live);
   return (
-    <section className="setup-card" aria-label="T3-Tab helper" data-setup-card>
+    <section className="setup-card" aria-label="Backseat Browser helper" data-setup-card>
       <Plug size={14} className="setup-card-icon" aria-hidden="true" />
       <div className="setup-card-main">
         <div className="setup-card-head">
-          <strong>T3-Tab helper</strong>
+          <strong>Backseat Browser helper</strong>
           {note.waiting === true ? <Spinner /> : null}
         </div>
         <p className="setup-card-text">{note.text}</p>

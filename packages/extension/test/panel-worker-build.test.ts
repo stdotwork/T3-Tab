@@ -33,7 +33,7 @@ describe('the panel and the service worker being different builds', () => {
     const store = await load();
     await store.checkWorkerBuild();
     expect(reload).not.toHaveBeenCalled();
-    expect(api.removeStored).toHaveBeenCalledWith('t3tab.workerReload');
+    expect(api.removeStored).toHaveBeenCalledWith('backseatbrowser.workerReload');
     expect(store.useLive().build).toBe('current');
   });
 
@@ -42,7 +42,7 @@ describe('the panel and the service worker being different builds', () => {
     api.readStored.mockResolvedValue(undefined);
     const store = await load();
     await store.checkWorkerBuild();
-    expect(api.writeStored).toHaveBeenCalledWith('t3tab.workerReload', { buildId: 'build-b', at: expect.any(Number) });
+    expect(api.writeStored).toHaveBeenCalledWith('backseatbrowser.workerReload', { buildId: 'build-b', at: expect.any(Number) });
     expect(reload).toHaveBeenCalledTimes(1);
     expect(api.writeStored.mock.invocationCallOrder[0]).toBeLessThan(reload.mock.invocationCallOrder[0] as number);
     expect(store.useLive().build).toBe('reloading');

@@ -1,4 +1,4 @@
-import type { T3VoiceStatus } from '@t3-tab/protocol';
+import type { T3VoiceStatus } from '@backseat-browser/protocol';
 import { Loader2, Mic, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 

@@ -1,4 +1,4 @@
-import type { AxNode, PageReadResult } from '@t3-tab/protocol';
+import type { AxNode, PageReadResult } from '@backseat-browser/protocol';
 
 type Extra = Partial<Pick<AxNode, 'value' | 'props' | 'ignored' | 'backendId'>>;
 

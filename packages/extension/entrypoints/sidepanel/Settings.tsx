@@ -451,8 +451,8 @@ function FreshSetup(): ReactNode {
 
 function Connections({ live, state, startOpen }: { live: LiveState; state: T3State; startOpen: boolean }): ReactNode {
   const [open, setOpen] = useState(startOpen);
-  // Each agent's own command: `t3-tab uninstall` also removes the helper, which the panel needs.
-  const registered = (live.setup?.agents ?? []).filter((agent) => agent.registered).map((agent) => (agent.id === 'claude' ? 'claude mcp remove -s user t3-tab' : 'codex mcp remove t3-tab'));
+  // Each agent's own command: `backseat-browser uninstall` also removes the helper, which the panel needs.
+  const registered = (live.setup?.agents ?? []).filter((agent) => agent.registered).map((agent) => (agent.id === 'claude' ? 'claude mcp remove -s user backseat-browser' : 'codex mcp remove backseat-browser'));
   const summary = `${live.helper.connected ? 'Helper connected' : 'Helper not connected'} · ${state.status === 'ready' ? 'T3 Code connected' : 'T3 Code not connected'}`;
   return (
     <section className="disclosure">

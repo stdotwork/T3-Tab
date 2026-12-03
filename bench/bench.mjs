@@ -93,7 +93,7 @@ async function measure() {
     await installNativeHost(home);
     browserContext = await launchBrowser(home);
     const { serviceWorker } = await extensionWorker(browserContext);
-    mcp = (await connectMcp(home, 't3-tab-bench')).client;
+    mcp = (await connectMcp(home, 'backseat-browser-bench')).client;
     await waitForBrowser(home);
     // Allow the bench site so no prompt waits on a person: the replies measured are the tools' own.
     await setSite(serviceWorker, siteUrl, 'allow');

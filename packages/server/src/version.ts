@@ -5,9 +5,9 @@ import { currentHost, helperLayout, mcpCommand, type Host } from './helper-layou
 import type { McpCommand } from './install-config.js';
 
 /** Replaced by the bundler with the packed helper's version; undefined in an unbundled build from a checkout. */
-declare const __T3_TAB_VERSION__: string | undefined;
+declare const __BACKSEAT_BROWSER_VERSION__: string | undefined;
 
-export const HELPER_VERSION: string | undefined = typeof __T3_TAB_VERSION__ === 'undefined' ? undefined : __T3_TAB_VERSION__;
+export const HELPER_VERSION: string | undefined = typeof __BACKSEAT_BROWSER_VERSION__ === 'undefined' ? undefined : __BACKSEAT_BROWSER_VERSION__;
 
 /** The file running now: the bundle in a packed helper, `dist/cli.js` in a checkout. */
 export function runningCliPath(): string {

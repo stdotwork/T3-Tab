@@ -1,18 +1,18 @@
 #!/bin/sh
-# Installs the T3-Tab helper from the test build published as a GitHub prerelease. It stands in for
-# `npx t3-tab@latest setup` until the package is on npm: it downloads the packed helper (the same file `npm pack`
+# Installs the Backseat Browser helper from the test build published as a GitHub prerelease. It stands in for
+# `npx backseat-browser@latest setup` until the package is on npm: it downloads the packed helper (the same file `npm pack`
 # makes) and runs its `setup`, which copies the helper into your own folder. Works from any folder.
 #
-#   curl -fsSL https://raw.githubusercontent.com/stdotwork/T3-Tab/main/scripts/install-test-build.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/stdotwork/backseat-browser/main/scripts/install-test-build.sh | sh
 #
 # Extra arguments go to `setup`:  ... | sh -s -- --agents
-# T3_TAB_HELPER_URL replaces the download address (any address curl can read, such as file:///path/to/helper.tgz).
+# BACKSEAT_BROWSER_HELPER_URL replaces the download address (any address curl can read, such as file:///path/to/helper.tgz).
 set -eu
 
-URL="${T3_TAB_HELPER_URL:-https://github.com/stdotwork/T3-Tab/releases/download/helper-test-build/t3-tab-helper.tgz}"
+URL="${BACKSEAT_BROWSER_HELPER_URL:-https://github.com/stdotwork/backseat-browser/releases/download/helper-test-build/backseat-browser-helper.tgz}"
 
 fail() {
-  echo "t3-tab: $1" >&2
+  echo "backseat-browser: $1" >&2
   exit 1
 }
 

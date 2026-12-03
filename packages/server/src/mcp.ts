@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import type { ToolContent, ToolMethod } from '@t3-tab/protocol';
+import type { ToolContent, ToolMethod } from '@backseat-browser/protocol';
 import type { ZodRawShape } from 'zod';
 
 import { claimFileNotice, takeClaimFile } from './agents/claim-file.js';
@@ -43,7 +43,7 @@ export function listedTools(): Array<{ name: string; description: string; inputS
 
 /** Said once, in the first reply after a new session replaced one that ended. */
 export const SESSION_RESTARTED_NOTICE =
-  'T3-Tab: your earlier browser session ended (the background program restarted or the connection dropped). This is a new session: its tabs and approvals are gone, so open tabs again or ask the owner to share one.';
+  'Backseat Browser: your earlier browser session ended (the background program restarted or the connection dropped). This is a new session: its tabs and approvals are gone, so open tabs again or ask the owner to share one.';
 
 export async function runMcpServer(options: { claimFile?: string } = {}): Promise<void> {
   // A direct run from the side panel names a private file with its claim code; it is read once and deleted.
@@ -70,7 +70,7 @@ export function createMcpServer(
   control: Pick<DaemonSession, 'callTool' | 'takeReconnected' | 'answerPrompt' | 'onEvent' | 'setClientName' | 'register'>,
   takeNotice: () => ToolContent[],
 ): McpServer {
-  const server = new McpServer({ name: 't3-tab', version: '0.1.0' });
+  const server = new McpServer({ name: 'backseat-browser', version: '0.1.0' });
   const browserTool = browserToolHandler(control, takeNotice);
   // The SDK checks each call against the whole shape, `read`'s unlisted parameters included; the list is lean.
   for (const tool of TOOLS) server.registerTool(tool.name, { description: tool.description, inputSchema: tool.shape }, browserTool(tool.name));

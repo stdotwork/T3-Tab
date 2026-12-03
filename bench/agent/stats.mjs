@@ -1,6 +1,6 @@
 // The numbers the agent benchmark is judged on. A run's raw tokens include everything Claude Code sends whatever the
 // browser tool is (its system prompt and the task), so each run is also measured net of a no-tool baseline, and tools are
-// compared by the geometric mean over tasks of per-task ratios against T3-Tab, with a bootstrap interval.
+// compared by the geometric mean over tasks of per-task ratios against Backseat Browser, with a bootstrap interval.
 //
 // The baseline's number is the input of its first request (system prompt plus task), not its whole run's tokens: with no
 // tools the model improvises, Claude Code continues it after the output cap, and a baseline run makes several requests.

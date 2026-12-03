@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ActStep, PageActionResult } from '@t3-tab/protocol';
+import type { ActStep, PageActionResult } from '@backseat-browser/protocol';
 
 import { actOnPage } from '../src/actions';
 import { documentEpoch, ensureAttached, initCdp } from '../src/cdp';

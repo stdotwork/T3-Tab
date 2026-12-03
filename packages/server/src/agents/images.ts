@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { AgentImage } from '@t3-tab/protocol';
+import type { AgentImage } from '@backseat-browser/protocol';
 
 /** The image types Claude and Codex both take. */
 export const DIRECT_IMAGE_TYPES: Readonly<Record<string, string>> = {

@@ -1,15 +1,15 @@
 export const PROTOCOL_VERSION = 7 as const;
 /** Shown when the extension and the background program speak different protocol versions. It is also a WebSocket close reason, so at most 123 bytes. */
-export const PROTOCOL_MISMATCH = 'The T3-Tab extension and helper are different versions.';
+export const PROTOCOL_MISMATCH = 'The Backseat Browser extension and helper are different versions.';
 /** The close reason and error text that say which side is behind. Each fits a WebSocket close reason. */
-export const HELPER_OUTDATED = 'The T3-Tab helper is older than the extension.';
-export const EXTENSION_OUTDATED = 'The T3-Tab extension is older than the helper.';
+export const HELPER_OUTDATED = 'The Backseat Browser helper is older than the extension.';
+export const EXTENSION_OUTDATED = 'The Backseat Browser extension is older than the helper.';
 /** What a side that speaks `PROTOCOL_VERSION` says about a peer that spoke `theirs`. */
 export function mismatchReason(theirs: number): string {
   return theirs > PROTOCOL_VERSION ? HELPER_OUTDATED : EXTENSION_OUTDATED;
 }
 export const DEFAULT_DAEMON_PORT = 8765;
-export const NATIVE_HOST_NAME = 'com.t3tab.native';
+export const NATIVE_HOST_NAME = 'com.backseatbrowser.native';
 /**
  * The extension's ID. The manifest `key` (`EXTENSION_KEY` in the extension) fixes it, so an unpacked build gets the
  * same ID on every machine.
@@ -251,7 +251,7 @@ export interface LoadOptions {
 
 /** What a tool that needs a tab says when the session has none. */
 export const NO_TAB_MESSAGE =
-  'No tab in this session. read or tabs open with a url opens one, or ask the owner to share one from the T3-Tab panel.';
+  'No tab in this session. read or tabs open with a url opens one, or ask the owner to share one from the Backseat Browser panel.';
 
 /** What act, run_js and a load that moves a tab say while the owner marked that tab as theirs in the side panel. */
 export function ownerUsingMessage(tabId: number): string {
@@ -422,18 +422,18 @@ export interface AgentsStatus {
 
 export type SetupAgent = 'claude' | 'codex';
 
-/** What the panel's setup steps show: which agents are installed and wired to T3-Tab, and whether T3 Code is around. */
+/** What the panel's setup steps show: which agents are installed and wired to Backseat Browser, and whether T3 Code is around. */
 export interface SetupStatus {
   agents: Array<{
     id: SetupAgent;
     /** The agent's command was found on this computer. */
     found: boolean;
-    /** The `t3-tab` MCP entry is in that agent's user config. */
+    /** The `backseat-browser` MCP entry is in that agent's user config. */
     registered: boolean;
   }>;
   t3: {
     state: T3State;
-    /** T3 Code's address, such as `http://127.0.0.1:3773`, when it is running and the address is one T3-Tab can use. */
+    /** T3 Code's address, such as `http://127.0.0.1:3773`, when it is running and the address is one Backseat Browser can use. */
     origin?: string;
   };
 }
@@ -469,17 +469,17 @@ export interface T3SessionParams {
   dpop: string;
 }
 
-/** The label T3-Tab's panel gives T3 for its pairing and for the session it opens, so a sign-out finds exactly those. */
-export const T3_PANEL_CLIENT_LABEL = 'T3-Tab panel';
+/** The label Backseat Browser's panel gives T3 for its pairing and for the session it opens, so a sign-out finds exactly those. */
+export const T3_PANEL_CLIENT_LABEL = 'Backseat Browser panel';
 
-const CLAIM_NOTE_MARK = '\n\n[T3-Tab] ';
+const CLAIM_NOTE_MARK = '\n\n[Backseat Browser] ';
 
 /**
  * The line added to a T3 thread's first message. A T3 thread's agent starts its MCP servers from its own
  * config, so nothing but the message can tell its session which tabs the owner picked.
  */
 export function claimNote(code: string): string {
-  return `${CLAIM_NOTE_MARK}The owner shared browser tabs with this thread. Before other browser tools, call the t3-tab \`tabs\` tool with {"claim": "${code}"}.`;
+  return `${CLAIM_NOTE_MARK}The owner shared browser tabs with this thread. Before other browser tools, call the backseat-browser \`tabs\` tool with {"claim": "${code}"}.`;
 }
 
 /** The message as the owner wrote it, without the claim note. */
@@ -513,9 +513,9 @@ export interface DaemonMethods {
   'agents.list': { params: Record<string, never>; result: { conversations: AgentConversation[] } };
   'agents.start': { params: AgentStartParams; result: { conversation: AgentConversation } };
   'agents.send': { params: { id: string; message: string; claim?: string; images?: AgentImage[] }; result: { conversation: AgentConversation } };
-  /** Which agents are installed and wired to T3-Tab, and whether T3 Code is running. */
+  /** Which agents are installed and wired to Backseat Browser, and whether T3 Code is running. */
   'setup.status': { params: { refresh?: boolean }; result: SetupStatus };
-  /** Registers T3-Tab's MCP server in one agent's user config, as `t3-tab install --claude|--codex` does. */
+  /** Registers Backseat Browser's MCP server in one agent's user config, as `backseat-browser install --claude|--codex` does. */
   'setup.addAgent': { params: { agent: SetupAgent }; result: SetupStatus };
   /** Mints a pairing credential and exchanges it with the panel's proof on a connection checked to be T3's. */
   't3.pair': { params: { origin: string; dpop: string }; result: T3Pairing };

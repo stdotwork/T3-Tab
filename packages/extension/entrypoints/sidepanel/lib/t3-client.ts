@@ -1,5 +1,5 @@
 /** The panel's live connection to T3 Code: providers, projects, the thread list and the threads being watched. */
-import type { T3VoiceStatus } from '@t3-tab/protocol';
+import type { T3VoiceStatus } from '@backseat-browser/protocol';
 
 import { errorText } from './api';
 import { t3Kind, type DraftAttachment } from './attachments';

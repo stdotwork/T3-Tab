@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { DEFAULT_DAEMON_PORT } from '@t3-tab/protocol';
+import { DEFAULT_DAEMON_PORT } from '@backseat-browser/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { startDaemon, type DaemonHandle } from '../src/daemon.js';
@@ -41,7 +41,7 @@ describe('daemon port', () => {
   it('starts on a free loopback port when the default port is taken, and records that port', async () => {
     // Fails before the test starts if something else already holds the default port on this machine.
     await holdPort(DEFAULT_DAEMON_PORT);
-    directory = await mkdtemp(join(tmpdir(), 't3-tab-daemon-port-'));
+    directory = await mkdtemp(join(tmpdir(), 'backseat-browser-daemon-port-'));
 
     daemon = await startDaemon({ stateDir: directory });
 
@@ -57,7 +57,7 @@ describe('daemon port', () => {
 
   it('fails with an error that names the port when an explicitly requested port is taken', async () => {
     const taken = await holdPort(0);
-    directory = await mkdtemp(join(tmpdir(), 't3-tab-daemon-port-'));
+    directory = await mkdtemp(join(tmpdir(), 'backseat-browser-daemon-port-'));
 
     await expect(startDaemon({ port: taken, stateDir: directory })).rejects.toThrow(
       `Port ${taken} on 127.0.0.1 is already in use`,

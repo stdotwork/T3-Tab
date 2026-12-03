@@ -30,7 +30,7 @@ describe('claim note', () => {
   });
 
   it('leaves a message without a note alone', () => {
-    expect(withoutClaimNote('plain\n\n[T3-Tab] something else')).toBe('plain\n\n[T3-Tab] something else');
+    expect(withoutClaimNote('plain\n\n[Backseat Browser] something else')).toBe('plain\n\n[Backseat Browser] something else');
   });
 });
 
@@ -126,16 +126,16 @@ describe('parseT3Show', () => {
 });
 
 describe('claudeArgs', () => {
-  it('starts only the t3-tab server with the claim file and state folder', () => {
+  it('starts only the backseat-browser server with the claim file and state folder', () => {
     const args = claudeArgs({ server, claimFile: '/run/claim', env: { XDG_STATE_HOME: '/state' } });
-    expect(args).toEqual(expect.arrayContaining(['-p', '--strict-mcp-config', '--allowedTools', 'mcp__t3-tab']));
+    expect(args).toEqual(expect.arrayContaining(['-p', '--strict-mcp-config', '--allowedTools', 'mcp__backseat-browser']));
     expect(args).not.toContain('--model');
     expect(args).not.toContain('--resume');
     const config = JSON.parse(args[args.indexOf('--mcp-config') + 1] as string) as {
       mcpServers: Record<string, { command: string; args: string[]; env: Record<string, string> }>;
     };
-    expect(Object.keys(config.mcpServers)).toEqual(['t3-tab']);
-    expect(config.mcpServers['t3-tab']).toMatchObject({
+    expect(Object.keys(config.mcpServers)).toEqual(['backseat-browser']);
+    expect(config.mcpServers['backseat-browser']).toMatchObject({
       command: server.command,
       args: [...server.args, '--claim-file', '/run/claim'],
       env: { XDG_STATE_HOME: '/state' },
@@ -148,7 +148,7 @@ describe('claudeArgs', () => {
       const config = JSON.parse(args[args.indexOf('--mcp-config') + 1] as string) as {
         mcpServers: Record<string, { env: Record<string, string> }>;
       };
-      expect(config.mcpServers['t3-tab']?.env).toEqual({});
+      expect(config.mcpServers['backseat-browser']?.env).toEqual({});
     }
   });
 
@@ -165,9 +165,9 @@ describe('codexArgs', () => {
     expect(args.slice(0, 3)).toEqual(['exec', '--json', '--skip-git-repo-check']);
     expect(args.at(-1)).toBe('-');
     expect(args).toContain('sandbox_mode="read-only"');
-    expect(args).toContain('mcp_servers.t3-tab.command="/usr/bin/node"');
-    expect(args).toContain('mcp_servers.t3-tab.args=["/x/cli.js", "mcp", "--claim-file", "/run/claim"]');
-    expect(args).toContain('mcp_servers.t3-tab.env={ XDG_STATE_HOME = "/state" }');
+    expect(args).toContain('mcp_servers.backseat-browser.command="/usr/bin/node"');
+    expect(args).toContain('mcp_servers.backseat-browser.args=["/x/cli.js", "mcp", "--claim-file", "/run/claim"]');
+    expect(args).toContain('mcp_servers.backseat-browser.env={ XDG_STATE_HOME = "/state" }');
     expect(args).not.toContain('-m');
     expect(args).not.toContain('resume');
     for (const [index, value] of args.entries()) if (value.includes('=')) expect(args[index - 1]).toBe('-c');
@@ -188,11 +188,11 @@ describe('codexArgs', () => {
     });
     const settings = args.filter((_, index) => args[index - 1] === '-c');
     const parsed = parseToml(settings.join('\n')) as {
-      mcp_servers: { 't3-tab': { command: string; args: string[]; env: Record<string, string> } };
+      mcp_servers: { 'backseat-browser': { command: string; args: string[]; env: Record<string, string> } };
     };
-    expect(parsed.mcp_servers['t3-tab'].command).toBe('/bin/node\u007fx');
-    expect(parsed.mcp_servers['t3-tab'].args).toEqual(['/x\u007fy/cli.js', 'mcp', '--claim-file', '/run/claim\u007fz']);
-    expect(parsed.mcp_servers['t3-tab'].env).toEqual({ XDG_STATE_HOME: '/state\u007fdir' });
+    expect(parsed.mcp_servers['backseat-browser'].command).toBe('/bin/node\u007fx');
+    expect(parsed.mcp_servers['backseat-browser'].args).toEqual(['/x\u007fy/cli.js', 'mcp', '--claim-file', '/run/claim\u007fz']);
+    expect(parsed.mcp_servers['backseat-browser'].env).toEqual({ XDG_STATE_HOME: '/state\u007fdir' });
   });
 });
 
@@ -238,7 +238,7 @@ describe('parseCodexLine', () => {
 describe('direct run isolation', () => {
   const claimFile = '/state/claims/run-x/claim';
 
-  it('limits Claude Code to the T3-Tab server, with no settings, hooks or built-in tools', () => {
+  it('limits Claude Code to the Backseat Browser server, with no settings, hooks or built-in tools', () => {
     const args = claudeArgs({ server, claimFile, env: {} });
     const config = args[args.indexOf('--mcp-config') + 1] as string;
     expect(args).toEqual([
@@ -256,18 +256,18 @@ describe('direct run isolation', () => {
       '--tools',
       '',
       '--allowedTools',
-      'mcp__t3-tab',
+      'mcp__backseat-browser',
       '--permission-mode',
       'dontAsk',
       '--disable-slash-commands',
     ]);
     const parsed = JSON.parse(config) as { mcpServers: Record<string, { args: string[]; env: Record<string, string> }> };
-    expect(Object.keys(parsed.mcpServers)).toEqual(['t3-tab']);
-    expect(parsed.mcpServers['t3-tab']?.args).toEqual(['/x/cli.js', 'mcp', '--claim-file', claimFile]);
-    expect(parsed.mcpServers['t3-tab']?.env).toEqual({});
+    expect(Object.keys(parsed.mcpServers)).toEqual(['backseat-browser']);
+    expect(parsed.mcpServers['backseat-browser']?.args).toEqual(['/x/cli.js', 'mcp', '--claim-file', claimFile]);
+    expect(parsed.mcpServers['backseat-browser']?.env).toEqual({});
   });
 
-  it('limits Codex to the T3-Tab server, ignoring user config and turning off shell, apps, plugins and hooks', () => {
+  it('limits Codex to the Backseat Browser server, ignoring user config and turning off shell, apps, plugins and hooks', () => {
     const args = codexArgs({ server, claimFile, env: { XDG_STATE_HOME: '/state' } });
     const disabled = [
       'shell_tool',
@@ -304,30 +304,30 @@ describe('direct run isolation', () => {
       '-c',
       'web_search="disabled"',
       '-c',
-      'mcp_servers.t3-tab.command="/usr/bin/node"',
+      'mcp_servers.backseat-browser.command="/usr/bin/node"',
       '-c',
-      `mcp_servers.t3-tab.args=["/x/cli.js", "mcp", "--claim-file", "${claimFile}"]`,
+      `mcp_servers.backseat-browser.args=["/x/cli.js", "mcp", "--claim-file", "${claimFile}"]`,
       '-c',
-      'mcp_servers.t3-tab.env={ XDG_STATE_HOME = "/state" }',
+      'mcp_servers.backseat-browser.env={ XDG_STATE_HOME = "/state" }',
       '-c',
-      'mcp_servers.t3-tab.env_vars=[]',
+      'mcp_servers.backseat-browser.env_vars=[]',
       '-c',
-      'mcp_servers.t3-tab.enabled=true',
+      'mcp_servers.backseat-browser.enabled=true',
       '-c',
-      'mcp_servers.t3-tab.enabled_tools=["tabs", "read", "screenshot", "act", "run_js"]',
+      'mcp_servers.backseat-browser.enabled_tools=["tabs", "read", "screenshot", "act", "run_js"]',
       '-c',
-      'mcp_servers.t3-tab.disabled_tools=[]',
+      'mcp_servers.backseat-browser.disabled_tools=[]',
       '-c',
-      'mcp_servers.t3-tab.default_tools_approval_mode="approve"',
+      'mcp_servers.backseat-browser.default_tools_approval_mode="approve"',
       '-c',
-      'mcp_servers.t3-tab.tool_timeout_sec=330',
+      'mcp_servers.backseat-browser.tool_timeout_sec=330',
       '-',
     ]);
   });
 
-  it('gives a Codex tool call longer than the 310 seconds T3-Tab itself waits', () => {
+  it('gives a Codex tool call longer than the 310 seconds Backseat Browser itself waits', () => {
     const args = codexArgs({ server, env: {} });
-    const setting = args.find((value) => value.startsWith('mcp_servers.t3-tab.tool_timeout_sec='));
+    const setting = args.find((value) => value.startsWith('mcp_servers.backseat-browser.tool_timeout_sec='));
     expect(Number(setting?.split('=')[1])).toBeGreaterThan(310);
   });
 
@@ -342,7 +342,7 @@ describe('direct run isolation', () => {
   it('puts no claim code on the command line', () => {
     for (const args of [claudeArgs({ server, claimFile, env: {} }), codexArgs({ server, claimFile, env: {} })]) {
       expect(args.join(' ')).not.toContain(CODE);
-      expect(args.join(' ')).not.toContain('T3_TAB_CLAIM');
+      expect(args.join(' ')).not.toContain('BACKSEAT_BROWSER_CLAIM');
     }
   });
 });

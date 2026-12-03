@@ -1,4 +1,4 @@
-import { actStepsText, cleanActSummary, type PromptNotice } from '@t3-tab/protocol';
+import { actStepsText, cleanActSummary, type PromptNotice } from '@backseat-browser/protocol';
 
 const MAX_TITLE_CHARS = 80;
 
@@ -29,7 +29,7 @@ export function elicitationMessage(prompt: PromptNotice): string {
   // An act names what it does (`click “Add to cart” on`), from the steps the server described, never the agent's text.
   const steps = prompt.tool === 'act' ? cleanActSummary(prompt.steps) : undefined;
   const action = steps === undefined || steps.length === 0 ? ACTIONS[prompt.tool] : `${actStepsText(steps, 'ask')} on`;
-  return `Allow T3-Tab to ${action} ${target}${where}? Allow covers this one request only.`;
+  return `Allow Backseat Browser to ${action} ${target}${where}? Allow covers this one request only.`;
 }
 
 /**

@@ -1,5 +1,5 @@
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import type { ControlEvent, ElicitedDecision, PromptNotice } from '@t3-tab/protocol';
+import type { ControlEvent, ElicitedDecision, PromptNotice } from '@backseat-browser/protocol';
 
 import { elicitationMessage, supportsFormElicitation } from './prompt-message.js';
 

@@ -1,10 +1,10 @@
-import { claimNote, withoutClaimNote, type AgentMessage, type AgentStatus, type AgentVia, type T3State } from '@t3-tab/protocol';
+import { claimNote, withoutClaimNote, type AgentMessage, type AgentStatus, type AgentVia, type T3State } from '@backseat-browser/protocol';
 
 import { TOOL_TIMEOUT_MS } from '../client.js';
 import { tomlString } from '../toml.js';
 import { tomlValue, type CodexProvider } from './codex-provider.js';
 
-const MCP_SERVER_NAME = 't3-tab';
+const MCP_SERVER_NAME = 'backseat-browser';
 
 export interface McpServerCommand {
   command: string;
@@ -138,7 +138,7 @@ export interface DirectRunOptions {
 }
 
 /**
- * `claude -p` reading the message from stdin, limited to the T3-Tab server: no user, project or local settings or
+ * `claude -p` reading the message from stdin, limited to the Backseat Browser server: no user, project or local settings or
  * hooks (`--restricted`, `--setting-sources ""`), no other MCP server (`--strict-mcp-config`), no built-in tools
  * (`--tools ""`), no custom commands, and anything not allowed is denied instead of prompting (`dontAsk`).
  */
@@ -204,16 +204,16 @@ const CODEX_DISABLED_FEATURES = [
   'memories',
   'standalone_web_search',
 ];
-const T3_TAB_TOOLS = ['tabs', 'read', 'screenshot', 'act', 'run_js'];
-// Longer than T3-Tab's own wait, so its error arrives first. Codex's default is 60 seconds.
+const BACKSEAT_BROWSER_TOOLS = ['tabs', 'read', 'screenshot', 'act', 'run_js'];
+// Longer than Backseat Browser's own wait, so its error arrives first. Codex's default is 60 seconds.
 const CODEX_TOOL_TIMEOUT_SEC = Math.ceil(TOOL_TIMEOUT_MS / 1_000) + 20;
 
 /**
- * `codex exec --json` (or `exec resume`) reading the message from stdin, limited to the T3-Tab server.
+ * `codex exec --json` (or `exec resume`) reading the message from stdin, limited to the Backseat Browser server.
  * `--ignore-user-config` drops `$CODEX_HOME/config.toml` but keeps the login there, and leaves a project's
  * `.codex/config.toml` untrusted, so it is not applied either. Every field of the server entry that could
  * change what it does is set here, so an entry in a system-level config cannot redirect or narrow it.
- * T3-Tab's tools are pre-approved: with approval `never`, Codex would otherwise refuse them. An owner's custom
+ * Backseat Browser's tools are pre-approved: with approval `never`, Codex would otherwise refuse them. An owner's custom
  * model provider is added back on its own (`codex-provider.ts`), with its credentials kept off this command line.
  */
 export function codexArgs(options: DirectRunOptions): string[] {
@@ -230,7 +230,7 @@ export function codexArgs(options: DirectRunOptions): string[] {
     `${server}.env={ ${env} }`,
     `${server}.env_vars=[]`,
     `${server}.enabled=true`,
-    `${server}.enabled_tools=[${T3_TAB_TOOLS.map(tomlString).join(', ')}]`,
+    `${server}.enabled_tools=[${BACKSEAT_BROWSER_TOOLS.map(tomlString).join(', ')}]`,
     `${server}.disabled_tools=[]`,
     `${server}.default_tools_approval_mode="approve"`,
     `${server}.tool_timeout_sec=${CODEX_TOOL_TIMEOUT_SEC}`,
@@ -306,7 +306,7 @@ function resultText(content: unknown): string {
     .join('\n');
 }
 
-/** `mcp__t3-tab__read` is shown as `read`. */
+/** `mcp__backseat-browser__read` is shown as `read`. */
 function toolName(name: string): string {
   return name.replace(/^mcp__.+?__/, '') || name;
 }

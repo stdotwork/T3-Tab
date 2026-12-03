@@ -1,18 +1,18 @@
 # Design decisions (v1)
 
-This document records the lasting design decisions, tradeoffs and scope boundaries for T3-Tab v1.
+This document records the lasting design decisions, tradeoffs and scope boundaries for Backseat Browser v1.
 For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
 
-## What T3-Tab is and is not
+## What Backseat Browser is and is not
 
-- **No built-in agent loop.** T3-Tab exposes the user's own signed-in Chromium browser as Model
+- **No built-in agent loop.** Backseat Browser exposes the user's own signed-in Chromium browser as Model
   Context Protocol (MCP) tools and adds a side panel that starts and continues real coding-agent
-  sessions. T3-Tab never runs a model itself: the agent the user picks does the reasoning, with the
+  sessions. Backseat Browser never runs a model itself: the agent the user picks does the reasoning, with the
   browser tools injected, and delegation stays in T3 Code (an app that manages coding-agent
   threads). Building a custom agent loop or embedding T3 Code's web UI inside the side panel was
-  rejected so T3-Tab stays small and works with every provider T3 Code supports.
-- **Reach T3 Code threads via user-level MCP config.** The panel's Add buttons (and `t3-tab setup
-  --agents`, or `t3-tab install` from a checkout) register `t3-tab mcp` in Claude Code
+  rejected so Backseat Browser stays small and works with every provider T3 Code supports.
+- **Reach T3 Code threads via user-level MCP config.** The panel's Add buttons (and `backseat-browser setup
+  --agents`, or `backseat-browser install` from a checkout) register `backseat-browser mcp` in Claude Code
   (`~/.claude.json`) and Codex (`~/.codex/config.toml`), preferring `claude mcp add` and `codex mcp add`
   and falling back to non-destructive file edits. From the installed helper the entry runs the helper's
   launcher, so it names no checkout and no Node path. T3 Code threads load those user-level configs, so the same setup
@@ -33,7 +33,7 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
   Chrome's behaviour. Proprietary products (Claude in Chrome and the Codex Chrome plugin) are
   studied for behaviour and tool design only; their code is never copied. Code adapted from openly
   licensed projects keeps its licence and copyright notices and is listed in
-  [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). T3-Tab is licensed under Apache-2.0.
+  [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). Backseat Browser is licensed under Apache-2.0.
 
 ## MCP tools and token budget
 
@@ -133,10 +133,10 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
 - **Loopback daemon with a random token and free-port fallback.** The daemon listens only on
   `127.0.0.1` (default port 8765, falling back to any free loopback port when 8765 is taken unless
   a port was explicitly requested) and writes its port and random bearer token to `daemon.json`
-  (mode `0600` under `$XDG_STATE_HOME/t3-tab/` or `~/.local/state/t3-tab/`). Falling back to a free
+  (mode `0600` under `$XDG_STATE_HOME/backseat-browser/` or `~/.local/state/backseat-browser/`). Falling back to a free
   port was chosen over failing hard on 8765 because every client reads the port from `daemon.json`.
 - **Native messaging bootstrap and a separate extension token.** Chrome native messaging (Chromium's
-  mechanism for an extension to start a registered local helper process, `t3-tab native-host`) hands
+  mechanism for an extension to start a registered local helper process, `backseat-browser native-host`) hands
   the extension the daemon's port and its own random token from `extension.json` (mode `0600`).
   This avoids manual pairing codes. The daemon grants the browser role only when both the extension
   token and the extension's `Origin` match, so an MCP client holding `daemon.json` cannot connect as
@@ -150,16 +150,16 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
 
 - **The product is installed from the extension store plus one command.** A store extension cannot write a
   native host manifest, so the part that lives on the machine (the helper: native host, daemon and MCP server)
-  is one command that runs from any folder, `npx t3-tab@latest setup`, shown in the panel with a copy button.
+  is one command that runs from any folder, `npx backseat-browser@latest setup`, shown in the panel with a copy button.
   Native-host products do the same through their own CLI or app (Claude Code, 1Password, KeePassXC); MCP products
   run `npx <package>@latest`. No git checkout, no repository, no administrator rights.
-- **npm package `t3-tab`, bundled into one file.** `packages/helper` bundles the server and all its
+- **npm package `backseat-browser`, bundled into one file.** `packages/helper` bundles the server and all its
   dependencies into `dist/cli.js`, so the package has no dependencies and starts fast under `npx`. `setup`
-  copies that file into a per-user folder (`~/.local/share/t3-tab`, `~/Library/Application Support/T3-Tab`,
-  `%LOCALAPPDATA%\T3-Tab`) and writes two launchers next to it: one the native host manifest names, one agents'
+  copies that file into a per-user folder (`~/.local/share/backseat-browser`, `~/Library/Application Support/Backseat Browser`,
+  `%LOCALAPPDATA%\Backseat Browser`) and writes two launchers next to it: one the native host manifest names, one agents'
   MCP entries name. The launchers run the file with the Node that ran `setup` and fall back to `node` on PATH if
   that Node moved. The npx cache is never referenced, because it can be cleared at any time.
-  Alternatives rejected: `npx t3-tab@latest mcp` in every agent entry (starts slower, needs the network on each
+  Alternatives rejected: `npx backseat-browser@latest mcp` in every agent entry (starts slower, needs the network on each
   launch, and the browser's native host cannot use it); a self-updating binary from `curl | sh` (needs a release
   pipeline per platform, and Node is already needed for the agents' own tools).
 - **Updating is running the command again.** It replaces the file, rewrites the launchers and registrations, and
@@ -198,14 +198,14 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
 
 ## Permissions and trust model
 
-- **Threat boundary.** T3-Tab protects the browser from websites, other local OS users and remote
+- **Threat boundary.** Backseat Browser protects the browser from websites, other local OS users and remote
   machines. It does **not** protect the browser from programs running as the same OS user (including
   coding agents), which can already read the user's home folder, browser profile, T3 data and `0600`
-  state files (`daemon.json`, `extension.json`) or run `t3-tab native-host`.
+  state files (`daemon.json`, `extension.json`) or run `backseat-browser native-host`.
 - **`scripting` and `<all_urls>` to survive other extensions' frames.** Chromium detaches
   `chrome.debugger` from a tab as soon as a frame of another extension starts loading in it, and no
   DevTools setting stops that, so a password manager's autofill menu made login pages unusable.
-  T3-Tab asks for `scripting` with host access and uses it for one fixed function that points those
+  Backseat Browser asks for `scripting` with host access and uses it for one fixed function that points those
   frames at `about:blank`, which also blanks that extension's menu on a tab an agent is using.
   `debugger` already reaches every page, so this adds no reach, but it is a wider declared permission.
 - **Dialogs are answered through `act`.** Enter accepts, Escape dismisses and `type` fills a prompt,
@@ -386,18 +386,18 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
   where needed. Direct-run conversations live in daemon memory and end when the daemon stops.
 - **T3 Code threads via CLI polling (older route, unused by the panel).** The daemon starts, continues and follows threads with
   `t3 thread start|send|show --json`, polling `show` every 3 seconds while active and slowing up to
-  30 seconds while waiting on an answer (stopping after 6 hours). `t3` is located via `T3_TAB_T3`,
+  30 seconds while waiting on an answer (stopping after 6 hours). `t3` is located via `BACKSEAT_BROWSER_T3`,
   `PATH` and standard install folders, or T3's runtime launchers and versions directories. Polling
   was chosen over streaming for v1; moving to T3's `/mcp` incremental reads is deferred.
 - **Isolated direct runs.** When T3 Code is stopped or missing, the panel runs Claude Code
   (`claude -p`) or Codex (`codex exec`) directly, one process per turn resumed with the session id
-  printed by the CLI. Direct runs expose **only** T3-Tab's browser tools: built-in shell, file, web
+  printed by the CLI. Direct runs expose **only** Backseat Browser's browser tools: built-in shell, file, web
   search, hook and plugin tools are disabled, and Codex runs with `--ignore-user-config` and
   `sandbox_mode="read-only"`. Leaving read-only local file tools enabled was rejected because an
   agent able to read private files and drive a browser could exfiltrate them to a website. Work
   that needs the repository belongs in a T3 Code thread.
 - **Direct Codex custom provider carryover.** While a direct Codex run ignores the user's
-  `config.toml`, T3-Tab carries over only the active top-level `model_provider`, its `model` (unless
+  `config.toml`, Backseat Browser carries over only the active top-level `model_provider`, its `model` (unless
   overridden) and that single `[model_providers.<name>]` table so users on custom providers do not
   fall back to OpenAI. Profiles and other config sections are not read. Bearer tokens and static
   HTTP headers move into child process environment variables (`env_key` and `env_http_headers`),
@@ -406,12 +406,12 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
 - **One-time claim codes for tab handoff.** Starting a session shares the active tab (or its
   user-created tab group) via a random, single-use, expiring, route-bound claim code issued by the
   extension:
-  - Direct runs pass the code in a `0600` file (`t3-tab mcp --claim-file <path>`) that the MCP
+  - Direct runs pass the code in a `0600` file (`backseat-browser mcp --claim-file <path>`) that the MCP
     server deletes as it reads it, keeping the code out of command lines, environment variables and
     prompt text. Each resumed turn gets a new code reflecting tabs still shared.
   - On Windows a file mode says nothing, so "private" means the folder's access list instead: the daemon gives the
     run folder an access list with the owner alone, not inherited, and the MCP server accepts only a regular file, not a
-    link, whose real path is inside T3-Tab's own claims folder. This was chosen over relying on the default access of
+    link, whose real path is inside Backseat Browser's own claims folder. This was chosen over relying on the default access of
     the user's profile folder, which an administrator or another program may have widened.
   - T3 Code threads include a claim line in their first message asking the agent to call `tabs` with
     `{"claim": "<code>"}` (hidden in the panel). Passing the code in the message was chosen over
@@ -443,7 +443,7 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
   see: no content script, no web-accessible resource and no page change.
 - **Pick element uses the browser's own picker.** The owner points at an element in their real tab and the next message
   carries it, as T3 Code, React Grab and Agentation do. The browser's inspect mode (the one DevTools uses) draws the
-  highlight and takes the click over the debugger T3-Tab already attaches, so there is no content script, nothing changes
+  highlight and takes the click over the debugger Backseat Browser already attaches, so there is no content script, nothing changes
   in the page and the page never sees the click. The pick is the owner's own act, so it needs no site approval, but it works
   only where a tool may read, and the element is read through the same reader and redaction as `read`; its HTML loses field
   values and known secrets. Nothing leaves the panel before the message is sent. To a T3 thread it goes as T3's own
@@ -453,7 +453,7 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
   too (T3 already has a structured kind for it).
 - **No Remove button for an agent in the panel.** Removing means editing the owner's Claude Code or Codex configuration,
   which the panel never does itself. It shows the command that removes the entry instead.
-- **T3-Tab has its own icon.** A browser window with a pointer. T3 Code's mark is used only where the panel names T3 Code.
+- **Backseat Browser has its own icon.** A browser window with a pointer. T3 Code's mark is used only where the panel names T3 Code.
 
 ## How it is checked
 
@@ -478,14 +478,14 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
   makes the fewest requests), so the target was split by task type: interactive tasks (forms, dialogs, multi-step flows)
   at 0.5x of the best competitor's tool-attributable tokens, lookups at parity or better with fewer requests, and success
   never lower.
-- **Where it ended (Haiku 5.5, 5 repeats).** Before the latency changes, T3-Tab finished every task (50 of 50 local, 40 of
-  40 on public sites); `--slim` finished 45 and 38, stopped by JavaScript dialogs. Against `--slim`, T3-Tab used 0.89x
+- **Where it ended (Haiku 5.5, 5 repeats).** Before the latency changes, Backseat Browser finished every task (50 of 50 local, 40 of
+  40 on public sites); `--slim` finished 45 and 38, stopped by JavaScript dialogs. Against `--slim`, Backseat Browser used 0.89x
   the tool-attributable tokens and 0.83x the requests locally (interactive tasks 0.76x, lookups 1.28x), and 1.20x the tokens and 0.97x the requests
   on public sites. Per finished task it used 0.70x `--slim`'s tokens locally and 0.99x on public sites. So the split target
   was met on success and missed on tokens against `--slim`. Against Chrome DevTools MCP's default, Playwright MCP,
-  agent-browser and Playwriter, T3-Tab used 0.22x to 0.57x of their tool-attributable tokens locally. It still loses where
+  agent-browser and Playwriter, Backseat Browser used 0.22x to 0.57x of their tool-attributable tokens locally. It still loses where
   one short script answers the task (load more items until one appears, search a long page, page through a catalogue):
-  there a script's output is smaller than any view of the page. The latency changes then cut T3-Tab's tool-busy time per
+  there a script's output is smaller than any view of the page. The latency changes then cut Backseat Browser's tool-busy time per
   local run to 0.65x (30 of 30 runs, 3 repeats). For people, the first run takes five actions (it took eight; the best
   competitor measured took six), and a blind rating of screenshots by three models put the panel first of four products,
   at 8 out of 10, before the last polish.
@@ -499,11 +499,11 @@ For current behaviour, module paths and commands, see [AGENTS.md](../AGENTS.md).
 
 - Remote machines, and listeners on anything but loopback.
 - Firefox support.
-- T3-Tab plugins, or adopting T3 Code's plugin system.
+- Backseat Browser plugins, or adopting T3 Code's plugin system.
 - Direct runners beyond Claude Code and Codex (such as pi).
 - Loading T3 Code's web UI inside the side panel.
 - Persisting side-panel conversation history across daemon restarts.
 - Per-model tool profiles or on-demand tool packs.
-- Benchmarks against Claude in Chrome or the Codex Chrome plugin (the agent bench compares T3-Tab with open-source browser
+- Benchmarks against Claude in Chrome or the Codex Chrome plugin (the agent bench compares Backseat Browser with open-source browser
   MCP servers; Claude in Chrome needs a signed-in claude.ai account, and was not run).
 - Publishing to browser web stores or npm (the install is built and packed for it, and waits for the owner).

@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { PROTOCOL_VERSION } from '@t3-tab/protocol';
+import { PROTOCOL_VERSION } from '@backseat-browser/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocketServer, type WebSocket } from 'ws';
 
@@ -28,7 +28,7 @@ let directory: string;
 let daemons: FakeDaemon[] = [];
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 't3-tab-reconnect-'));
+  directory = await mkdtemp(join(tmpdir(), 'backseat-browser-reconnect-'));
   daemons = [];
 });
 
@@ -87,7 +87,7 @@ async function startFake(): Promise<FakeDaemon> {
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
   daemon.port = (http.address() as AddressInfo).port;
   daemons.push(daemon);
-  const stateDir = join(directory, 't3-tab');
+  const stateDir = join(directory, 'backseat-browser');
   await mkdir(stateDir, { recursive: true });
   await writeFile(
     join(stateDir, 'daemon.json'),
@@ -166,7 +166,7 @@ describe('DaemonSession after its connection closes', () => {
     second.refuseRegistration = 'protocol version mismatch';
 
     await expect(session.callTool('tabs', {})).rejects.toThrow(
-      'The earlier T3-Tab session ended and a new one could not be started: protocol version mismatch',
+      'The earlier Backseat Browser session ended and a new one could not be started: protocol version mismatch',
     );
     expect(session.link()).toBe('ended');
 

@@ -1,4 +1,4 @@
-import type { AgentConversation } from '@t3-tab/protocol';
+import type { AgentConversation } from '@backseat-browser/protocol';
 import { Check, FolderPlus, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 

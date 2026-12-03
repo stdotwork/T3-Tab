@@ -1,4 +1,4 @@
-import type { AxNode } from '@t3-tab/protocol';
+import type { AxNode } from '@backseat-browser/protocol';
 import { describe, expect, it } from 'vitest';
 
 import type { SetValue } from '../src/reader/echo.js';

@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION } from '@t3-tab/protocol';
+import { PROTOCOL_VERSION } from '@backseat-browser/protocol';
 
 import { ClaimStore } from './claims';
 import { askDaemon, sendPromptNotice } from './daemon-link';
@@ -45,6 +45,6 @@ async function updatePermissionBadge(count: number): Promise<void> {
   await chrome.action.setBadgeText({ text: count === 0 ? '' : String(count) });
   if (count > 0) await chrome.action.setBadgeBackgroundColor({ color: '#b3261e' });
   await chrome.action.setTitle({
-    title: count === 0 ? 'T3-Tab' : `${count} permission request${count === 1 ? '' : 's'} waiting`,
+    title: count === 0 ? 'Backseat Browser' : `${count} permission request${count === 1 ? '' : 's'} waiting`,
   });
 }

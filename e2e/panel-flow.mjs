@@ -2,10 +2,10 @@
 // screenshot of each screen at sidebar width in light and dark. Needs a real agent login, so it is not part of
 // `pnpm e2e`. Run it after `pnpm build`:
 //
-//   CLAUDE_CODE_OAUTH_TOKEN=... T3_TAB_FLOW_SHOTS=/some/folder node e2e/panel-flow.mjs [t3|direct|all]
+//   CLAUDE_CODE_OAUTH_TOKEN=... BACKSEAT_BROWSER_FLOW_SHOTS=/some/folder node e2e/panel-flow.mjs [t3|direct|all]
 //
 // `setup` stops after the three setup screens (helper missing, helper found, all ready) and needs no agent login:
-//   T3_TAB_FLOW_SHOTS=/some/folder T3_TAB_FLOW_T3_HOME=/some/throwaway/t3-home node e2e/panel-flow.mjs setup
+//   BACKSEAT_BROWSER_FLOW_SHOTS=/some/folder BACKSEAT_BROWSER_FLOW_T3_HOME=/some/throwaway/t3-home node e2e/panel-flow.mjs setup
 //
 // `thread` runs only the check of a thread started in T3 itself (Full access with no prompt, Supervised with one).
 //
@@ -19,8 +19,8 @@ import { join } from 'node:path';
 import { packHelper, runSetupFromTarball } from './checks-product-install.mjs';
 import { connectMcp, createHome, extensionWorker, installNativeHost, launchBrowser, listen, panelRequest, requireBuild, sleep, stopDaemon } from './harness.mjs';
 
-const shotsDir = process.env.T3_TAB_FLOW_SHOTS;
-if (shotsDir === undefined) throw new Error('Set T3_TAB_FLOW_SHOTS to the folder for screenshots');
+const shotsDir = process.env.BACKSEAT_BROWSER_FLOW_SHOTS;
+if (shotsDir === undefined) throw new Error('Set BACKSEAT_BROWSER_FLOW_SHOTS to the folder for screenshots');
 const which = process.argv[2] ?? 'all';
 const MODEL = 'Haiku 5.5';
 const results = [];
@@ -73,9 +73,9 @@ async function openPanel(context, serviceWorker, extensionId, tabId) {
   const page = await context.newPage();
   await page.setViewportSize({ width: 400, height: 800 });
   // A page in a tab is refused by the worker's sender check, so the harness carries the panel's requests.
-  await page.exposeFunction('__t3tabPanelBridge', async (request) => {
+  await page.exposeFunction('__backseatBrowserPanelBridge', async (request) => {
     try {
-      return await serviceWorker.evaluate(async (message) => await globalThis.__t3tabHandlePanelRequest(message), request);
+      return await serviceWorker.evaluate(async (message) => await globalThis.__backseatBrowserHandlePanelRequest(message), request);
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
@@ -184,7 +184,7 @@ async function otherClientRpc(home, origin, tag, payload) {
 async function checkThreadFromT3({ home, t3, panelPage, serviceWorker, tabId, extraSites, shot }) {
   const panelState = async () => await panelRequest(serviceWorker, { type: 'panel.state', tabId });
   const { projectId, instanceId, model } = await panelPage.evaluate(() => {
-    const state = window.__t3tabT3.snapshot();
+    const state = window.__backseatBrowserT3.snapshot();
     const claude = state.providers.find((provider) => provider.driver === 'claudeAgent');
     return {
       projectId: state.projects.find((project) => project.title === 'demo-project')?.id,
@@ -197,7 +197,7 @@ async function checkThreadFromT3({ home, t3, panelPage, serviceWorker, tabId, ex
       async (threadId) =>
         await new Promise((resolve) => {
           let stop;
-          stop = window.__t3tabT3.watchThread(threadId, (current) => {
+          stop = window.__backseatBrowserT3.watchThread(threadId, (current) => {
             resolve({ running: current.running, approval: current.approval ?? null });
             setTimeout(() => stop?.(), 0);
           });
@@ -218,7 +218,7 @@ async function checkThreadFromT3({ home, t3, panelPage, serviceWorker, tabId, ex
     runtimeMode: 'full-access',
     interactionMode: 'default',
     workspaceStrategy: { type: 'root' },
-    initialMessage: { messageId: crypto.randomUUID(), text: `Use the t3-tab browser tools to open ${fullSite.url} in a new tab and read it. Reply with the h1 text only.`, attachments: [] },
+    initialMessage: { messageId: crypto.randomUUID(), text: `Use the backseat-browser browser tools to open ${fullSite.url} in a new tab and read it. Reply with the h1 text only.`, attachments: [] },
   });
   await panelPage.locator('#btn-threads').click();
   // A running thread sits on the closed Working shelf, as in T3's sidebar; the search finds it in any section.
@@ -248,7 +248,7 @@ async function checkThreadFromT3({ home, t3, panelPage, serviceWorker, tabId, ex
     creationSource: 'web',
     threadId,
     messageId: crypto.randomUUID(),
-    text: `Use the t3-tab browser tools to open ${askedSite.url} in a new tab. If it is declined, reply with the word declined.`,
+    text: `Use the backseat-browser browser tools to open ${askedSite.url} in a new tab. If it is declined, reply with the word declined.`,
     attachments: [],
     dispatchMode: { type: 'start_immediately' },
   });
@@ -257,7 +257,7 @@ async function checkThreadFromT3({ home, t3, panelPage, serviceWorker, tabId, ex
     if (prompt !== undefined) return prompt;
     const { approval } = await view(threadId);
     if (approval !== null && approval.kind !== 'mcp-elicitation') {
-      await panelPage.evaluate(async ({ id, requestId }) => await window.__t3tabT3.respond(id, requestId, { decision: 'accept' }), { id: threadId, requestId: approval.requestId });
+      await panelPage.evaluate(async ({ id, requestId }) => await window.__backseatBrowserT3.respond(id, requestId, { decision: 'accept' }), { id: threadId, requestId: approval.requestId });
     }
     return undefined;
   }, 150_000).catch(() => undefined);
@@ -272,7 +272,7 @@ async function checkThreadFromT3({ home, t3, panelPage, serviceWorker, tabId, ex
   }
   await until('the Supervised turn to end', async () => {
     const { running, approval } = await view(threadId);
-    if (approval !== null) await panelPage.evaluate(async ({ id, requestId }) => await window.__t3tabT3.respond(id, requestId, { decision: 'decline' }), { id: threadId, requestId: approval.requestId }).catch(() => undefined);
+    if (approval !== null) await panelPage.evaluate(async ({ id, requestId }) => await window.__backseatBrowserT3.respond(id, requestId, { decision: 'decline' }), { id: threadId, requestId: approval.requestId }).catch(() => undefined);
     return !running;
   }, 120_000).catch(() => undefined);
 }
@@ -340,7 +340,7 @@ async function runT3Flow() {
   const projectDir = join(home.tempHome, 'demo-project');
   await mkdir(projectDir, { recursive: true });
   await writeFile(join(projectDir, 'README.md'), '# Demo project\n');
-  Object.assign(home.childEnv, { T3CODE_HOME: process.env.T3_TAB_FLOW_T3_HOME ?? join(home.tempHome, '.t3'), T3_TAB_T3: (await which3()) });
+  Object.assign(home.childEnv, { T3CODE_HOME: process.env.BACKSEAT_BROWSER_FLOW_T3_HOME ?? join(home.tempHome, '.t3'), BACKSEAT_BROWSER_T3: (await which3()) });
   if (process.env.CLAUDE_CODE_OAUTH_TOKEN !== undefined) home.childEnv.CLAUDE_CODE_OAUTH_TOKEN = process.env.CLAUDE_CODE_OAUTH_TOKEN;
   await requireBuild(home);
   const site = await startSite();
@@ -409,7 +409,7 @@ async function runT3Flow() {
     await pickModel(panelPage, MODEL);
 
     // 3. A real thread in Full access, reading the shared tab with no prompt.
-    await send(panelPage, 'Use the t3-tab browser tools to read the shared tab, then tell me in one sentence what business the page is for.');
+    await send(panelPage, 'Use the backseat-browser browser tools to read the shared tab, then tell me in one sentence what business the page is for.');
     await panelPage.locator('.user-bubble').waitFor({ timeout: 30_000 });
     await panelPage.locator('.work-entry').nth(1).waitFor({ timeout: 60_000 }).catch(() => undefined);
     await shot('07-thread-working');
@@ -458,12 +458,12 @@ async function runT3Flow() {
     extraSites.push(siteB, siteC);
     await panelPage.getByRole('button', { name: 'New thread' }).click();
     await pickModel(panelPage, MODEL);
-    await send(panelPage, `Use the t3-tab browser tools. Step 1: open ${siteB.url} in a new tab with the tabs tool and read it. Step 2: open ${siteC.url} in a new tab and read it. If a step is declined, stop. Finally reply with the word finished.`);
+    await send(panelPage, `Use the backseat-browser browser tools. Step 1: open ${siteB.url} in a new tab with the tabs tool and read it. Step 2: open ${siteC.url} in a new tab and read it. If a step is declined, stop. Finally reply with the word finished.`);
     await panelPage.locator('.user-bubble').filter({ hasText: 'Step 1' }).waitFor({ timeout: 30_000 });
     const threadId = await panelPage.locator('.screen[data-thread-id]').getAttribute('data-thread-id');
     const threadApproval = async () => await panelPage.evaluate(async (id) => await new Promise((resolve) => {
       let stop;
-      stop = window.__t3tabT3.watchThread(id, (view) => { resolve(view.approval ?? null); setTimeout(() => stop?.(), 0); });
+      stop = window.__backseatBrowserT3.watchThread(id, (view) => { resolve(view.approval ?? null); setTimeout(() => stop?.(), 0); });
     }), threadId);
     /** Approves T3's ordinary tool cards until a browser request is waiting in the sidebar. */
     const untilBrowserRequest = async (seen) => await until('a browser request', async () => {
@@ -472,7 +472,7 @@ async function runT3Flow() {
       if (fresh !== undefined) return fresh;
       const approval = await threadApproval();
       if (approval !== null && approval.kind !== 'mcp-elicitation') {
-        await panelPage.evaluate(async ({ id, requestId }) => await window.__t3tabT3.respond(id, requestId, { decision: 'accept' }), { id: threadId, requestId: approval.requestId });
+        await panelPage.evaluate(async ({ id, requestId }) => await window.__backseatBrowserT3.respond(id, requestId, { decision: 'accept' }), { id: threadId, requestId: approval.requestId });
       }
       return undefined;
     }, 150_000);
@@ -492,7 +492,7 @@ async function runT3Flow() {
     }, 20_000).catch(() => undefined);
     check('the same request is in the T3 thread as an approval', inThread !== undefined, inThread?.title ?? 'not seen');
     if (inThread !== undefined) {
-      await panelPage.evaluate(async ({ id, requestId }) => await window.__t3tabT3.respond(id, requestId, { decision: 'accept' }), { id: threadId, requestId: inThread.requestId });
+      await panelPage.evaluate(async ({ id, requestId }) => await window.__backseatBrowserT3.respond(id, requestId, { decision: 'accept' }), { id: threadId, requestId: inThread.requestId });
       await until('the sidebar card to clear', async () => !(await panelRequest(serviceWorker, { type: 'panel.state', tabId })).pending.some((prompt) => prompt.id === first.id), 15_000);
       check('answering in the T3 thread cleared the sidebar card', true);
     }
@@ -506,11 +506,11 @@ async function runT3Flow() {
     for (let round = 0; round < 40; round += 1) {
       const done = await panelPage.evaluate(async (id) => await new Promise((resolve) => {
         let stop;
-        stop = window.__t3tabT3.watchThread(id, (view) => { resolve(!view.running); setTimeout(() => stop?.(), 0); });
+        stop = window.__backseatBrowserT3.watchThread(id, (view) => { resolve(!view.running); setTimeout(() => stop?.(), 0); });
       }), threadId);
       if (done) break;
       const approval = await threadApproval();
-      if (approval !== null) await panelPage.evaluate(async ({ id, requestId }) => await window.__t3tabT3.respond(id, requestId, { decision: 'accept' }), { id: threadId, requestId: approval.requestId }).catch(() => undefined);
+      if (approval !== null) await panelPage.evaluate(async ({ id, requestId }) => await window.__backseatBrowserT3.respond(id, requestId, { decision: 'accept' }), { id: threadId, requestId: approval.requestId }).catch(() => undefined);
       const waiting = (await panelRequest(serviceWorker, { type: 'panel.state', tabId })).pending[0];
       if (waiting !== undefined) await panelRequest(serviceWorker, { type: 'panel.decide', promptId: waiting.id, decision: 'allow-once' }).catch(() => undefined);
       await sleep(1500);
@@ -524,7 +524,7 @@ async function runT3Flow() {
     await panelPage.getByRole('button', { name: 'New thread' }).click();
     await chooseAccess(panelPage, /Full access/);
     await pickModel(panelPage, MODEL);
-    await send(panelPage, `Use the t3-tab browser tools to open ${siteD.url} in a new tab and read it. Reply with the h1 text only.`);
+    await send(panelPage, `Use the backseat-browser browser tools to open ${siteD.url} in a new tab and read it. Reply with the h1 text only.`);
     await finished(panelPage);
     const after = await panelRequest(serviceWorker, { type: 'panel.state', tabId });
     check('Full access answered yes for the browser', (after.autoAllowed ?? []).length > before && after.pending.length === 0, `${(after.autoAllowed ?? []).length - before} auto-allowed`);
@@ -621,7 +621,7 @@ async function runT3Flow() {
     await stopT3(t3);
     site.server.close();
     for (const extra of extraSites) extra.server.close();
-    if (process.env.T3_TAB_FLOW_KEEP === undefined) await rm(home.tempHome, { recursive: true, force: true }).catch(() => undefined);
+    if (process.env.BACKSEAT_BROWSER_FLOW_KEEP === undefined) await rm(home.tempHome, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
@@ -651,7 +651,7 @@ async function which3() {
 
 async function runDirectFlow() {
   const home = await createHome();
-  Object.assign(home.childEnv, { T3CODE_HOME: join(home.tempHome, '.t3-none'), T3_TAB_T3: join(home.tempHome, 'no-t3-here') });
+  Object.assign(home.childEnv, { T3CODE_HOME: join(home.tempHome, '.t3-none'), BACKSEAT_BROWSER_T3: join(home.tempHome, 'no-t3-here') });
   if (process.env.CLAUDE_CODE_OAUTH_TOKEN !== undefined) home.childEnv.CLAUDE_CODE_OAUTH_TOKEN = process.env.CLAUDE_CODE_OAUTH_TOKEN;
   await requireBuild(home);
   const site = await startSite();
@@ -688,7 +688,7 @@ async function runDirectFlow() {
     await shot('03-model-picker');
     await panelPage.keyboard.press('Escape');
     await pickModel(panelPage, MODEL);
-    await send(panelPage, 'Use the t3-tab browser tools to read the shared tab, then tell me in one sentence what business the page is for.');
+    await send(panelPage, 'Use the backseat-browser browser tools to read the shared tab, then tell me in one sentence what business the page is for.');
     await panelPage.locator('.user-bubble').waitFor({ timeout: 30_000 });
     await panelPage.locator('.work-entry').first().waitFor({ timeout: 60_000 }).catch(() => undefined);
     await shot('04-thread-working');
@@ -704,7 +704,7 @@ async function runDirectFlow() {
     extraSites.push(siteB);
     await panelPage.getByRole('button', { name: 'New thread' }).click();
     await pickModel(panelPage, MODEL);
-    await send(panelPage, `Use the t3-tab tabs tool to open ${siteB.url} in a new tab, read it, and reply with the h1 text only.`);
+    await send(panelPage, `Use the backseat-browser tabs tool to open ${siteB.url} in a new tab, read it, and reply with the h1 text only.`);
     await panelPage.locator('.prompt-card').first().waitFor({ timeout: 90_000 });
     check('a direct run asks in the sidebar', true);
     await sleep(650);
@@ -727,7 +727,7 @@ async function runDirectFlow() {
     await stopDaemon(home.statePath).catch(() => undefined);
     site.server.close();
     for (const extra of extraSites) extra.server.close();
-    if (process.env.T3_TAB_FLOW_KEEP === undefined) await rm(home.tempHome, { recursive: true, force: true }).catch(() => undefined);
+    if (process.env.BACKSEAT_BROWSER_FLOW_KEEP === undefined) await rm(home.tempHome, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 

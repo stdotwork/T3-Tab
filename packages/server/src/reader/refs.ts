@@ -1,4 +1,4 @@
-import type { ActTarget } from '@t3-tab/protocol';
+import type { ActTarget } from '@backseat-browser/protocol';
 
 /**
  * The refs one tab has handed out. A ref (`e12`) stands for one element of the current document and

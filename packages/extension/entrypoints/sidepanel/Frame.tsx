@@ -1,5 +1,5 @@
 /** What the panel's screens share: where they can go, the top bar, the connection banner and the model catalog. */
-import type { ToolSession } from '@t3-tab/protocol';
+import type { ToolSession } from '@backseat-browser/protocol';
 import { AlertCircle, PanelLeft, Settings as SettingsIcon, SquarePen, X } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
@@ -176,7 +176,7 @@ export function CloseButton({ label, id, onClick }: { label: string; id?: string
 export function Banner({ live, state, onConnections }: { live: LiveState; state: T3State; onConnections: () => void }): ReactNode {
   let text: string | undefined;
   if (live.build === 'stuck') text = 'This extension is still an old build. Reload it on the extensions page.';
-  else if (!live.helper.connected) text = `The T3-Tab helper is not connected: ${helperNote(live).short}.`;
+  else if (!live.helper.connected) text = `The Backseat Browser helper is not connected: ${helperNote(live).short}.`;
   else if (state.status === 'lost') text = 'Reconnecting to T3 Code…';
   if (text === undefined) return null;
   return (

@@ -15,7 +15,7 @@ async function ask(): Promise<void> {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     for (const track of stream.getTracks()) track.stop();
-    show('The microphone is on for T3-Tab', 'Go back to the side panel and press the microphone again. This tab closes by itself.', false);
+    show('The microphone is on for Backseat Browser', 'Go back to the side panel and press the microphone again. This tab closes by itself.', false);
     setTimeout(() => window.close(), 1_500);
   } catch (error) {
     const name = error instanceof DOMException ? error.name : '';

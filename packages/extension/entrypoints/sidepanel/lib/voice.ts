@@ -3,7 +3,7 @@
  * streamed to T3's `/ws/voice` socket, where T3 transcribes it on this machine with the voice model chosen in its
  * Settings → Voice. Nothing goes to another service. The frames follow T3's `SpeechStreamCommand` and its replies.
  */
-import type { T3VoiceStatus } from '@t3-tab/protocol';
+import type { T3VoiceStatus } from '@backseat-browser/protocol';
 
 import type { SpeechOptions } from './t3-client';
 
@@ -48,8 +48,8 @@ export function micShown(input: VoiceBlockInput): boolean {
 
 /** What the mic button says about the microphone itself, once T3 can transcribe. */
 export function micPermissionNote(permission: MicPermission): string | undefined {
-  if (permission === 'denied') return "The microphone is blocked for T3-Tab. Allow it in the browser's settings for this extension, then try again.";
-  if (permission === 'prompt') return 'T3-Tab needs the microphone once. This opens a tab where the browser can ask.';
+  if (permission === 'denied') return "The microphone is blocked for Backseat Browser. Allow it in the browser's settings for this extension, then try again.";
+  if (permission === 'prompt') return 'Backseat Browser needs the microphone once. This opens a tab where the browser can ask.';
   return undefined;
 }
 

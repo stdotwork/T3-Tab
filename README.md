@@ -1,10 +1,10 @@
-# T3-Tab
+# Backseat Browser
 
-T3-Tab gives your coding agents (Claude Code, Codex, T3 Code threads and any other MCP client) your own signed-in
+Backseat Browser gives your coding agents (Claude Code, Codex, T3 Code threads and any other MCP client) your own signed-in
 Chromium browser as tools, and adds a side panel where you start and continue agent sessions. It never runs a model
 itself: the agent you pick does the work.
 
-**Status:** early. The extension is not in a browser store yet and the `t3-tab` package is not on npm yet, so today
+**Status:** early. The extension is not in a browser store yet and the `backseat-browser` package is not on npm yet, so today
 you build the extension yourself and install the helper with a test script (see [Install](#install)). Only Linux has
 been run.
 
@@ -24,8 +24,8 @@ been run.
   [AGENTS.md](AGENTS.md).
 - **Small token cost.** The tool definitions are about 630 estimated tokens in all (CI fails above the limit in
   [bench/budget.json](bench/budget.json)). In a benchmark of local tasks with a real model (Haiku 5.5, 5 repeats),
-  T3-Tab used 0.22x to 0.57x the tokens that Chrome DevTools MCP (default), Playwright MCP, agent-browser and
-  Playwriter used for the tools; against Chrome DevTools MCP with `--slim` it used 0.89x. Details, and where T3-Tab
+  Backseat Browser used 0.22x to 0.57x the tokens that Chrome DevTools MCP (default), Playwright MCP, agent-browser and
+  Playwriter used for the tools; against Chrome DevTools MCP with `--slim` it used 0.89x. Details, and where Backseat Browser
   loses, are in [docs/decisions.md](docs/decisions.md); the method is in [bench/agent](bench/agent/README.md) and
   [bench/compare](bench/compare/README.md).
 
@@ -42,14 +42,14 @@ installed system-wide and no administrator rights are needed.
    agents and is started by the browser when needed. Run, from any folder:
 
    ```sh
-   npx t3-tab@latest setup
+   npx backseat-browser@latest setup
    ```
 
    The package is not published yet, so until it is, run the test command, which downloads the packed helper from
    this repository's `helper-test-build` prerelease and runs the same `setup`:
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/stdotwork/T3-Tab/main/scripts/install-test-build.sh | sh
+   curl -fsSL https://raw.githubusercontent.com/stdotwork/backseat-browser/main/scripts/install-test-build.sh | sh
    ```
 
    The panel finds the helper a few seconds later, with no reload and no browser restart. It shows whichever of
@@ -78,28 +78,28 @@ Access to all sites does not let an agent read or act on a site: that still need
 
 | System | Helper folder | Browser registration |
 | --- | --- | --- |
-| Linux | `~/.local/share/t3-tab` (`$XDG_DATA_HOME` if set) | A manifest in each browser's profile folder, `NativeMessagingHosts/` |
-| macOS | `~/Library/Application Support/T3-Tab` | The same, under `~/Library/Application Support/<browser>` |
-| Windows | `%LOCALAPPDATA%\T3-Tab` | A key under `HKCU\Software\<browser>\NativeMessagingHosts` |
+| Linux | `~/.local/share/backseat-browser` (`$XDG_DATA_HOME` if set) | A manifest in each browser's profile folder, `NativeMessagingHosts/` |
+| macOS | `~/Library/Application Support/Backseat Browser` | The same, under `~/Library/Application Support/<browser>` |
+| Windows | `%LOCALAPPDATA%\Backseat Browser` | A key under `HKCU\Software\<browser>\NativeMessagingHosts` |
 
 Only Linux has been run, with Node.js 26.13.1. The macOS and Windows installs are written and unit-tested but have
 not been run on those systems, so expect problems there and please report them.
 
 A browser started with its own `--user-data-dir` reads native host manifests from that folder only. `setup` finds
 such browsers while they are running; for one that is not running, pass its folder with
-`npx t3-tab@latest setup --user-data-dir <folder>`.
+`npx backseat-browser@latest setup --user-data-dir <folder>`.
 
 ### Remove it
 
 ```sh
-npx t3-tab@latest uninstall
+npx backseat-browser@latest uninstall
 ```
 
 This removes everything `setup` added: the helper folder, the browser registrations, the Claude Code and Codex
 entries and the helper's saved state, and stops the background program. Add `--claude` or `--codex` to remove only
 that agent's entry. Then remove the extension on the browser's extensions page. If you installed with the test
-command, run the helper's own launcher instead, for example `~/.local/share/t3-tab/t3-tab uninstall` on Linux
-(`t3-tab` in the helper folder in the table above).
+command, run the helper's own launcher instead, for example `~/.local/share/backseat-browser/backseat-browser uninstall` on Linux
+(`backseat-browser` in the helper folder in the table above).
 
 ## Troubleshooting
 
@@ -118,7 +118,7 @@ command, run the helper's own launcher instead, for example `~/.local/share/t3-t
 - **A page cannot be read.** `chrome:` pages, other extensions' pages, `view-source:` and the Chrome Web Store are
   refused by every tool.
 
-To check which helper you have, run `t3-tab --version`, or look at `install.json` in the helper folder.
+To check which helper you have, run `backseat-browser --version`, or look at `install.json` in the helper folder.
 
 ## Developing
 

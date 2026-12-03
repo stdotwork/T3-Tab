@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION, type ToolSession } from '@t3-tab/protocol';
+import { PROTOCOL_VERSION, type ToolSession } from '@backseat-browser/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeBrowser } from './fake-browser';
@@ -150,7 +150,7 @@ describe('a claim for a T3 thread the panel launches itself', () => {
     const claim = (await handlePanelRequest({ type: 'panel.t3Claim', tabId: 5 })) as { code: string; note: string; tabs: unknown[] };
     expect(claim.tabs).toEqual([{ id: 5, title: 'Cart', url: 'https://shop.test/cart' }]);
     expect(claim.note).toContain(`{"claim": "${claim.code}"}`);
-    expect(claim.note.startsWith('\n\n[T3-Tab] ')).toBe(true);
+    expect(claim.note.startsWith('\n\n[Backseat Browser] ')).toBe(true);
 
     await sessionStore.register(alice);
     expect(await claimTabs(claimStore, sessionStore, alice.id, claim.code, 'message')).toEqual([5]);

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { EXTENSION_ID, NATIVE_HOST_NAME, PROTOCOL_VERSION } from '@t3-tab/protocol';
+import { EXTENSION_ID, NATIVE_HOST_NAME, PROTOCOL_VERSION } from '@backseat-browser/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { currentHost, helperLayout, launcherScript, mcpCommand } from '../src/helper-layout.js';
@@ -35,13 +35,13 @@ const noProcesses: ProcessDeps = { readCommandLines: async () => [], psOutput: a
 
 describe('where the helper lives', () => {
   it('is one folder per user on each system, outside any checkout', () => {
-    expect(helperLayout(currentHost({ HOME: '/home/ada' }, 'linux')).root).toBe('/home/ada/.local/share/t3-tab');
-    expect(helperLayout(currentHost({ HOME: '/home/ada', XDG_DATA_HOME: '/data' }, 'linux')).root).toBe('/data/t3-tab');
-    expect(helperLayout(currentHost({ HOME: '/Users/ada' }, 'darwin')).root).toBe('/Users/ada/Library/Application Support/T3-Tab');
+    expect(helperLayout(currentHost({ HOME: '/home/ada' }, 'linux')).root).toBe('/home/ada/.local/share/backseat-browser');
+    expect(helperLayout(currentHost({ HOME: '/home/ada', XDG_DATA_HOME: '/data' }, 'linux')).root).toBe('/data/backseat-browser');
+    expect(helperLayout(currentHost({ HOME: '/Users/ada' }, 'darwin')).root).toBe('/Users/ada/Library/Application Support/Backseat Browser');
     const windows = helperLayout(currentHost({ USERPROFILE: 'C:\\Users\\ada', LOCALAPPDATA: 'C:\\Users\\ada\\AppData\\Local' }, 'win32'));
-    expect(windows.root).toBe('C:\\Users\\ada\\AppData\\Local\\T3-Tab');
-    expect(windows.launcher).toBe('C:\\Users\\ada\\AppData\\Local\\T3-Tab\\t3-tab.cmd');
-    expect(windows.hostLauncher).toBe('C:\\Users\\ada\\AppData\\Local\\T3-Tab\\native-host.cmd');
+    expect(windows.root).toBe('C:\\Users\\ada\\AppData\\Local\\Backseat Browser');
+    expect(windows.launcher).toBe('C:\\Users\\ada\\AppData\\Local\\Backseat Browser\\backseat-browser.cmd');
+    expect(windows.hostLauncher).toBe('C:\\Users\\ada\\AppData\\Local\\Backseat Browser\\native-host.cmd');
   });
 
   it('writes launchers that fall back to the Node on PATH and pass the browser no extra arguments to the program', () => {
@@ -56,10 +56,10 @@ describe('where the helper lives', () => {
 
   it('points an agent entry at the launcher once installed, and at the checkout otherwise', () => {
     const linux = currentHost({ HOME: '/home/ada' }, 'linux');
-    expect(mcpCommand(linux, '/home/ada/.local/share/t3-tab/cli.js', '/n/node', true)).toEqual({ command: '/home/ada/.local/share/t3-tab/t3-tab', args: ['mcp'] });
+    expect(mcpCommand(linux, '/home/ada/.local/share/backseat-browser/cli.js', '/n/node', true)).toEqual({ command: '/home/ada/.local/share/backseat-browser/backseat-browser', args: ['mcp'] });
     expect(mcpCommand(linux, '/repo/dist/cli.js', '/n/node', false)).toEqual({ command: '/n/node', args: ['/repo/dist/cli.js', 'mcp'] });
     const windows = currentHost({ USERPROFILE: 'C:\\U\\a' }, 'win32');
-    expect(mcpCommand(windows, '', 'C:\\n\\node.exe', true)).toEqual({ command: 'C:\\n\\node.exe', args: ['C:\\U\\a\\AppData\\Local\\T3-Tab\\cli.js', 'mcp'] });
+    expect(mcpCommand(windows, '', 'C:\\n\\node.exe', true)).toEqual({ command: 'C:\\n\\node.exe', args: ['C:\\U\\a\\AppData\\Local\\Backseat Browser\\cli.js', 'mcp'] });
   });
 });
 
@@ -67,11 +67,11 @@ describe('native host registration on each system (planned, not run on macOS or 
   it('Linux: a manifest in each browser profile folder, which follows XDG_CONFIG_HOME', () => {
     const host = currentHost({ HOME: '/home/ada' }, 'linux');
     expect(planRegistrations(['chromium', 'chrome', 'brave', 'edge', 'vivaldi'], host).map((entry) => entry.manifestPath)).toEqual([
-      '/home/ada/.config/chromium/NativeMessagingHosts/com.t3tab.native.json',
-      '/home/ada/.config/google-chrome/NativeMessagingHosts/com.t3tab.native.json',
-      '/home/ada/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.t3tab.native.json',
-      '/home/ada/.config/microsoft-edge/NativeMessagingHosts/com.t3tab.native.json',
-      '/home/ada/.config/vivaldi/NativeMessagingHosts/com.t3tab.native.json',
+      '/home/ada/.config/chromium/NativeMessagingHosts/com.backseatbrowser.native.json',
+      '/home/ada/.config/google-chrome/NativeMessagingHosts/com.backseatbrowser.native.json',
+      '/home/ada/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.backseatbrowser.native.json',
+      '/home/ada/.config/microsoft-edge/NativeMessagingHosts/com.backseatbrowser.native.json',
+      '/home/ada/.config/vivaldi/NativeMessagingHosts/com.backseatbrowser.native.json',
     ]);
     expect(userDataDirectory('brave', currentHost({ HOME: '/h', XDG_CONFIG_HOME: '/cfg' }, 'linux'))).toBe('/cfg/BraveSoftware/Brave-Browser');
   });
@@ -80,35 +80,35 @@ describe('native host registration on each system (planned, not run on macOS or 
     const host = currentHost({ HOME: '/home/ada' }, 'linux');
     const plan = planRegistrations(['brave'], host, ['/work/test-profile', '/work/test-profile', '/home/ada/.config/BraveSoftware/Brave-Browser']);
     expect(plan.map((entry) => entry.manifestPath)).toEqual([
-      '/home/ada/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.t3tab.native.json',
-      '/work/test-profile/NativeMessagingHosts/com.t3tab.native.json',
+      '/home/ada/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.backseatbrowser.native.json',
+      '/work/test-profile/NativeMessagingHosts/com.backseatbrowser.native.json',
     ]);
   });
 
   it('macOS: a manifest under Application Support', () => {
     const host = currentHost({ HOME: '/Users/ada' }, 'darwin');
     expect(planRegistrations(['chrome', 'brave', 'edge'], host).map((entry) => entry.manifestPath)).toEqual([
-      '/Users/ada/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.t3tab.native.json',
-      '/Users/ada/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.t3tab.native.json',
-      '/Users/ada/Library/Application Support/Microsoft Edge/NativeMessagingHosts/com.t3tab.native.json',
+      '/Users/ada/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.backseatbrowser.native.json',
+      '/Users/ada/Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.backseatbrowser.native.json',
+      '/Users/ada/Library/Application Support/Microsoft Edge/NativeMessagingHosts/com.backseatbrowser.native.json',
     ]);
   });
 
   it('Windows: one manifest file in the helper folder and an HKCU key per browser', () => {
     const host = currentHost({ USERPROFILE: 'C:\\Users\\ada', LOCALAPPDATA: 'C:\\Users\\ada\\AppData\\Local' }, 'win32');
     expect(planRegistrations(['chrome', 'edge', 'brave'], host, ['D:\\ignored'])).toEqual([
-      { kind: 'registry', browser: 'chrome', key: `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath: 'C:\\Users\\ada\\AppData\\Local\\T3-Tab\\com.t3tab.native.json' },
-      { kind: 'registry', browser: 'edge', key: `HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath: 'C:\\Users\\ada\\AppData\\Local\\T3-Tab\\com.t3tab.native.json' },
-      { kind: 'registry', browser: 'brave', key: `HKCU\\Software\\BraveSoftware\\Brave-Browser\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath: 'C:\\Users\\ada\\AppData\\Local\\T3-Tab\\com.t3tab.native.json' },
+      { kind: 'registry', browser: 'chrome', key: `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath: 'C:\\Users\\ada\\AppData\\Local\\Backseat Browser\\com.backseatbrowser.native.json' },
+      { kind: 'registry', browser: 'edge', key: `HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath: 'C:\\Users\\ada\\AppData\\Local\\Backseat Browser\\com.backseatbrowser.native.json' },
+      { kind: 'registry', browser: 'brave', key: `HKCU\\Software\\BraveSoftware\\Brave-Browser\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath: 'C:\\Users\\ada\\AppData\\Local\\Backseat Browser\\com.backseatbrowser.native.json' },
     ]);
   });
 
   it('runs reg.exe to add and delete the Windows keys, writing the manifest the registry points at', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 't3-tab-reg-'));
+    const dir = await mkdtemp(join(tmpdir(), 'backseat-browser-reg-'));
     try {
-      const manifestPath = join(dir, 'com.t3tab.native.json');
+      const manifestPath = join(dir, 'com.backseatbrowser.native.json');
       const calls: string[][] = [];
-      const entry = { kind: 'registry' as const, browser: 'chrome' as const, key: 'HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.t3tab.native', manifestPath };
+      const entry = { kind: 'registry' as const, browser: 'chrome' as const, key: 'HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.backseatbrowser.native', manifestPath };
       await applyRegistrations([entry], 'C:\\h\\native-host.cmd', async (args) => void calls.push(args));
       expect(calls).toEqual([['add', entry.key, '/ve', '/t', 'REG_SZ', '/d', manifestPath, '/f']]);
       expect(JSON.parse(await readFile(manifestPath, 'utf8')).path).toBe('C:\\h\\native-host.cmd');
@@ -198,7 +198,7 @@ describe.skipIf(process.platform === 'win32')('setup and uninstall on Linux (run
   let bundle: string;
   const lines: string[] = [];
   beforeEach(async () => {
-    home = await mkdtemp(join(tmpdir(), 't3-tab-setup-'));
+    home = await mkdtemp(join(tmpdir(), 'backseat-browser-setup-'));
     bundle = join(home, 'npx-cache', 'cli.js');
     await mkdir(join(home, 'npx-cache'), { recursive: true });
     await writeFile(bundle, '#!/usr/bin/env node\nconsole.log("bundle");\n');
@@ -212,7 +212,7 @@ describe.skipIf(process.platform === 'win32')('setup and uninstall on Linux (run
     node: '/fake/node',
     bundle,
     version: '9.9.9',
-    stateDir: join(home, '.local', 'state', 't3-tab'),
+    stateDir: join(home, '.local', 'state', 'backseat-browser'),
     say: (line) => void lines.push(line),
     findDeps: { exists: async (path) => path.endsWith('/.config/chromium'), onPath: async () => false },
     // The folder is named, as `setup --user-data-dir` does; a browser running under this temporary home would be skipped.
@@ -233,18 +233,18 @@ describe.skipIf(process.platform === 'win32')('setup and uninstall on Linux (run
     expect((await stat(layout.hostLauncher)).mode & 0o111).not.toBe(0);
     const manifestPaths = result.registrations.map((entry) => entry.manifestPath);
     expect(manifestPaths).toEqual([
-      join(home, '.config/chromium/NativeMessagingHosts/com.t3tab.native.json'),
-      join(home, 'elsewhere/NativeMessagingHosts/com.t3tab.native.json'),
+      join(home, '.config/chromium/NativeMessagingHosts/com.backseatbrowser.native.json'),
+      join(home, 'elsewhere/NativeMessagingHosts/com.backseatbrowser.native.json'),
     ]);
     for (const path of manifestPaths) expect(JSON.parse(await readFile(path, 'utf8')).path).toBe(layout.hostLauncher);
     const marker = JSON.parse(await readFile(layout.marker, 'utf8'));
-    expect(marker).toMatchObject({ name: 't3-tab', version: '9.9.9', protocolVersion: PROTOCOL_VERSION });
+    expect(marker).toMatchObject({ name: 'backseat-browser', version: '9.9.9', protocolVersion: PROTOCOL_VERSION });
     expect(marker.registrations).toHaveLength(2);
   });
 
   it('describes what it would do and changes nothing with --print', async () => {
     await setupHelper(options({ print: true }));
-    expect(lines.join('\n')).toContain('Would install T3-Tab 9.9.9');
+    expect(lines.join('\n')).toContain('Would install Backseat Browser 9.9.9');
     await expect(readdir(join(home, '.local'))).rejects.toThrow();
   });
 
@@ -259,7 +259,7 @@ describe.skipIf(process.platform === 'win32')('setup and uninstall on Linux (run
 
   it('uninstall removes the program, launchers, manifests (also in the named profile folder) and state, and nothing else', async () => {
     await setupHelper(options());
-    const stateDir = join(home, '.local', 'state', 't3-tab');
+    const stateDir = join(home, '.local', 'state', 'backseat-browser');
     await mkdir(stateDir, { recursive: true });
     await writeFile(join(stateDir, 'daemon.json'), '{}');
     const neighbour = join(home, '.config', 'chromium', 'NativeMessagingHosts', 'com.other.host.json');
@@ -267,8 +267,8 @@ describe.skipIf(process.platform === 'win32')('setup and uninstall on Linux (run
     await uninstallHelper({ host: currentHost({ HOME: home }, 'linux'), stateDir, agents: [], say: () => undefined, processDeps: noProcesses, removeAgent: async () => '' });
     const layout = helperLayout(currentHost({ HOME: home }, 'linux'));
     await expect(readdir(layout.root)).rejects.toThrow();
-    await expect(stat(join(home, 'elsewhere/NativeMessagingHosts/com.t3tab.native.json'))).rejects.toThrow();
-    await expect(stat(join(home, '.config/chromium/NativeMessagingHosts/com.t3tab.native.json'))).rejects.toThrow();
+    await expect(stat(join(home, 'elsewhere/NativeMessagingHosts/com.backseatbrowser.native.json'))).rejects.toThrow();
+    await expect(stat(join(home, '.config/chromium/NativeMessagingHosts/com.backseatbrowser.native.json'))).rejects.toThrow();
     await expect(stat(join(home, 'elsewhere/NativeMessagingHosts'))).rejects.toThrow();
     await expect(stat(stateDir)).rejects.toThrow();
     expect(await readFile(neighbour, 'utf8')).toContain('com.other.host');
@@ -278,9 +278,9 @@ describe.skipIf(process.platform === 'win32')('setup and uninstall on Linux (run
     await setupHelper(options());
     const host = currentHost({ HOME: home }, 'linux');
     const layout = helperLayout(host);
-    const stateDir = join(home, '.local', 'state', 't3-tab');
+    const stateDir = join(home, '.local', 'state', 'backseat-browser');
     await mkdir(stateDir, { recursive: true });
-    const manifests = [join(home, '.config/chromium/NativeMessagingHosts/com.t3tab.native.json'), join(home, 'elsewhere/NativeMessagingHosts/com.t3tab.native.json')];
+    const manifests = [join(home, '.config/chromium/NativeMessagingHosts/com.backseatbrowser.native.json'), join(home, 'elsewhere/NativeMessagingHosts/com.backseatbrowser.native.json')];
     const present = async (path: string): Promise<boolean> => stat(path).then(() => true, () => false);
     const events: string[] = [];
     let stops = 0;
@@ -310,7 +310,7 @@ describe.skipIf(process.platform === 'win32')('setup and uninstall on Linux (run
     await setupHelper(options());
     const host = currentHost({ HOME: home }, 'linux');
     const layout = helperLayout(host);
-    const stateDir = join(home, '.local', 'state', 't3-tab');
+    const stateDir = join(home, '.local', 'state', 'backseat-browser');
     await mkdir(stateDir, { recursive: true });
     await writeFile(join(stateDir, 'daemon.json'), '{}');
     const removedFrom: string[] = [];
@@ -324,9 +324,9 @@ describe.skipIf(process.platform === 'win32')('setup and uninstall on Linux (run
       removeAgent: async (agent) => (removedFrom.push(agent), `removed ${agent}`),
     });
     expect(removedFrom).toEqual(['codex']);
-    expect((await readdir(layout.root)).sort()).toEqual(['cli.js', 'install.json', 'native-host', 't3-tab']);
-    await stat(join(home, '.config/chromium/NativeMessagingHosts/com.t3tab.native.json'));
-    await stat(join(home, 'elsewhere/NativeMessagingHosts/com.t3tab.native.json'));
+    expect((await readdir(layout.root)).sort()).toEqual(['backseat-browser', 'cli.js', 'install.json', 'native-host']);
+    await stat(join(home, '.config/chromium/NativeMessagingHosts/com.backseatbrowser.native.json'));
+    await stat(join(home, 'elsewhere/NativeMessagingHosts/com.backseatbrowser.native.json'));
     await stat(join(stateDir, 'daemon.json'));
     expect(lines).toEqual(['removed codex', 'Kept the helper, the browser link and the background program; only the Codex entry was removed.']);
   });

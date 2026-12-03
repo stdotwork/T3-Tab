@@ -1,4 +1,4 @@
-import { ownerUsingMessage } from '@t3-tab/protocol';
+import { ownerUsingMessage } from '@backseat-browser/protocol';
 
 /**
  * Tabs the owner marked as theirs in the side panel ("I'm using this tab"). While a tab is marked, agents may still read

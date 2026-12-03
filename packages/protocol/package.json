@@ -1,5 +1,5 @@
 {
-  "name": "@t3-tab/protocol",
+  "name": "@backseat-browser/protocol",
   "version": "0.1.0",
   "private": true,
   "type": "module",

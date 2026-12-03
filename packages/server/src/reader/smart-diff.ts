@@ -24,7 +24,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  *
- * Changes for T3-Tab: one line of context instead of three; hunks are introduced by a bare `@@`
+ * Changes for Backseat Browser: one line of context instead of three; hunks are introduced by a bare `@@`
  * instead of file headers and line ranges, and the "No newline at end of file" markers are left
  * out, to cost fewer tokens; the unused `label` option is gone.
  */

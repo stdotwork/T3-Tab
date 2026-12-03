@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION, mismatchReason, type NativeDaemonRequest, type NativeResponse } from '@t3-tab/protocol';
+import { PROTOCOL_VERSION, mismatchReason, type NativeDaemonRequest, type NativeResponse } from '@backseat-browser/protocol';
 
 import { ensureDaemon } from './client.js';
 import { otherProtocolVersion } from './daemon-messages.js';
@@ -36,7 +36,7 @@ async function extensionConfiguration(): Promise<{ port: number; token: string }
       return { port: state.port, token: extension.token };
     }
     if (Date.now() >= deadline) {
-      throw new Error(`The running T3-Tab daemon (process ${state.pid}) has no extension token. Stop it, then reopen the browser.`);
+      throw new Error(`The running Backseat Browser daemon (process ${state.pid}) has no extension token. Stop it, then reopen the browser.`);
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }

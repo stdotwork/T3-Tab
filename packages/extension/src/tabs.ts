@@ -1,4 +1,4 @@
-import { NO_TAB_MESSAGE, type TabInfo } from '@t3-tab/protocol';
+import { NO_TAB_MESSAGE, type TabInfo } from '@backseat-browser/protocol';
 
 import {
   blockedLoadCount,
@@ -276,7 +276,7 @@ export async function goToHistoryEntry(tabId: number, entryId: number): Promise<
 
 /**
  * Loads the tab's page again. The browser's reload sends a form's POST again without asking, so unless the debugger
- * saw this document come from a GET, the address is fetched with a new GET through `location.replace`, from T3-Tab's
+ * saw this document come from a GET, the address is fetched with a new GET through `location.replace`, from Backseat Browser's
  * own world, which keeps the history as it is (`Page.navigate` and `chrome.tabs.update` each add an entry). That drops
  * the fragment, which would otherwise make it a same-document move that loads nothing.
  */
@@ -369,7 +369,7 @@ export interface PanelStartCheck {
 
 /**
  * Puts a tab the session opened in the session's group. A session that reached for the tools by itself gets its group
- * created collapsed, so its tabs stay one chip in the owner's tab strip, and T3-Tab never collapses it again: once the
+ * created collapsed, so its tabs stay one chip in the owner's tab strip, and Backseat Browser never collapses it again: once the
  * owner expands it, it stays open. A panel-started session's group is expanded, as it always was.
  */
 export async function attachToSessionGroup(
@@ -410,7 +410,7 @@ export async function attachToSessionGroup(
 }
 
 /**
- * Expands a group T3-Tab created collapsed once its session turns out to be panel-started (its claim arrived after its
+ * Expands a group Backseat Browser created collapsed once its session turns out to be panel-started (its claim arrived after its
  * first tab). A group that did not start collapsed, or was already expanded for the session, is left as the owner has it.
  */
 export async function expandStartedCollapsedGroup(sessionId: string, store: SessionStore): Promise<void> {

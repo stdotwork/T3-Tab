@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 
-import { EXTENSION_ORIGINS } from '@t3-tab/protocol';
+import { EXTENSION_ORIGINS } from '@backseat-browser/protocol';
 
 export type ConnectionRole = 'extension' | 'control';
 

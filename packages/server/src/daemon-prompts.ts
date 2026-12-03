@@ -7,7 +7,7 @@ import {
   type ControlResponse,
   type ElicitedDecision,
   type PromptNotice,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 import { WebSocket } from 'ws';
 
 import type { BrowserConnection } from './browser-link.js';

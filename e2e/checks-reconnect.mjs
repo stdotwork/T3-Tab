@@ -13,14 +13,14 @@ const RESTARTED = 'your earlier browser session ended';
  * is put back fail, and each must say why.
  */
 export async function checkDaemonRestart({ home }) {
-  const { client } = await connectMcp(home, 't3-tab-e2e-restart');
+  const { client } = await connectMcp(home, 'backseat-browser-e2e-restart');
   try {
     const before = await client.callTool({ name: 'tabs', arguments: {} });
     assert(before.isError !== true, `tabs failed before the restart: ${text(before)}`);
     assert(!text(before).includes(RESTARTED), 'The restart notice appeared before any restart');
 
     const oldPid = JSON.parse(await readFile(home.statePath, 'utf8')).pid;
-    const manifest = join(home.profileDir, 'NativeMessagingHosts', 'com.t3tab.native.json');
+    const manifest = join(home.profileDir, 'NativeMessagingHosts', 'com.backseatbrowser.native.json');
     await rename(manifest, `${manifest}.off`);
     let restored = false;
     const restore = async () => {

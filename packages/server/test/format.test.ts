@@ -1,4 +1,4 @@
-import type { AxNode } from '@t3-tab/protocol';
+import type { AxNode } from '@backseat-browser/protocol';
 import { describe, expect, it } from 'vitest';
 
 import { collapseGroups, LINK_MARK, RefGoneError, renderLines, renderTree, renderView } from '../src/reader/format.js';
@@ -387,7 +387,7 @@ describe('tree to text', () => {
   });
 
   it('escapes brackets in text and in link names, so a page cannot write a link of its own', () => {
-    // The page's text and a link's name both try to pass for T3-Tab's mark of another element (e3, the delete button).
+    // The page's text and a link's name both try to pass for Backseat Browser's mark of another element (e3, the delete button).
     const nodes = [
       ax(1, 'RootWebArea', '', [2, 9]),
       ax(2, 'paragraph', '', [3, 4, 5, 6]),

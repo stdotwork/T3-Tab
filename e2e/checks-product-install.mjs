@@ -15,7 +15,7 @@ const exists = async (path) => access(path).then(() => true, () => false);
 
 /** `npm pack` of the helper package into a folder of its own. Returns the tarball's path. */
 export async function packHelper(rootDir) {
-  const out = await mkdtemp(join(tmpdir(), 't3-tab-pack-'));
+  const out = await mkdtemp(join(tmpdir(), 'backseat-browser-pack-'));
   await execFileAsync(join(nodeDir, 'npm'), ['pack', '--silent', '--pack-destination', out], {
     cwd: join(rootDir, 'packages', 'helper'),
     env: cleanEnv({ ...process.env, PATH: `${nodeDir}${delimiter}${process.env.PATH ?? ''}` }),
@@ -97,11 +97,11 @@ export function userEnv(home) {
   });
 }
 
-/** Runs the product's setup command from a folder outside the repository: `npx --package <tarball> t3-tab setup`. */
+/** Runs the product's setup command from a folder outside the repository: `npx --package <tarball> backseat-browser setup`. */
 export async function runSetupFromTarball(home, tarball, args = []) {
-  const runDir = await mkdtemp(join(tmpdir(), 't3-tab-run-'));
+  const runDir = await mkdtemp(join(tmpdir(), 'backseat-browser-run-'));
   try {
-    return (await execFileAsync(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 't3-tab', 'setup', ...args], { cwd: runDir, env: userEnv(home), maxBuffer: 8 * 1024 * 1024, timeout: 120_000 })).stdout;
+    return (await execFileAsync(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 'backseat-browser', 'setup', ...args], { cwd: runDir, env: userEnv(home), maxBuffer: 8 * 1024 * 1024, timeout: 120_000 })).stdout;
   } finally {
     await rm(runDir, { recursive: true, force: true });
   }
@@ -113,9 +113,9 @@ export async function checkProductInstall() {
   const { tarball, out: packDir } = await packHelper(home.rootDir);
   const env = userEnv(home);
   // A folder that is not the repository, not the npx cache and not inside the temporary HOME.
-  const runDir = await mkdtemp(join(tmpdir(), 't3-tab-run-'));
-  const root = join(home.tempHome, '.local', 'share', 't3-tab');
-  const manifest = join(home.profileDir, 'NativeMessagingHosts', 'com.t3tab.native.json');
+  const runDir = await mkdtemp(join(tmpdir(), 'backseat-browser-run-'));
+  const root = join(home.tempHome, '.local', 'share', 'backseat-browser');
+  const manifest = join(home.profileDir, 'NativeMessagingHosts', 'com.backseatbrowser.native.json');
   const claudeConfig = join(home.tempHome, '.claude.json');
   const run = async (command, args, extraEnv = {}) =>
     (await execFileAsync(command, args, { cwd: runDir, env: { ...env, ...extraEnv }, maxBuffer: 8 * 1024 * 1024, timeout: 120_000 })).stdout;
@@ -125,7 +125,7 @@ export async function checkProductInstall() {
     // 1. The browser is already running, with the extension and no helper.
     context = await launchBrowser(home);
     const { serviceWorker } = await extensionWorker(context);
-    await serviceWorker.evaluate(() => { globalThis.__t3tabBeforeSetup = true; });
+    await serviceWorker.evaluate(() => { globalThis.__backseatBrowserBeforeSetup = true; });
     const before = await waitForHelper(serviceWorker, false, 5_000);
     assert(before.problem === 'missing', `Before setup the panel should call the helper missing: ${JSON.stringify(before)}`);
     console.log(`Product install: before setup the panel says the helper is "${before.problem}"`);
@@ -146,7 +146,7 @@ export async function checkProductInstall() {
         await write(value);
       };
     });
-    await welcome.getByRole('button', { name: 'Copy the command and open T3-Tab' }).click();
+    await welcome.getByRole('button', { name: 'Copy the command and open Backseat Browser' }).click();
     await welcome.getByText('Copied.', { exact: false }).waitFor({ timeout: 5_000 });
     const shownCommand = (await welcome.locator('.command-line code').textContent())?.trim();
     const copied = await welcome.evaluate(() => window.__copied);
@@ -154,7 +154,7 @@ export async function checkProductInstall() {
     const welcomeTab = await welcome.evaluate(async () => (await chrome.tabs.getCurrent()).id);
     const sidePanel = await sidePanelOn(welcome, welcomeTab);
     await sidePanel.until('the setup card with the command over a composer', `${SETUP_CARD}?.querySelector('.command-line') != null && ${SETUP_CARD}.textContent.includes('Run this in a terminal') && ${COMPOSER} != null`);
-    const startOrWelcome = await sidePanel.evaluate("[...document.querySelectorAll('button')].some((button) => button.textContent.trim() === 'Start') || document.body.innerText.includes('Welcome to T3-Tab') || document.body.innerText.includes('Your own agents')");
+    const startOrWelcome = await sidePanel.evaluate("[...document.querySelectorAll('button')].some((button) => button.textContent.trim() === 'Start') || document.body.innerText.includes('Welcome to Backseat Browser') || document.body.innerText.includes('Your own agents')");
     assert(startOrWelcome === false, 'The side panel still shows a setup screen, a Start button or the agents section');
     // The owner writes the task while the helper is not there yet; Send waits for it.
     const task = 'Which of these cables is cheapest?';
@@ -165,20 +165,20 @@ export async function checkProductInstall() {
     console.log(`Product install: the welcome tab opened on install; its button copied the command and opened the side panel on it (${sidePanel.url}): the new-thread screen with the setup card and no Start; a task typed before the helper exists waits with Send off`);
 
     // 2. One command from a folder that is not the repository.
-    const printed = await run(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 't3-tab', 'setup', '--print']);
-    assert(printed.includes('Would install T3-Tab') && !(await exists(root)), `setup --print changed something or said nothing:\n${printed}`);
-    const installed = await run(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 't3-tab', 'setup']);
+    const printed = await run(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 'backseat-browser', 'setup', '--print']);
+    assert(printed.includes('Would install Backseat Browser') && !(await exists(root)), `setup --print changed something or said nothing:\n${printed}`);
+    const installed = await run(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 'backseat-browser', 'setup']);
     const setupExited = Date.now();
     assert(installed.includes('Registered the browser link'), `setup registered no browser:\n${installed}`);
-    for (const file of ['cli.js', 't3-tab', 'native-host', 'install.json']) assert(await exists(join(root, file)), `setup did not write ${file}`);
-    const launcher = await readFile(join(root, 't3-tab'), 'utf8');
+    for (const file of ['cli.js', 'backseat-browser', 'native-host', 'install.json']) assert(await exists(join(root, file)), `setup did not write ${file}`);
+    const launcher = await readFile(join(root, 'backseat-browser'), 'utf8');
     assert(launcher.includes(process.execPath) && launcher.includes(join(root, 'cli.js')), `The launcher does not name the Node and the installed program:\n${launcher}`);
     assert(!installed.includes('_npx') && !JSON.stringify(await readFile(manifest, 'utf8')).includes('_npx'), 'The install depends on the npx cache');
     console.log(`Product install: setup ran from ${runDir} and installed ${root}`);
 
     // 3. The same browser, with no reload, finds the helper, and the browser starts the background program itself.
     const found = await waitForHelper(serviceWorker, true);
-    assert(await serviceWorker.evaluate(() => globalThis.__t3tabBeforeSetup === true), 'The extension was reloaded to find the helper');
+    assert(await serviceWorker.evaluate(() => globalThis.__backseatBrowserBeforeSetup === true), 'The extension was reloaded to find the helper');
     const state = JSON.parse(await readFile(home.statePath, 'utf8'));
     assert(state.helperVersion === JSON.parse(await readFile(join(home.rootDir, 'packages/helper/package.json'), 'utf8')).version, `The daemon does not report the helper version: ${JSON.stringify({ ...state, token: undefined })}`);
     console.log(`Product install: the running browser found the helper without a reload (${JSON.stringify(found)}); daemon pid ${state.pid} started by the browser`);
@@ -199,8 +199,8 @@ export async function checkProductInstall() {
 
     // 4. The panel's Add for Claude Code writes an entry that points at the installed helper, and that entry runs.
     await panelRequest(serviceWorker, { type: 'panel.addAgent', agent: 'claude' });
-    const entry = JSON.parse(await readFile(claudeConfig, 'utf8')).mcpServers?.['t3-tab'];
-    assert(entry?.command === join(root, 't3-tab') && JSON.stringify(entry.args) === '["mcp"]', `Add for Claude Code wrote ${JSON.stringify(entry)}`);
+    const entry = JSON.parse(await readFile(claudeConfig, 'utf8')).mcpServers?.['backseat-browser'];
+    assert(entry?.command === join(root, 'backseat-browser') && JSON.stringify(entry.args) === '["mcp"]', `Add for Claude Code wrote ${JSON.stringify(entry)}`);
     assert(!JSON.stringify(entry).includes(home.rootDir), 'The agent entry names the checkout');
     // Run the entry's own command: the installed launcher with `mcp`.
     const entryClient = await connectEntry(entry, env);
@@ -212,9 +212,9 @@ export async function checkProductInstall() {
 
     // 4b. `uninstall --claude` takes out that agent's entry and nothing else: helper, browser link, state and daemon stay.
     const daemonBefore = JSON.parse(await readFile(home.statePath, 'utf8'));
-    const partial = await run(join(root, 't3-tab'), ['uninstall', '--claude']);
+    const partial = await run(join(root, 'backseat-browser'), ['uninstall', '--claude']);
     assert(/Kept the helper/.test(partial), `uninstall --claude did not say what it kept:\n${partial}`);
-    assert(JSON.parse(await readFile(claudeConfig, 'utf8')).mcpServers?.['t3-tab'] === undefined, 'uninstall --claude left the Claude Code entry');
+    assert(JSON.parse(await readFile(claudeConfig, 'utf8')).mcpServers?.['backseat-browser'] === undefined, 'uninstall --claude left the Claude Code entry');
     for (const path of [root, join(root, 'cli.js'), manifest, home.statePath]) assert(await exists(path), `uninstall --claude removed ${path}`);
     assert(isAlive(daemonBefore.pid), 'uninstall --claude stopped the daemon');
     await panelRequest(serviceWorker, { type: 'panel.addAgent', agent: 'claude' });
@@ -224,7 +224,7 @@ export async function checkProductInstall() {
     const stateFile = home.statePath;
     const old = JSON.parse(await readFile(stateFile, 'utf8'));
     await writeStateVersion(stateFile, { ...old, helperVersion: '0.0.0-old' });
-    const updated = await run(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 't3-tab', 'setup']);
+    const updated = await run(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 'backseat-browser', 'setup']);
     assert(updated.includes('Stopped the older background program'), `A second setup did not stop the older daemon:\n${updated}`);
     await waitForHelper(serviceWorker, true);
     const fresh = JSON.parse(await readFile(stateFile, 'utf8'));
@@ -234,11 +234,11 @@ export async function checkProductInstall() {
     // 6. One command removes everything.
     // The test pause holds the gap after each stage open for 4 s, long enough for the browser to reconnect and start a new
     // daemon if the browser link were still registered when the daemon was stopped.
-    const removed = await run(join(root, 't3-tab'), ['uninstall'], { T3_TAB_TEST_UNINSTALL_PAUSE_MS: '4000' });
+    const removed = await run(join(root, 'backseat-browser'), ['uninstall'], { BACKSEAT_BROWSER_TEST_UNINSTALL_PAUSE_MS: '4000' });
     assert(removed.includes('Removed the helper'), `uninstall output:\n${removed}`);
     for (const path of [root, manifest, home.stateDir]) assert(!(await exists(path)), `Uninstall left ${path}`);
     const afterUninstall = JSON.parse(await readFile(claudeConfig, 'utf8').catch(() => '{}'));
-    assert(afterUninstall.mcpServers?.['t3-tab'] === undefined, 'Uninstall left the Claude Code entry');
+    assert(afterUninstall.mcpServers?.['backseat-browser'] === undefined, 'Uninstall left the Claude Code entry');
     assert(!isAlive(fresh.pid), 'Uninstall left the daemon running');
     let gone = await waitForHelper(serviceWorker, false);
     // The link closing is reported first; then the browser's own answer, that it knows no helper.
@@ -251,10 +251,10 @@ export async function checkProductInstall() {
 
     // 7. The test build's install script does the same through a file URL.
     const script = join(home.rootDir, 'scripts', 'install-test-build.sh');
-    const scripted = await run('sh', [script], { T3_TAB_HELPER_URL: `file://${tarball}` });
+    const scripted = await run('sh', [script], { BACKSEAT_BROWSER_HELPER_URL: `file://${tarball}` });
     assert(scripted.includes('Registered the browser link'), `install-test-build.sh output:\n${scripted}`);
     await waitForHelper(serviceWorker, true);
-    await run(join(root, 't3-tab'), ['uninstall']);
+    await run(join(root, 'backseat-browser'), ['uninstall']);
     assert(!(await exists(root)), 'Uninstall after the script left the helper folder');
     console.log('Product install: scripts/install-test-build.sh installed the same helper; the browser found it; uninstalled');
     await context.close();
@@ -267,13 +267,13 @@ export async function checkProductInstall() {
     context = await launchBrowser(custom);
     const second = await extensionWorker(context);
     await waitForHelper(second.serviceWorker, false, 5_000);
-    const customManifest = join(custom.profileDir, 'NativeMessagingHosts', 'com.t3tab.native.json');
-    await run(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 't3-tab', 'setup']);
+    const customManifest = join(custom.profileDir, 'NativeMessagingHosts', 'com.backseatbrowser.native.json');
+    await run(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 'backseat-browser', 'setup']);
     assert(!(await exists(customManifest)), `setup wrote into the profile folder of a headless browser in a temporary folder: ${await readFile(customManifest, 'utf8').catch(() => '')}`);
-    await run(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 't3-tab', 'setup', '--user-data-dir', custom.profileDir]);
+    await run(join(nodeDir, 'npx'), ['--yes', `--package=${tarball}`, 'backseat-browser', 'setup', '--user-data-dir', custom.profileDir]);
     assert(await exists(customManifest), 'setup --user-data-dir did not register in the named profile folder');
     await waitForHelper(second.serviceWorker, true);
-    await run(join(root, 't3-tab'), ['uninstall']);
+    await run(join(root, 'backseat-browser'), ['uninstall']);
     assert(!(await exists(customManifest)), 'Uninstall left the manifest in the custom profile folder');
     console.log('Product install: a headless test browser is left alone; named with --user-data-dir it found the helper too, and uninstall cleaned that profile');
 
@@ -285,7 +285,7 @@ export async function checkProductInstall() {
     const attempt = (args) => execFileAsync(process.execPath, [bundle, ...args], { cwd: runDir, env: bareEnv, timeout: 60_000 }).then((r) => ({ code: 0, ...r }), (e) => ({ code: e.code, stdout: e.stdout ?? '', stderr: e.stderr ?? '' }));
     for (const args of [['--help'], ['-h'], ['help'], ['setup', '--help'], ['uninstall', '--help']]) {
       const out = await attempt(args);
-      assert(out.code === 0 && out.stdout.startsWith(args[0] === 'setup' || args[0] === 'uninstall' ? `Usage: t3-tab ${args[0]}` : 't3-tab:'), `t3-tab ${args.join(' ')} exited ${out.code}:\n${out.stdout}${out.stderr}`);
+      assert(out.code === 0 && out.stdout.startsWith(args[0] === 'setup' || args[0] === 'uninstall' ? `Usage: backseat-browser ${args[0]}` : 'backseat-browser:'), `backseat-browser ${args.join(' ')} exited ${out.code}:\n${out.stdout}${out.stderr}`);
     }
     const none = await attempt(['setup']);
     assert(none.code === 1 && none.stdout.includes('--browser <chromium|chrome|brave|edge|vivaldi>') && none.stdout.includes('--user-data-dir <folder>'), `setup with no browser exited ${none.code}:\n${none.stdout}${none.stderr}`);

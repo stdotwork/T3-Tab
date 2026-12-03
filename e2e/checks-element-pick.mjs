@@ -114,7 +114,7 @@ export async function checkElementPick({ livePanel, sitePage, siteUrl, serviceWo
   await livePanel.locator('#btn-new').click();
   await livePanel.locator('.hero h1').waitFor();
   await livePanel.evaluate(() => {
-    const client = window.__t3tabT3;
+    const client = window.__backseatBrowserT3;
     window.__pickSent = [];
     window.__pickKept = { rpc: client.rpc, uploadAttachment: client.uploadAttachment, ensureScratchProject: client.ensureScratchProject };
     client.rpc = async (tag, payload) => {
@@ -159,7 +159,7 @@ export async function checkElementPick({ livePanel, sitePage, siteUrl, serviceWo
   // The made-up thread gives the tab back, and the client is the panel's own again.
   await panelRequest(serviceWorker, { type: 'panel.agentRemoveTab', id: 't3:pick-thread', tabId });
   await livePanel.evaluate(() => {
-    const client = window.__t3tabT3;
+    const client = window.__backseatBrowserT3;
     for (const [key, value] of Object.entries(window.__pickKept)) {
       if (Object.hasOwn(client, key)) delete client[key];
       if (client[key] !== value) client[key] = value;
@@ -168,5 +168,5 @@ export async function checkElementPick({ livePanel, sitePage, siteUrl, serviceWo
   });
   await livePanel.locator('#btn-new').click().catch(() => undefined);
   await sitePage.goto(`${siteUrl}/?agent=1`);
-  await sitePage.getByRole('heading', { name: 'T3-Tab E2E' }).waitFor();
+  await sitePage.getByRole('heading', { name: 'Backseat Browser E2E' }).waitFor();
 }

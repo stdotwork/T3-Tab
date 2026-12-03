@@ -1,4 +1,4 @@
-// A fake `t3` with the `thread start|send|show|list --json` behaviour T3-Tab relies on. `t3-mode` in the fake
+// A fake `t3` with the `thread start|send|show|list --json` behaviour Backseat Browser relies on. `t3-mode` in the fake
 // folder says whether the "server" is running. A started thread gets a long-lived agent process (t3-agent.mjs),
 // as a T3 provider session keeps its MCP servers across turns.
 import { spawn } from 'node:child_process';

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-T3-Tab exposes the user's own signed-in Chromium browser as MCP tools for coding agents (Claude Code,
+Backseat Browser exposes the user's own signed-in Chromium browser as MCP tools for coding agents (Claude Code,
 Codex, T3 Code threads and any MCP client), and adds a side panel that starts and continues real agent
 sessions, through T3 Code or directly. It never runs its own agent loop: the agent the user picks does the
 work, with the browser tools injected.
@@ -9,8 +9,8 @@ work, with the browser tools injected.
 
 - `packages/extension` — the WXT Manifest V3 Chromium extension, including its service worker and side panel.
 - `packages/server` — the Node.js/TypeScript daemon, Chrome native host and stdio MCP server. The
-  `t3-tab` binary in `dist/cli.js` provides all three commands, plus `setup` and `uninstall`.
-- `packages/helper` — the npm package `t3-tab` (not published yet): `build.mjs` bundles the server and its
+  `backseat-browser` binary in `dist/cli.js` provides all three commands, plus `setup` and `uninstall`.
+- `packages/helper` — the npm package `backseat-browser` (not published yet): `build.mjs` bundles the server and its
   dependencies into one file, `dist/cli.js`, which is what users install (below).
 - `scripts/` — `install-test-build.sh` (installs the packed helper from a GitHub prerelease, the stand-in for npm
   until the package is published) and `publish-test-build.sh` (refreshes that prerelease from a checkout).
@@ -18,7 +18,7 @@ work, with the browser tools injected.
 - `docs/decisions.md` — lasting v1 design decisions, tradeoffs and out-of-scope boundaries.
 - `e2e/` — the Playwright end-to-end harness; `e2e/harness.mjs` holds the setup the end-to-end run and the
   benchmark share (temporary HOME, headless Chromium with the extension, MCP clients).
-- `bench/` — the token benchmark, its fixed pages and its budget; `bench/compare` (T3-Tab against other browser MCP
+- `bench/` — the token benchmark, its fixed pages and its budget; `bench/compare` (Backseat Browser against other browser MCP
   servers, scripted calls) and `bench/agent` (the same, with a real model in the loop).
 - `.github/workflows/ci.yml` — the pull request and `main` checks.
 
@@ -40,10 +40,10 @@ pnpm bench:agent
 
 `pnpm build` writes the Chromium extension to `packages/extension/.output/chrome-mv3` and the packed helper's
 bundle to `packages/helper/dist/cli.js`.
-The built server is `packages/server/dist/cli.js`; `node_modules/.bin/t3-tab` runs it after installation. That is
-the developer path; users get the helper from `t3-tab setup` (see "Installing the helper").
+The built server is `packages/server/dist/cli.js`; `node_modules/.bin/backseat-browser` runs it after installation. That is
+the developer path; users get the helper from `backseat-browser setup` (see "Installing the helper").
 `pnpm e2e` first installs the helper the way a user does (`e2e/checks-product-install.mjs`): `npm pack` of
-`packages/helper`, then `npx --package <tarball> t3-tab setup` run from a temporary folder outside the repository
+`packages/helper`, then `npx --package <tarball> backseat-browser setup` run from a temporary folder outside the repository
 with a temporary HOME, into a headless Chromium that is already running with the extension and no helper. It checks
 that the extension opened its welcome tab on install and that the tab's one button copies the command it shows and
 opens the real side panel on that tab (read over the DevTools protocol, since Playwright does not list side panels):
@@ -85,7 +85,7 @@ worker's idle timeout, then asks the daemon whether the browser is still connect
 edits, `--print`, a second install, uninstall and, when both agent CLIs are available, their CLI path and
 `mcp list` output. The `daemon.json` token sent with the extension's `Origin` is refused. It then checks side-panel sessions (`e2e/panel-sessions.mjs`) with fake `t3`, `claude`
 and `codex` commands (`e2e/fakes/`) first on the daemon's PATH, which record their arguments and drive the
-real `t3-tab mcp` server: a T3 thread started with project, provider and model claims the owner's tab and
+real `backseat-browser mcp` server: a T3 thread started with project, provider and model claims the owner's tab and
 reads it, is continued with `t3 thread send` and polled with `t3 thread show`; a made-up claim code and a
 used one are refused; T3 stopped and T3 missing are reported; direct Claude Code and Codex runs start with
 their isolating flags, read the tab, and are resumed with the session id they printed and a new claim code;
@@ -136,15 +136,15 @@ card scrolled out of the prompt list takes no key; that a T3 approval without `a
 that one T3 cannot take an answer for (not `live`) has its answers disabled and says why; that Escape on another control
 does nothing; that T3's warning shows on its answer; and that a `goto` card names its address, its tab and that it is
 another tab. It renders the panel from that state and, when
-`T3_TAB_E2E_SCREENSHOT` names a file, saves a screenshot there. It prints each reply and its size. Every
-process it starts uses a temporary HOME and XDG directories without the caller's `T3CODE_*` and `T3_TAB_*`
-variables, `t3` is pinned to the fake through `T3_TAB_T3`, and every browser is headless, with a short temporary folder of its own, because Chromium aborts when its socket path gets too long. Last of all it stops the daemon (`e2e/checks-reconnect.mjs`) and checks that an MCP client that was already running gets a new session on its next call, is told once, in the first reply of its new session, that the earlier one ended, and, with the browser's native host manifest moved aside so the browser cannot reach the new daemon, that each call that fails until it is put back and the browser reconnects says no browser is connected. Before an MCP client calls a tool, the e2e and bench harness wait for the browser with the daemon's own `status` control request (`daemonBrowsers` in `e2e/harness.mjs`, with `daemon.json`'s token), which no MCP tool exposes.
+`BACKSEAT_BROWSER_E2E_SCREENSHOT` names a file, saves a screenshot there. It prints each reply and its size. Every
+process it starts uses a temporary HOME and XDG directories without the caller's `T3CODE_*` and `BACKSEAT_BROWSER_*`
+variables, `t3` is pinned to the fake through `BACKSEAT_BROWSER_T3`, and every browser is headless, with a short temporary folder of its own, because Chromium aborts when its socket path gets too long. Last of all it stops the daemon (`e2e/checks-reconnect.mjs`) and checks that an MCP client that was already running gets a new session on its next call, is told once, in the first reply of its new session, that the earlier one ended, and, with the browser's native host manifest moved aside so the browser cannot reach the new daemon, that each call that fails until it is put back and the browser reconnects says no browser is connected. Before an MCP client calls a tool, the e2e and bench harness wait for the browser with the daemon's own `status` control request (`daemonBrowsers` in `e2e/harness.mjs`, with `daemon.json`'s token), which no MCP tool exposes.
 
 `e2e/panel-flow.mjs` (not part of `pnpm e2e`, because it needs a real agent login) walks the panel from first open to
 finished threads against a real throwaway T3 and again with T3 absent, and saves each screen at 400 px in light and
-dark to the folder named by `T3_TAB_FLOW_SHOTS`.
+dark to the folder named by `BACKSEAT_BROWSER_FLOW_SHOTS`.
 
-`pnpm captures` (after `pnpm build`, with `T3_TAB_CAPTURES_DIR` naming an output folder; not part of `pnpm e2e`) renders every panel view at 400 x 800 in light and dark from one fixed shopping scenario with the e2e fakes and the product's `npx t3-tab@latest setup` command, and writes it three ways: `panel/` as drawn, `framed/` on one browser-window frame with the product's and T3 Code's names masked (for blind rating beside other products), `framed-named/` on the same frame unmasked, and the welcome tab as a 1280 x 800 browser tab in `welcome/` (`e2e/captures.mjs`).
+`pnpm captures` (after `pnpm build`, with `BACKSEAT_BROWSER_CAPTURES_DIR` naming an output folder; not part of `pnpm e2e`) renders every panel view at 400 x 800 in light and dark from one fixed shopping scenario with the e2e fakes and the product's `npx backseat-browser@latest setup` command, and writes it three ways: `panel/` as drawn, `framed/` on one browser-window frame with the product's and T3 Code's names masked (for blind rating beside other products), `framed-named/` on the same frame unmasked, and the welcome tab as a 1280 x 800 browser tab in `welcome/` (`e2e/captures.mjs`).
 
 `pnpm bench` (after `pnpm build`) measures what an agent is sent, in characters and estimated tokens: the
 `tools/list` payload (total and per tool) and each tool reply on six fixed tasks over five local pages
@@ -165,7 +165,7 @@ current run (the measured number plus 5%, plus 40% for JPEG bytes, which vary wi
 change only on purpose and give the reason in the PR. `pnpm bench --check results.json` judges a saved
 results file without a browser. Changing `bench/pages.mjs` changes every number, so redo the budget with it.
 
-`pnpm bench:compare` and `pnpm bench:agent` (after `pnpm build`) set T3-Tab against `chrome-devtools-mcp` (default and
+`pnpm bench:compare` and `pnpm bench:agent` (after `pnpm build`) set Backseat Browser against `chrome-devtools-mcp` (default and
 `--slim`), Playwright MCP, agent-browser and Playwriter; neither is part of CI or `pnpm test`, and each has a README in its folder.
 `bench:compare` sends each tool a fixed call sequence, no model, and counts what comes back. `bench:agent` runs a real model
 (headless Claude Code, Haiku 5.5 by default, one MCP server and no built-in tools, a temporary HOME) on ten local tasks, or with
@@ -173,20 +173,20 @@ results file without a browser. Changing `bench/pages.mjs` changes every number,
 its site changed, never to suit a tool; needs network and keeps the rate low). Success is checked from the page or a known answer,
 never from the model's words. Every run is also measured net of a no-tool baseline run on the same task, so a tool is judged on
 tool-attributable tokens (a run's tokens minus the input of the baseline's first request, not the baseline's whole run: with no tools the model improvises and Claude Code continues it, so a whole baseline run makes several requests and its total moves by thousands of tokens) and model requests, as the geometric mean over tasks of
-per-task ratios against T3-Tab with a 90% bootstrap interval; `--repeats` defaults to 5. It needs a model route in the
+per-task ratios against Backseat Browser with a 90% bootstrap interval; `--repeats` defaults to 5. It needs a model route in the
 environment (`ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN`, or `CLAUDE_CODE_OAUTH_TOKEN`) and spends real quota: run it
 with a small `--repeats`, `--tools` and `--tasks` while developing. The other tools' browsers start with `--disable-extensions`,
 because this machine registers Claude in Chrome system-wide and a browser with a new profile would install it. Every browser
-the benchmarks start themselves (`bench/compare` and `bench/agent`, T3-Tab's included) also gets
+the benchmarks start themselves (`bench/compare` and `bench/agent`, Backseat Browser's included) also gets
 `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable` (`NO_HTTPS_UPGRADE_FLAG` in `e2e/harness.mjs`), as Playwright's
 launches do, so a run on an http site does not depend on whether its https side answers. The end-to-end browsers keep the upgrade
 on, to behave as the owner's does; their sites are on loopback addresses, which the browser does not upgrade.
 
 ## Installing the helper
 
-Users add the extension from the browser's store and run one command from any folder: `npx t3-tab@latest setup`.
+Users add the extension from the browser's store and run one command from any folder: `npx backseat-browser@latest setup`.
 On a fresh install (`runtime.onInstalled` with reason `install`) the extension opens a tab of its own, `welcome.html`,
-whose one button, "Copy the command and open T3-Tab", copies the command and opens the side panel on that tab, so the
+whose one button, "Copy the command and open Backseat Browser", copies the command and opens the side panel on that tab, so the
 owner does not have to find the toolbar icon, which the browser keeps under the puzzle piece until it is pinned. The
 browser opens a side panel only from a user gesture: called from the service worker with none, `sidePanel.open` fails
 with "may only be called in response to a user gesture", so `onInstalled` cannot open the panel itself; from a click on
@@ -198,30 +198,30 @@ card goes by itself once the helper connects (`SetupCard` in `Setup.tsx`; there 
 command is held in `packages/extension/src/helper-command.ts`, with the test command the prototype build shows until the
 package is published, behind one constant, `HELPER_CHANNEL`. It needs Node.js
 20 or newer; without it the shell reports `npx` or `node` not found and the panel keeps showing the command.
-`setup` runs from the bundled file (an unbundled build refuses; `__T3_TAB_VERSION__` is set only by the bundler):
+`setup` runs from the bundled file (an unbundled build refuses; `__BACKSEAT_BROWSER_VERSION__` is set only by the bundler):
 
 - It copies the bundle to the per-user helper folder (`helperLayout` in `packages/server/src/helper-layout.ts`:
-  `$XDG_DATA_HOME` or `~/.local/share/t3-tab` on Linux, `~/Library/Application Support/T3-Tab` on macOS,
-  `%LOCALAPPDATA%\T3-Tab` on Windows) and writes the launchers `t3-tab` and `native-host` (`.cmd` on Windows) that run it
+  `$XDG_DATA_HOME` or `~/.local/share/backseat-browser` on Linux, `~/Library/Application Support/Backseat Browser` on macOS,
+  `%LOCALAPPDATA%\Backseat Browser` on Windows) and writes the launchers `backseat-browser` and `native-host` (`.cmd` on Windows) that run it
   with the Node that ran `setup`, or `node` on PATH if that one is gone. `install.json` records the version and
   everything `setup` wrote.
 - It registers the native host for every browser it finds (`install-native-host.ts`): Chromium, Chrome, Brave, Edge
-  and Vivaldi. Linux and macOS write `NativeMessagingHosts/com.t3tab.native.json` in the browser's profile folder
+  and Vivaldi. Linux and macOS write `NativeMessagingHosts/com.backseatbrowser.native.json` in the browser's profile folder
   (Linux honours `XDG_CONFIG_HOME`), and also in the profile folder of a browser process running with its own
   `--user-data-dir`, which a browser reads instead of its usual folder (`runningProfiles`: `/proc` on Linux, `ps` on
   macOS). Browsers running headless and profiles under a temporary folder are test browsers and are skipped;
   `--user-data-dir <folder>` names a folder to serve whatever it is, running or not. Windows adds an HKCU key per browser
-  (`Software\<vendor>\NativeMessagingHosts\com.t3tab.native`, through `reg.exe`) pointing at one manifest file in the
+  (`Software\<vendor>\NativeMessagingHosts\com.backseatbrowser.native`, through `reg.exe`) pointing at one manifest file in the
   helper folder. The manifest allows `EXTENSION_IDS` (the manifest `key`'s ID, plus `STORE_EXTENSION_ID` once set in
   `packages/protocol/src/index.ts`).
 - It stops a running daemon whose `daemon.json` shows another helper or protocol version (after an authenticated
   health check, so a reused process number is never signalled), so the browser's next connection starts the new one.
-- `--agents` also adds T3-Tab to Claude Code and Codex when found; the panel's Add buttons do the same one agent at
+- `--agents` also adds Backseat Browser to Claude Code and Codex when found; the panel's Add buttons do the same one agent at
   a time (`Setup.addAgent`). The entry is the launcher with `mcp` (`mcpCommand`), or Node and the installed file on
   Windows, never a checkout path or the npx cache. `--print` describes without writing.
-- `uninstall` (also from the installed `t3-tab`) first removes every registration in `install.json` and the usual places and
+- `uninstall` (also from the installed `backseat-browser`) first removes every registration in `install.json` and the usual places and
   the native host launcher, so the browser can no longer start the helper, then stops the daemon, removes agent entries, the
-  helper folder, stops a daemon that started in between, and removes the state folder; a manifest that is not T3-Tab's is
+  helper folder, stops a daemon that started in between, and removes the state folder; a manifest that is not Backseat Browser's is
   left alone. With `--claude` or `--codex` it removes only those agents' entries and keeps the rest, which the other
   agent and the browser still use.
 - With no browser link written, `setup` says how to name one (`--browser`, `--user-data-dir`) and exits 1. `--help`,
@@ -237,9 +237,9 @@ protocol version says so), and shows the command or a pointer to the extensions 
 **The panel and the service worker can be different builds.** An unpacked extension's panel files are read from disk
 each time the panel opens, but its service worker keeps the code it started with until the extension is reloaded (the
 daemon link's 20-second ping keeps it alive), so after a rebuild a new panel can talk to an old worker. Both carry
-`BUILD_ID` (`src/build-id.ts`, set per build by `wxt.config.ts`; `T3_TAB_BUILD_ID` fixes it). The panel asks the worker
+`BUILD_ID` (`src/build-id.ts`, set per build by `wxt.config.ts`; `BACKSEAT_BROWSER_BUILD_ID` fixes it). The panel asks the worker
 `panel.build` first (`checkWorkerBuild` in `lib/store.ts`). A different ID, or a worker too old to know the request
-(it answers `Invalid panel request`), makes the panel write `t3tab.workerReload` (its build ID and the time) to
+(it answers `Invalid panel request`), makes the panel write `backseatbrowser.workerReload` (its build ID and the time) to
 `chrome.storage.local` and call `chrome.runtime.reload()`, which closes the panel; opening it again finds the new worker.
 The write comes first and a reload already tried for the same panel build in the last five minutes is not repeated, so
 it cannot loop: the panel then says the extension is still an old build and to reload it on the extensions page. A
@@ -262,20 +262,20 @@ on those systems. Linux was run, with Node 26.13.1 only.
 The developer path, from a checkout. Build before running the CLI:
 
 ```sh
-pnpm exec t3-tab install
-pnpm exec t3-tab install --claude --codex --browser chromium
-pnpm exec t3-tab install --print
-pnpm exec t3-tab uninstall
-pnpm exec t3-tab uninstall --claude --codex
-pnpm exec t3-tab daemon
-pnpm exec t3-tab native-host install --browser chromium
-pnpm exec t3-tab native-host install --browser chrome
-pnpm exec t3-tab native-host install --browser brave
-pnpm exec t3-tab mcp
+pnpm exec backseat-browser install
+pnpm exec backseat-browser install --claude --codex --browser chromium
+pnpm exec backseat-browser install --print
+pnpm exec backseat-browser uninstall
+pnpm exec backseat-browser uninstall --claude --codex
+pnpm exec backseat-browser daemon
+pnpm exec backseat-browser native-host install --browser chromium
+pnpm exec backseat-browser native-host install --browser chrome
+pnpm exec backseat-browser native-host install --browser brave
+pnpm exec backseat-browser mcp
 ```
 
 `setup` is what users run (see above); from a checkout it refuses, because only the bundle can be copied.
-`install` registers `t3-tab mcp` as a user-level stdio MCP server for Claude Code in `~/.claude.json` and
+`install` registers `backseat-browser mcp` as a user-level stdio MCP server for Claude Code in `~/.claude.json` and
 Codex in `$CODEX_HOME/config.toml` (`~/.codex/config.toml` when `CODEX_HOME` is unset), with a 330-second
 `tool_timeout_sec`, because a browser prompt can wait longer than Codex's 60-second default. When neither `--claude`
 nor `--codex` is given, it registers every agent whose CLI or config it finds. When `--browser` is omitted, it installs
@@ -283,15 +283,15 @@ the native host for every Chromium, Chrome, Brave, Edge or Vivaldi installation 
 and otherwise edits the config file directly. The registered command uses absolute paths to the running Node
 binary and built `dist/cli.js`, so it works from any working directory. Running `install` again leaves one
 entry. `install --print` describes the same changes, including running profiles, without writing anything. `uninstall`
-removes the `t3-tab` entries, plus the helper, native host manifests and state; `--claude` and `--codex` limit it to
+removes the `backseat-browser` entries, plus the helper, native host manifests and state; `--claude` and `--codex` limit it to
 those agents' entries.
 
-`daemon` listens on `127.0.0.1:8765` by default. Set `T3_TAB_PORT` or pass `--port <number>` to change the
-port. Its random token is stored in `$XDG_STATE_HOME/t3-tab/daemon.json` with mode `0600`, falling back to
-`$HOME/.local/state/t3-tab/daemon.json`. The extension has its own random token in `extension.json` in the same
+`daemon` listens on `127.0.0.1:8765` by default. Set `BACKSEAT_BROWSER_PORT` or pass `--port <number>` to change the
+port. Its random token is stored in `$XDG_STATE_HOME/backseat-browser/daemon.json` with mode `0600`, falling back to
+`$HOME/.local/state/backseat-browser/daemon.json`. The extension has its own random token in `extension.json` in the same
 folder, also `0600`, which the native host passes to the extension. The daemon gives the extension role only to that
 token together with the extension's `Origin`, so an MCP client using the `daemon.json` token cannot connect as the
-extension. Any program running as the owner can read either file or run `t3-tab native-host` to get the extension
+extension. Any program running as the owner can read either file or run `backseat-browser native-host` to get the extension
 token. `native-host` is normally started by Chromium, not by hand. `mcp`
 serves the `tabs`, `read`, `screenshot`, `act` and `run_js` tools over stdio and starts the daemon
 when needed. Its `tools/list` (`listedTools` in `mcp.ts`) is made from the same shapes the calls are checked against
@@ -547,7 +547,7 @@ dialog (a `mouseover` handler's `alert`) has already sent its press, which the p
 release is not sent.
 A tab the owner cannot see (not the active tab of its window, or in a window that is minimised, `visibility.ts`;
 a window that is merely not in focus is still on screen) that has been in the background for a few seconds can ignore the mouse wheel and draw no frame. There a
-wheel scroll reads the scroll position of the page and of the elements under the pointer (`scroll.ts`, in T3-Tab's own
+wheel scroll reads the scroll position of the page and of the elements under the pointer (`scroll.ts`, in Backseat Browser's own
 world) before and after, and the step fails with a reason when nothing moved although the page or one of them had room. The
 reading stops at a scroller that overflows on the wheel's axis and whose `overscroll-behavior` keeps the wheel, and treats a page with `overflow` hidden or clipped
 as having no room; a page at its end or one that does not scroll is not an error. In a tab the owner can see a scroll is never
@@ -571,7 +571,7 @@ and says how many more there were (`(N more matches; narrow the query)`).
 
 **Redacted fields** (`packages/extension/src/password.ts`, called from `readPage` on the raw tree, before `slimAxNodes` trims
 it). Every node that holds a value, and every field the reader prints a value for (textbox, searchbox, combobox, spinbutton,
-slider, and a date, time or color input), is checked, whatever its ARIA role: one `DOM.resolveNode` each into T3-Tab's own isolated world, so a page cannot change
+slider, and a date, time or color input), is checked, whatever its ARIA role: one `DOM.resolveNode` each into Backseat Browser's own isolated world, so a page cannot change
 what `type`, `autocomplete` or `getComputedStyle` answer, then one `Runtime.callFunctionOn` per batch of 25, which also reads
 the value the field really holds. The value is removed and the line renders as `value=<redacted>`, with no length, when the field is:
 - a password input (the check is the element's `type`, not its role);
@@ -598,7 +598,7 @@ it in its text, so each secret is followed wherever it can have gone, with the v
 cut. The analysis (`redactPasswordValues`) does each step once for the whole page, so what it costs follows the size of the tree
 and of the values, not their product:
 - *Which values.* The fields the checks above found, the values of the hidden fields inside what names were built from, and the
-  page's own list: before the tree is read, one `Runtime.evaluate` in T3-Tab's world (`COLLECT_SECRETS` in `page.ts`) lists the
+  page's own list: before the tree is read, one `Runtime.evaluate` in Backseat Browser's world (`COLLECT_SECRETS` in `page.ts`) lists the
   value of every input and textarea that is a password input, marked by `autocomplete` or masked, in the document, open shadow
   roots and same-origin frames, **hidden fields included whether or not a name was built from them** (up to 3,000 values, at
   most 5,000 fields asked about their style, 200,000 elements). A failed call leaves that list empty and the read goes on.
@@ -653,7 +653,7 @@ and of the values, not their product:
   was not checked in a real browser). Each entry keeps the matchers built from its values, and their address forms, until
   the values change; finding which tree values an address holds compares the address with those kept forms. Before a `click`, `press`, `select`, `fill` or `type` step, `act`
   collects the page's secret values again (`rememberPageSecrets`, about 1 ms on a small form and 12 ms on a page of 3,000
-  masked fields; the whole collection, making T3-Tab's world on a new document included, is given up after 2 s), and before a `scroll`, `hover` or `wait` only when a field step ran or the document
+  masked fields; the whole collection, making Backseat Browser's world on a new document included, is given up after 2 s), and before a `scroll`, `hover` or `wait` only when a field step ran or the document
   changed since the last collection, so a form the owner or an earlier step filled after the last read is covered whatever
   sends it: a click, a key press, or page script a step sets off, such as a `select` whose change submits.
 - *The budget.* The steps after the checks run under a time budget of 1.5 s (`budgetMs`). Past it, the analysis stops and
@@ -680,7 +680,7 @@ false positive, on purpose).
 
 ## Sessions and permissions
 
-T3-Tab protects the browser from websites and from other users or machines. It does not protect it from programs
+Backseat Browser protects the browser from websites and from other users or machines. It does not protect it from programs
 running as the owner, which can already read the owner's home folder, browser profile and T3's own data.
 
 The daemon issues each session id and binds it to the control connection that registered it; tool requests
@@ -692,10 +692,10 @@ Where that group shows depends on who started the session (`startedFromPanel` in
 call) or when the T3 thread the daemon proved it runs for is one the panel bound a claim to. Its group is expanded, and
 expanded again with each tab it opens, as before. Any other session reached for the tools by itself (an MCP client of
 the owner's own, a T3 thread not started from the panel): its group is created collapsed with its first tab, one chip in
-the owner's tab strip, and T3-Tab never collapses it again, so a group the owner expanded stays open. A session taken for
+the owner's tab strip, and Backseat Browser never collapses it again, so a group the owner expanded stays open. A session taken for
 self-started whose claim arrives after its first tab (a panel-launched T3 agent that opened a tab before claiming, or a
 thread that could not be proven, off Linux) has its group expanded once, when it redeems the code or when the panel binds
-the code to its proven thread (`expandStartedCollapsedGroup`). Only a group T3-Tab created collapsed is expanded that
+the code to its proven thread (`expandStartedCollapsedGroup`). Only a group Backseat Browser created collapsed is expanded that
 way; the owner's own groups are never collapsed or expanded. The tabs open in the background either way, and act,
 screenshots and scrolling work in a collapsed group's tab as in any background tab; `tabs switch` brings the tab to the
 front, which expands its group, as Chrome does. A later turn of a direct run that has no tabs left to share gets no
@@ -728,7 +728,7 @@ action. `tabs list`, `switch` and `open` show only the origin and `[needs approv
 current origin the session has not approved (and the site is not set to `read` or `allow`). A tab opened
 from a tab of a session, through `chrome.webNavigation.onCreatedNavigationTarget`, joins that session's
 group without inheriting origin approval; a tab opened from any other tab, such as one of the owner's own
-(shared or not), is left alone. A prompt names its site and its tab's title, or, for a page being opened (which has no tab yet), the address it would load. An act prompt also says what the batch will do (`click “Add to cart”`): the MCP server builds that from each step's action and the role and name its reads printed for the step's ref (`RefTable.targetOf`, `actSummary` in `tools.ts`), sends it with `page.act` as `summary`, and the extension keeps it only when it describes that very batch (`summaryForSteps`: one entry per step, each with that step's action and, for a key, its key, every field checked as `cleanActSummary` does), else the prompt says "act on". It never holds the text a step types, the option it picks, or a key that is a character (a key is shown only as a named key or a shortcut with each modifier once, at most 24 characters), and its names are the MCP server's own, from its read of the tree the extension redacted; the extension cannot tell them from names a program running as the owner made up, which is outside T3-Tab's trust model (above). The daemon passes the steps on with the prompt, checked the same way (`parsePromptNotice`), so the question in the agent's thread names the action too. It can time out or be declined, and one session may
+(shared or not), is left alone. A prompt names its site and its tab's title, or, for a page being opened (which has no tab yet), the address it would load. An act prompt also says what the batch will do (`click “Add to cart”`): the MCP server builds that from each step's action and the role and name its reads printed for the step's ref (`RefTable.targetOf`, `actSummary` in `tools.ts`), sends it with `page.act` as `summary`, and the extension keeps it only when it describes that very batch (`summaryForSteps`: one entry per step, each with that step's action and, for a key, its key, every field checked as `cleanActSummary` does), else the prompt says "act on". It never holds the text a step types, the option it picks, or a key that is a character (a key is shown only as a named key or a shortcut with each modifier once, at most 24 characters), and its names are the MCP server's own, from its read of the tree the extension redacted; the extension cannot tell them from names a program running as the owner made up, which is outside Backseat Browser's trust model (above). The daemon passes the steps on with the prompt, checked the same way (`parsePromptNotice`), so the question in the agent's thread names the action too. It can time out or be declined, and one session may
 have at most three waiting prompts. The side panel keeps prompt rows stable and disables a prompt's buttons
 for 500 ms when it appears, again whenever a row is removed or inserted above another, whenever it becomes the card
 Enter and Escape answer, and when the panel is shown again after it was hidden. A thread's T3 approval is in the same
@@ -770,7 +770,7 @@ the breadcrumb (`Settings / General`) and Close, as T3's settings have. T3 Code'
 paints it, not as its palette file lists it: in dark a black canvas with the thread list on the card surface, so the list
 sits lighter than the canvas in dark and darker in light (`T3_CODE_PAINTED_DARK` in `lib/theme.ts`); its sharing and prompt calls live in
 `packages/extension/src/panel.ts`, and the policy is in `permissions.ts`, `sessions.ts` and `tabs.ts`. The extension's icon
-is T3-Tab's own: `packages/extension/icon-source.svg`, rendered to `public/icons/`. T3 Code's mark appears only on the row
+is Backseat Browser's own: `packages/extension/icon-source.svg`, rendered to `public/icons/`. T3 Code's mark appears only on the row
 that names T3 Code.
 
 The panel bundles Inter Variable's Latin and Latin-ext faces only (`entrypoints/sidepanel/inter.css`); text in another script
@@ -841,7 +841,7 @@ row is not among the last eight steps shown; browser prompts sit above the compo
 float over the hero's lower part so nothing moves. In a question card, keys 1 to 9 choose
 an option unless the owner is typing, and Enter in the answer box moves on or submits. Browser steps name the action and
 the element it was on (`Clicked “Add to cart”`, `Filled “Email” and “Password”`; `actStepsText` in `packages/protocol`),
-taken from what the thread's earlier T3-Tab replies printed for that ref on that tab (`RefNames` in `lib/thread-model.ts`),
+taken from what the thread's earlier Backseat Browser replies printed for that ref on that tab (`RefNames` in `lib/thread-model.ts`),
 or the site when the element is not known, with one icon per tool; never the text typed into a field, an option chosen or a
 key that is a character. An element's name is the page's own words, so it is shown on one line of at most 40 characters,
 with its quote marks of every kind turned into `'` and its bidirectional and zero-width marks dropped (`plainName` in
@@ -850,7 +850,7 @@ card names. A reply's part about each tab starts at its `tab <id>` or `Opened ta
 error before it names no element), and a tab's names start again with a load, a document the session sees for the first
 time (its head names title and address) or a whole read, so a ref of an earlier page is not named after the page changed.
 Each step's reply is taken apart once, not again on every event that redraws the thread. T3 leaves a tool's reply out of the
-thread it streams, so the panel fetches each finished T3-Tab step's reply with `orchestration.getTurnItem`, as T3's own
+thread it streams, so the panel fetches each finished Backseat Browser step's reply with `orchestration.getTurnItem`, as T3's own
 client fetches a step's detail: at most four at a time, each given up after ten seconds, and one that failed or timed out
 keeps the words it has and is not asked again while the panel is open (`lib/turn-replies.ts`). The replies stay on the
 panel's T3 client, by thread and step, for the 50 threads shown last, so a thread opened again fetches only its new
@@ -880,7 +880,7 @@ thread and normal prompts.
 
 This widens what Full access reaches. A process in a T3 terminal also carries that thread's id, so an agent the owner
 starts there counts as that thread. The check stops a mislabelled command, not a program running as the owner that rewrites
-its own environment, which is outside T3-Tab's trust model as before. It names the thread only; the mode is still T3's
+its own environment, which is outside Backseat Browser's trust model as before. It names the thread only; the mode is still T3's
 answer per request.
 
 When a request needs a prompt, the extension asks the daemon, which runs `t3 thread show --json --messages 0 <threadId>` for
@@ -901,7 +901,7 @@ other check still runs. Withdrawing a claim no thread was bound to also takes ba
 
 ## Side panel sessions
 
-The side panel starts and continues agents with the owner's tabs; T3-Tab never runs a model. When T3 Code is
+The side panel starts and continues agents with the owner's tabs; Backseat Browser never runs a model. When T3 Code is
 connected the panel is a T3 client and T3 starts and runs every thread. When it is not, the picked provider runs
 directly through the daemon and feeds the same thread view.
 
@@ -930,7 +930,7 @@ directly through the daemon and feeds the same thread view.
 - **The composer.** The bottom row is T3's: the paperclip at the left end, then Pick element (below), the model, the mic and send (Stop in its
   place while a turn runs, drawn at the same 16 px as the other icons), every control 32 px and the row 8 px from the
   box's edges. A direct run whose model is the agent's own default names the agent on the chip ("Claude Code"), not
-  "Default", since T3-Tab never learns which model that is. Until an agent is known (the helper is still missing, or found
+  "Default", since Backseat Browser never learns which model that is. Until an agent is known (the helper is still missing, or found
   none) there is no chip at all, and the greyed Send points to the setup card's line saying it waits for the helper
   (`aria-describedby`, and its title). A running turn's header reads "Working…" until its first full
   second, then "Working for 7s" in whole seconds, as T3's timer counts; it never shows "0.0s". The access level (runtime mode) is in the model picker's footer, as
@@ -956,7 +956,7 @@ directly through the daemon and feeds the same thread view.
   it. The element is then read as `read` reads the page (`readTab` in `page.ts`, so every redaction applies): the
   nearest node a read keeps (a `<span>` in a button reads as the button; a node in a frame of another site fails the
   pick), its lines as `read` prints them one level deep without refs (`value=<redacted>` for a secret field), a short
-  CSS selector and its tag found in T3-Tab's own world, its outer HTML with every `<input>`'s `value` and every
+  CSS selector and its tag found in Backseat Browser's own world, its outer HTML with every `<input>`'s `value` and every
   `<textarea>`'s text taken out and the tab's known secret values removed (`scrubKnown`), cut to 2,000 characters, and
   a crop of the part of it on screen (`Page.captureScreenshot` with a clip, at most 800 px, JPEG). The worker holds it
   until the panel takes it (`panel.pickTake`); `panel.state` says only where the pick is (`pick`). It shows as a chip
@@ -992,10 +992,10 @@ directly through the daemon and feeds the same thread view.
   edited, and any theme can be duplicated with all its colours and both of its modes. A name already in use gets a number
   instead of replacing that theme. A change reaches panels open on other tabs through `chrome.storage.onChanged`. Custom
   CSS goes through T3's own filter, which removes rules that load remote files.
-- **Adding the tools to the owner's agents.** Add in Settings → Connections registers `t3-tab mcp` for the owner's own Claude Code and Codex
+- **Adding the tools to the owner's agents.** Add in Settings → Connections registers `backseat-browser mcp` for the owner's own Claude Code and Codex
   sessions; threads started in the panel do not need it. The panel has no Remove button, so it never edits agent configuration
-  itself. Connections shows the command that removes the entry: `claude mcp remove -s user t3-tab` or
-  `codex mcp remove t3-tab` (or `t3-tab uninstall --claude` / `--codex`).
+  itself. Connections shows the command that removes the entry: `claude mcp remove -s user backseat-browser` or
+  `codex mcp remove backseat-browser` (or `backseat-browser uninstall --claude` / `--codex`).
 
 For direct runs and the older routes, the panel asks the extension's service worker, which passes the request over
 its link to the daemon (`browser.daemonRequest`, answered with `daemon.reply`). The daemon keeps those conversations
@@ -1007,7 +1007,7 @@ in memory (`packages/server/src/agents/`), so they end when it stops.
   A run waiting on an answer stays followed, polled less often up to every 30 seconds. `idle` and `completed`
   show as done; `failed`, `interrupted`, `cancelled` and `rolled_back` show as failed with a fixed sentence for
   that status, because `t3 thread show --json` prints no failure reason (the reason stays in T3 Code); a
-  status T3-Tab does not know stays followed. After 6 hours T3-Tab stops following and shows that as a failure,
+  status Backseat Browser does not know stays followed. After 6 hours Backseat Browser stops following and shows that as a failure,
   though the thread may still be running in T3. Each `t3 thread` command signs in to T3
   for a moment, so the panel checks T3's state at most once a minute unless the owner reopens the panel. The project is
   a T3 project id or a folder inside one; provider and model are optional (both or neither). The `t3` CLI has
@@ -1020,12 +1020,12 @@ in memory (`packages/server/src/agents/`), so they end when it stops.
   after the record can still pass, and a forward wall-clock step after T3 started can refuse T3 until it restarts. A
   backward wall-clock step makes processes look as if they started earlier, so a process that reused T3's recorded pid
   could pass the start-time check; it still has to hold the accepted connection, and programs running as the owner are
-  outside T3-Tab's trust model anyway. Where there is no `/proc` (any platform but Linux), T3-Tab sends nothing.
-- **The older T3 sign-in is gone.** T3-Tab used to sign in to T3's `/mcp` for its project and model lists and keep a
+  outside Backseat Browser's trust model anyway. Where there is no `/proc` (any platform but Linux), Backseat Browser sends nothing.
+- **The older T3 sign-in is gone.** Backseat Browser used to sign in to T3's `/mcp` for its project and model lists and keep a
   read-only token in `t3-credential.json`. When the daemon starts it deletes that file and any temporary copy of it
   (`agents/stale-t3-credential.ts`). T3 offers a client no way to revoke itself, so such a grant stays listed in T3's
   Settings → Sharing & access until it expires, at most 30 days after it was made.
-- **Finding `t3`.** `T3_TAB_T3` when set (and then only it), else `t3` on PATH or in the usual install
+- **Finding `t3`.** `BACKSEAT_BROWSER_T3` when set (and then only it), else `t3` on PATH or in the usual install
   folders, else the launchers listed in `<T3 home>/runtime/launchers`, else `<T3 home>/runtime/bin/t3`, else
   the desktop app's launcher `<T3 home>/bin/t3`, else the newest fully installed
   `<T3 home>/runtime/versions/<version>/t3`; the T3 home is `T3CODE_HOME` or `~/.t3`. Whether T3 is running
@@ -1035,23 +1035,23 @@ in memory (`packages/server/src/agents/`), so they end when it stops.
   process, continued with the session id the CLI printed. Images go with a turn as the CLI takes them: Claude Code gets
   `--input-format stream-json` and one user message line with the text and a base64 image block per image; Codex gets
   `--image=<file>` for each, written to a `0600` file in a private folder under the state folder and removed when the turn
-  ends. The agent gets T3-Tab's tools and no others:
+  ends. The agent gets Backseat Browser's tools and no others:
   - Claude Code: `claude -p [--input-format stream-json] --output-format stream-json --verbose --restricted --setting-sources ""
-    --strict-mcp-config --mcp-config <T3-Tab only> --tools "" --allowedTools mcp__t3-tab --permission-mode
+    --strict-mcp-config --mcp-config <Backseat Browser only> --tools "" --allowedTools mcp__backseat-browser --permission-mode
     dontAsk --disable-slash-commands [--model <m>] [--resume <session>]`. User, project and local settings and
     their hooks are not loaded, there are no built-in tools, and anything not allowed is denied without a
     prompt. The login is untouched. Organization-managed settings still apply, and a `CLAUDE.md` in the folder
     is still read as text.
   - Codex: `codex exec [resume] --json --skip-git-repo-check --ignore-user-config --ignore-rules --disable
     <feature>… -c approval_policy="never" -c sandbox_mode="read-only" -c web_search="disabled" -c
-    mcp_servers.t3-tab.*=… [--image=<file>…] [-m <m>] [<session>] -`. `$CODEX_HOME/config.toml` is ignored while the login there
+    mcp_servers.backseat-browser.*=… [--image=<file>…] [-m <m>] [<session>] -`. `$CODEX_HOME/config.toml` is ignored while the login there
     still works, which also leaves a project's `.codex/config.toml` untrusted and unapplied. The disabled
     features are the shell, image viewing, apps, plugins, hooks, sub-agents, browser and computer use, image
     generation, goals, memories and web search; `--disable` stops the run if Codex no longer knows a name. Codex
     0.166.0 keeps `unified_exec` on whatever the flag says, and registers no shell tool while `shell_tool` is off,
     so `shell_tool` is the setting that removes the shell. The
-    `t3-tab` entry sets its command, arguments, enabled state, tool list, approval and a 330-second tool
-    timeout (T3-Tab itself waits up to 310). System-level Codex config (`/etc/codex`) still applies. Nothing
+    `backseat-browser` entry sets its command, arguments, enabled state, tool list, approval and a 330-second tool
+    timeout (Backseat Browser itself waits up to 310). System-level Codex config (`/etc/codex`) still applies. Nothing
     else in the owner's `config.toml` applies to these runs except the active custom provider, its model and
     that one `[model_providers.<name>]` table (`codex-provider.ts`), passed as `-c` settings with any bearer token
     or static header moved to environment variables of the Codex process only, never onto its command line.
@@ -1068,7 +1068,7 @@ in memory (`packages/server/src/agents/`), so they end when it stops.
   run's code is refused through the `tabs` tool.
   - A direct run's code lasts up to an hour. Each turn gets a new one, for the tabs still shared with that
     conversation: a tab the owner unshared is left out. The daemon writes it to a `0600` file in a private
-    folder under its state folder and passes only the path (`t3-tab mcp --claim-file <path>`). The MCP server
+    folder under its state folder and passes only the path (`backseat-browser mcp --claim-file <path>`). The MCP server
     reads and deletes the file, and the daemon removes the folder when the turn ends. The code is never in a
     command line, an environment variable or the agent's context. If a claim fails, the conversation shows a
     warning and the tool call still runs without the tabs. If the MCP server cannot use the file (missing, readable
@@ -1080,7 +1080,7 @@ in memory (`packages/server/src/agents/`), so they end when it stops.
     `icacls /inheritance:r` alone is not enough: on the Windows CI runner a new folder carries SYSTEM, Administrators
     and the user as entries of its own, not marked inherited. If that fails, the turn does not start. The MCP
     server takes the file only when `lstat` shows a regular file (not a link), its real path is `claim` in a `run-`
-    folder of `claims` under the state folder (`%USERPROFILE%\.local\state\t3-tab` unless `XDG_STATE_HOME` is set),
+    folder of `claims` under the state folder (`%USERPROFILE%\.local\state\backseat-browser` unless `XDG_STATE_HOME` is set),
     and the file it opened has the device and file index `lstat` saw; it skips the mode check. Elsewhere the checks
     are unchanged.
   - A T3 thread's agent starts its MCP servers from its own config, so the code has to be in its first message,
@@ -1109,7 +1109,7 @@ in memory (`packages/server/src/agents/`), so they end when it stops.
 | `.github/workflows/ci.yml`, job `Checks` | Pull requests and pushes to `main` | Installs Node.js 26.13.1 and pnpm 12.21.0 with a frozen lockfile, then runs type check, lint, unit tests, build, the Chromium end-to-end harness and the token benchmark (its table goes to the job summary). A ruleset on `main` requires this job by name. |
 | `.github/workflows/ci.yml`, jobs `macOS` and `Windows` | Same | Install, type check, unit tests and build, then `scripts/ci-install-check.mjs`: it packs `packages/helper`, runs `setup --print`, `setup` and `uninstall` through `npx --package <tarball>` from a folder outside the repository with a temporary HOME (and `LOCALAPPDATA` on Windows), and checks the helper folder, launchers, `install.json`, the native host manifest (on Windows the HKCU key, read with `reg query`) and that all of it is gone after `uninstall`. No browser runs there. |
 | `.github/workflows/ci.yml`, jobs `Helper on Node 20` and `Helper on Node 22` | Same | Builds the helper with the pinned Node, then runs the same script with Node 20 or 22 on PATH, since the helper promises Node 20 or newer. |
-| `.github/workflows/release.yml` | Pushing a tag `v*` | Checks that `scripts/check-versions.mjs <tag>` finds every version number equal to the tag, runs the `Checks` steps, then zips the built extension as `t3-tab-extension-<version>.zip`, packs the helper, writes `SHA256SUMS` and creates a draft GitHub release with those files and generated notes. It publishes nothing and uses no secrets beyond the job's own token. |
+| `.github/workflows/release.yml` | Pushing a tag `v*` | Checks that `scripts/check-versions.mjs <tag>` finds every version number equal to the tag, runs the `Checks` steps, then zips the built extension as `backseat-browser-extension-<version>.zip`, packs the helper, writes `SHA256SUMS` and creates a draft GitHub release with those files and generated notes. It publishes nothing and uses no secrets beyond the job's own token. |
 
 The unit tests that need a POSIX shell, file modes, process groups or `/proc` (T3 is checked through it, so there is no T3 off Linux) are skipped on the systems that lack them (`it.skipIf`, `describe.skipIf`). On Windows that leaves unchecked: direct runs of Claude Code and Codex (the fake CLIs are shell scripts) and stopping them. The claim file's Windows rules run on every system (`platform: 'win32'` in `agent-claim-file.test.ts`), and on Windows CI also with real `icacls`.
 

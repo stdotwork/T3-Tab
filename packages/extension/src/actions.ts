@@ -1,4 +1,4 @@
-import { actStepRef, type ActAction, type ActFailure, type ActStep, type PageActionResult } from '@t3-tab/protocol';
+import { actStepRef, type ActAction, type ActFailure, type ActStep, type PageActionResult } from '@backseat-browser/protocol';
 
 import {
   answerDialog,

@@ -12,7 +12,7 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 import type { CodeLanguage } from './code-language';
 
 /** The prefix of the colour variables (`--code-token-keyword` and so on); `styles.css` defines them. */
-const THEME = createCssVariablesTheme({ name: 't3tab', variablePrefix: '--code-', fontStyle: false });
+const THEME = createCssVariablesTheme({ name: 'backseatbrowser', variablePrefix: '--code-', fontStyle: false });
 
 const GRAMMARS: Record<CodeLanguage, () => Promise<{ default: unknown }>> = {
   bash: () => import('shiki/langs/bash.mjs'),
@@ -61,6 +61,6 @@ export async function highlightLines(code: string, language: CodeLanguage): Prom
     loaded.set(language, ready);
   }
   await ready;
-  const { tokens } = shiki.codeToTokens(code, { lang: language, theme: 't3tab' });
+  const { tokens } = shiki.codeToTokens(code, { lang: language, theme: 'backseatbrowser' });
   return tokens.map((line) => line.map((token) => ({ content: token.content, color: token.color })));
 }

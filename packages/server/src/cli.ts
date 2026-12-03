@@ -57,7 +57,7 @@ export async function main(args: string[] = process.argv.slice(2)): Promise<void
       } else if (rest.length === 0) {
         await runNativeHost();
       } else {
-        throw new UsageError('Usage: t3-tab native-host [install [--browser chromium|chrome|brave|edge|vivaldi]]');
+        throw new UsageError('Usage: backseat-browser native-host [install [--browser chromium|chrome|brave|edge|vivaldi]]');
       }
       return;
     case 'mcp':
@@ -68,7 +68,7 @@ export async function main(args: string[] = process.argv.slice(2)): Promise<void
       process.stdout.write(`${HELPER_VERSION ?? 'development build'}\n`);
       return;
     default:
-      throw new UsageError('Usage: t3-tab <setup|uninstall|daemon|native-host|mcp|version>   (developers also: install)\nRun `t3-tab --help` for what each does.');
+      throw new UsageError('Usage: backseat-browser <setup|uninstall|daemon|native-host|mcp|version>   (developers also: install)\nRun `backseat-browser --help` for what each does.');
   }
 }
 
@@ -76,7 +76,7 @@ function mcpOptions(args: string[]): { claimFile?: string } {
   if (args.length === 0) return {};
   const [flag, path] = args;
   if (args.length !== 2 || flag !== '--claim-file' || path === undefined || path === '') {
-    throw new UsageError('Usage: t3-tab mcp [--claim-file <path>]');
+    throw new UsageError('Usage: backseat-browser mcp [--claim-file <path>]');
   }
   return { claimFile: path };
 }
@@ -86,10 +86,10 @@ async function runDaemon(args: string[]): Promise<void> {
   const stateDir = stateDirectory();
   const running = await readDaemonState(stateDir);
   if (running !== null && (await daemonIsHealthy(running))) {
-    throw new UsageError(`A T3-Tab daemon is already running on 127.0.0.1:${running.port} for ${stateDir}.`);
+    throw new UsageError(`A Backseat Browser daemon is already running on 127.0.0.1:${running.port} for ${stateDir}.`);
   }
   const handle = await startDaemon({ port, stateDir });
-  process.stderr.write(`T3-Tab daemon listening on 127.0.0.1:${handle.port}\n`);
+  process.stderr.write(`Backseat Browser daemon listening on 127.0.0.1:${handle.port}\n`);
 
   let stopping = false;
   const stop = async (): Promise<void> => {
@@ -123,7 +123,7 @@ async function runAgentInstall(args: string[], cliPath: string): Promise<void> {
       const configPath = agentConfigPath(agent, home, process.env);
       const action = method === 'cli' ? `${agent} mcp add` : 'file edit';
       process.stdout.write(
-        `${agentName(agent)}: would register t3-tab in ${configPath} with ${action} (${server.command} ${server.args.join(' ')})\n`,
+        `${agentName(agent)}: would register backseat-browser in ${configPath} with ${action} (${server.command} ${server.args.join(' ')})\n`,
       );
     }
     if (browsers.length === 0) process.stdout.write('No supported browser installation found.\n');
@@ -136,7 +136,7 @@ async function runAgentInstall(args: string[], cliPath: string): Promise<void> {
   for (const agent of agents) {
     const result = await installAgent({ agent, home, env: process.env, server });
     const action = result.method === 'cli' ? `${agent} mcp add` : 'file edit';
-    process.stdout.write(`${agentName(agent)}: registered t3-tab in ${result.configPath} with ${action}\n`);
+    process.stdout.write(`${agentName(agent)}: registered backseat-browser in ${result.configPath} with ${action}\n`);
   }
   if (browsers.length > 0) {
     const manifests = await installNativeHost({ browsers, host, cliPath, profiles: await installProfiles(browsers, host) });
@@ -156,12 +156,12 @@ async function runAgentUninstall(args: string[]): Promise<void> {
     say: (line) => process.stdout.write(`${line}\n`),
     // Only the end-to-end run sets this, to hold each stage open long enough for the browser to act in the gap.
     pause: async () => {
-      const ms = Number(process.env.T3_TAB_TEST_UNINSTALL_PAUSE_MS);
+      const ms = Number(process.env.BACKSEAT_BROWSER_TEST_UNINSTALL_PAUSE_MS);
       if (Number.isFinite(ms) && ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
     },
     removeAgent: async (agent) => {
       const result = await uninstallAgent({ agent, home: homeDirectory(), env: process.env });
-      const detail = result.removed ? 'removed t3-tab from' : 'no t3-tab entry in';
+      const detail = result.removed ? 'removed backseat-browser from' : 'no backseat-browser entry in';
       const action = result.method === 'cli' ? `${agent} mcp remove` : 'file edit';
       return `${agentName(agent)}: ${detail} ${result.configPath} with ${action}`;
     },
@@ -175,7 +175,7 @@ interface SetupArguments {
   print: boolean;
 }
 
-const SETUP_USAGE = 'Usage: t3-tab setup [--print] [--agents] [--browser chromium|chrome|brave|edge|vivaldi]... [--user-data-dir <folder>]...';
+const SETUP_USAGE = 'Usage: backseat-browser setup [--print] [--agents] [--browser chromium|chrome|brave|edge|vivaldi]... [--user-data-dir <folder>]...';
 
 function parseSetupArguments(args: string[]): SetupArguments {
   const parsed: SetupArguments = { browsers: [], userDataDirs: [], agents: false, print: false };
@@ -202,7 +202,7 @@ function parseSetupArguments(args: string[]): SetupArguments {
   return parsed;
 }
 
-/** `t3-tab setup`: installs the packed helper for this user and registers it with every browser found. */
+/** `backseat-browser setup`: installs the packed helper for this user and registers it with every browser found. */
 async function runSetup(args: string[]): Promise<void> {
   const parsed = parseSetupArguments(args);
   const say = (line: string): void => void process.stdout.write(`${line}\n`);
@@ -222,7 +222,7 @@ async function runSetup(args: string[]): Promise<void> {
   // The helper is installed either way, but with no browser link written the browser cannot find it: that is a failure.
   if (!parsed.print && result.registrations.length === 0) process.exitCode = 1;
   if (!parsed.print && result.registrations.length > 0) {
-    say('Done. Open the T3-Tab side panel in your browser: it finds the helper by itself, with no reload.');
+    say('Done. Open the Backseat Browser side panel in your browser: it finds the helper by itself, with no reload.');
     if (!parsed.agents) say('Add Claude Code or Codex from the panel, or run this again with --agents.');
   }
 }
@@ -247,7 +247,7 @@ function parseAgentInstallArguments(args: string[]): AgentInstallArguments {
       browser = value;
     } else {
       throw new UsageError(
-        'Usage: t3-tab install [--claude] [--codex] [--browser chromium|chrome|brave|edge|vivaldi] [--print]   (developer path: use `t3-tab setup`)',
+        'Usage: backseat-browser install [--claude] [--codex] [--browser chromium|chrome|brave|edge|vivaldi] [--print]   (developer path: use `backseat-browser setup`)',
       );
     }
   }
@@ -259,7 +259,7 @@ function parseAgentUninstallArguments(args: string[]): Agent[] | undefined {
   for (const argument of args) {
     if (argument === '--claude') agents.add('claude');
     else if (argument === '--codex') agents.add('codex');
-    else throw new UsageError('Usage: t3-tab uninstall [--claude] [--codex]');
+    else throw new UsageError('Usage: backseat-browser uninstall [--claude] [--codex]');
   }
   return agents.size === 0 ? undefined : [...agents];
 }
@@ -284,7 +284,7 @@ async function runInstall(args: string[]): Promise<void> {
       if (!isSupportedBrowser(value)) throw new UsageError(`--browser must be ${BROWSERS.join(', ')}`);
       browser = value;
     } else {
-      throw new UsageError('Usage: t3-tab native-host install [--browser chromium|chrome|brave|edge|vivaldi]');
+      throw new UsageError('Usage: backseat-browser native-host install [--browser chromium|chrome|brave|edge|vivaldi]');
     }
   }
 
@@ -296,9 +296,9 @@ async function runInstall(args: string[]): Promise<void> {
   for (const manifest of await installNativeHost({ browsers, host, cliPath, profiles })) process.stdout.write(`${manifest}\n`);
 }
 
-/** The port the user asked for with --port or T3_TAB_PORT, or undefined when neither was given. */
+/** The port the user asked for with --port or BACKSEAT_BROWSER_PORT, or undefined when neither was given. */
 function daemonPort(args: string[]): number | undefined {
-  let value = process.env.T3_TAB_PORT?.trim();
+  let value = process.env.BACKSEAT_BROWSER_PORT?.trim();
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === '--port') {
@@ -309,7 +309,7 @@ function daemonPort(args: string[]): number | undefined {
     } else if (argument?.startsWith('--port=')) {
       value = argument.slice('--port='.length);
     } else {
-      throw new UsageError('Usage: t3-tab daemon [--port 1-65535]');
+      throw new UsageError('Usage: backseat-browser daemon [--port 1-65535]');
     }
   }
   if (value === undefined || value === '') return undefined;

@@ -1,14 +1,14 @@
 {
-  "name": "@t3-tab/server",
+  "name": "@backseat-browser/server",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "bin": {
-    "t3-tab": "./dist/cli.js"
+    "backseat-browser": "./dist/cli.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@t3-tab/protocol": "workspace:*",
+    "@backseat-browser/protocol": "workspace:*",
     "diff": "9.0.0",
     "smol-toml": "1.9.1",
     "ws": "8.23.1",

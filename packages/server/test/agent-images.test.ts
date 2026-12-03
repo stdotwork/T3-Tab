@@ -17,7 +17,7 @@ const server = { command: 'node', args: ['/x/cli.js', 'mcp'] };
 
 let root: string;
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 't3-tab-images-'));
+  root = await mkdtemp(join(tmpdir(), 'backseat-browser-images-'));
 });
 afterEach(async () => {
   await rm(root, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 
-import type { SetupAgent, SetupStatus } from '@t3-tab/protocol';
+import type { SetupAgent, SetupStatus } from '@backseat-browser/protocol';
 
 import type { Agents } from './agents/conversations.js';
 import { findExecutable } from './agents/locate.js';
@@ -12,7 +12,7 @@ const SETUP_AGENTS: readonly SetupAgent[] = ['claude', 'codex'];
 
 export interface SetupOptions {
   env: NodeJS.ProcessEnv;
-  /** The `t3-tab mcp` command an agent is told to start. */
+  /** The `backseat-browser mcp` command an agent is told to start. */
   server: McpCommand;
   /** T3's state comes from the agents' own probe, which is cached. */
   agents: Pick<Agents, 'status'>;
@@ -21,7 +21,7 @@ export interface SetupOptions {
 }
 
 /**
- * What the side panel's first-run steps show and do: which agents can be wired to T3-Tab, and the one-click wiring.
+ * What the side panel's first-run steps show and do: which agents can be wired to Backseat Browser, and the one-click wiring.
  * Reading the status reads each agent's config file and starts no agent command; only adding one does.
  */
 export class Setup {
@@ -39,7 +39,7 @@ export class Setup {
         SETUP_AGENTS.map(async (id) => ({
           id,
           found: (await this.find(id, env)) !== undefined,
-          // A config that cannot be read or parsed has no entry T3-Tab could rely on.
+          // A config that cannot be read or parsed has no entry Backseat Browser could rely on.
           registered: await hasAgentServer(id, agentConfigPath(id, home, env)).catch(() => false),
         })),
       ),
@@ -52,7 +52,7 @@ export class Setup {
     return { agents, t3 };
   }
 
-  /** Registers T3-Tab in one agent's user config, exactly as `t3-tab install --claude|--codex` does; the browser link is left alone. */
+  /** Registers Backseat Browser in one agent's user config, exactly as `backseat-browser install --claude|--codex` does; the browser link is left alone. */
   async addAgent(value: unknown): Promise<SetupStatus> {
     if (value !== 'claude' && value !== 'codex') throw new Error('Choose Claude Code or Codex.');
     const agent: Agent = value;

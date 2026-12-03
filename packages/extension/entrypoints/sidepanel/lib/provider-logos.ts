@@ -2,7 +2,7 @@
 // Copyright (c) 2026 T3 Tools Inc. Source files: packages/provider-{cursor,grok,fx,opencode,kiro,muse,pi}/src/client.ts,
 // packages/client-runtime/src/providerClients.ts (openRouterIcon), apps/web/src/components/Icons.tsx and
 // apps/web/src/components/chat/ProviderInstanceIcon.tsx (theme colours).
-// Changed: gathered into one data file for the T3-Tab side panel.
+// Changed: gathered into one data file for the Backseat Browser side panel.
 
 export interface ProviderLogoPath {
   d: string;

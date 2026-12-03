@@ -1,4 +1,4 @@
-import type { TabInfo, ToolSession } from '@t3-tab/protocol';
+import type { TabInfo, ToolSession } from '@backseat-browser/protocol';
 
 import { isOriginKey, restrictedPageReason } from './permissions';
 import { scrubReported } from './secret-text';
@@ -15,7 +15,7 @@ export interface StoredSession extends ToolSession {
   /** The T3 thread the daemon showed this session's process runs for. Its mode is still asked of T3 per request. */
   t3ThreadId?: string;
   /**
-   * True while the session's group is one T3-Tab created collapsed, for a session that reached for the tools by itself,
+   * True while the session's group is one Backseat Browser created collapsed, for a session that reached for the tools by itself,
    * and has not expanded since. Only such a group is expanded when the session turns out to be panel-started.
    */
   groupStartedCollapsed?: boolean;
@@ -142,7 +142,7 @@ export class SessionStore {
     });
   }
 
-  /** Records that the session's group was expanded for it, so it is never expanded or collapsed by T3-Tab again. */
+  /** Records that the session's group was expanded for it, so it is never expanded or collapsed by Backseat Browser again. */
   async groupExpanded(id: string): Promise<void> {
     await this.mutate((sessions) => {
       const session = sessions[id];

@@ -146,7 +146,7 @@ describe('the tab group of a session started from the side panel', () => {
     expect((await sessions.get('s'))?.groupStartedCollapsed).toBeUndefined();
   });
 
-  it('is not touched by an expand, which only opens a group T3-Tab created collapsed', async () => {
+  it('is not touched by an expand, which only opens a group Backseat Browser created collapsed', async () => {
     const { claims, sessions } = await setup();
     await claims.issue('launch-code', [], { route: 'launch' });
     await claimTabs(claims, sessions, 's', 'launch-code', 'launch');

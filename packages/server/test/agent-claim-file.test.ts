@@ -11,7 +11,7 @@ const CODE = 'abcdefghijklmnop1234';
 let root: string;
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 't3-tab-claim-file-'));
+  root = await mkdtemp(join(tmpdir(), 'backseat-browser-claim-file-'));
 });
 
 afterEach(async () => {

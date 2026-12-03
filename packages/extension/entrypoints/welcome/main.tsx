@@ -35,12 +35,12 @@ function Welcome(): ReactNode {
   return (
     <main className="welcome">
       <img className="welcome-icon" src="/icons/icon-128.png" width="48" height="48" alt="" />
-      <h1>Welcome to T3-Tab</h1>
+      <h1>Welcome to Backseat Browser</h1>
       <p className="welcome-lead">Your browser, as tools for your agents.</p>
-      <p>T3-Tab reaches your agents through a small helper on this computer. Run this in a terminal, from any folder. {HELPER_REQUIREMENT}</p>
+      <p>Backseat Browser reaches your agents through a small helper on this computer. Run this in a terminal, from any folder. {HELPER_REQUIREMENT}</p>
       <CommandLine />
       <button type="button" className="primary-btn" disabled={tabId === undefined} onClick={open}>
-        {opened ? 'Open T3-Tab' : 'Copy the command and open T3-Tab'}
+        {opened ? 'Open Backseat Browser' : 'Copy the command and open Backseat Browser'}
       </button>
       {opened ? (
         <p className="welcome-status" role="status">
@@ -48,7 +48,7 @@ function Welcome(): ReactNode {
         </p>
       ) : null}
       {error === undefined ? null : <p className="error-line">{error}</p>}
-      <p className="welcome-foot">Later, open T3-Tab from its toolbar icon. The browser keeps a new extension under the puzzle piece until you pin it.</p>
+      <p className="welcome-foot">Later, open Backseat Browser from its toolbar icon. The browser keeps a new extension under the puzzle piece until you pin it.</p>
     </main>
   );
 }

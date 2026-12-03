@@ -4,7 +4,7 @@ import {
   type ClaimFileProblem,
   type ControlResponse,
   type ToolSession,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 import type { RawData, WebSocket } from 'ws';
 
 import { CLAIM_FILE_PROBLEMS } from './agents/claim-file.js';

@@ -6,10 +6,10 @@ import { helpFor } from '../src/help.js';
 
 const COMMANDS = ['setup', 'uninstall', 'install', 'daemon', 'native-host', 'mcp', 'version'];
 
-describe('t3-tab --help', () => {
+describe('backseat-browser --help', () => {
   it('prints the command list for --help, -h and help, and for none of the other top-level words', () => {
     const top = helpFor(['--help']);
-    expect(top).toContain('Usage: t3-tab <command>');
+    expect(top).toContain('Usage: backseat-browser <command>');
     for (const command of COMMANDS.filter((name) => name !== 'install')) expect(top).toContain(`  ${command} `);
     expect(helpFor(['-h'])).toBe(top);
     expect(helpFor(['help'])).toBe(top);
@@ -21,7 +21,7 @@ describe('t3-tab --help', () => {
   it('prints each command its own usage, by --help, -h or `help <command>`', () => {
     for (const command of COMMANDS) {
       const own = helpFor([command, '--help']);
-      expect(own, command).toMatch(new RegExp(`^Usage: t3-tab ${command}\\b`));
+      expect(own, command).toMatch(new RegExp(`^Usage: backseat-browser ${command}\\b`));
       expect(helpFor([command, '-h'])).toBe(own);
       expect(helpFor(['help', command])).toBe(own);
     }

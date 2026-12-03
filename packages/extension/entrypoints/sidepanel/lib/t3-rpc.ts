@@ -1,6 +1,6 @@
 /**
  * T3's WebSocket RPC (Effect RPC with JSON frames): requests, streams acknowledged chunk by chunk, and pings.
- * The frame shapes follow Effect's RpcMessage as T3 Code uses it (see THIRD_PARTY_NOTICES.md); this client is T3-Tab's.
+ * The frame shapes follow Effect's RpcMessage as T3 Code uses it (see THIRD_PARTY_NOTICES.md); this client is Backseat Browser's.
  */
 const PING_MS = 5_000;
 const SILENCE_MS = 15_000;

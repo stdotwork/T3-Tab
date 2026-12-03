@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { EXTENSION_ORIGIN, NO_TAB_MESSAGE, PROTOCOL_VERSION, type ToolSession } from '@t3-tab/protocol';
+import { EXTENSION_ORIGIN, NO_TAB_MESSAGE, PROTOCOL_VERSION, type ToolSession } from '@backseat-browser/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 
@@ -21,7 +21,7 @@ afterEach(async () => {
 });
 
 async function start(): Promise<DaemonHandle> {
-  directory = await mkdtemp(join(tmpdir(), 't3-tab-daemon-tools-'));
+  directory = await mkdtemp(join(tmpdir(), 'backseat-browser-daemon-tools-'));
   daemon = await startDaemon({ port: 0, stateDir: directory });
   return daemon;
 }

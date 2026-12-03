@@ -1,4 +1,4 @@
-import type { AgentImage } from '@t3-tab/protocol';
+import type { AgentImage } from '@backseat-browser/protocol';
 import { Check, ChevronUp, FileText, Globe, Hand, Lock, MousePointerSquareDashed, Paperclip, PenLine, Plus, Search, ShieldCheck, ShieldOff, SquareDashedMousePointer, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';

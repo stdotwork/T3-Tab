@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { agentConfigPath, findAgents, installAgent, uninstallAgent } from '../src/install.js';
 
-const server = { command: '/h/t3-tab', args: ['mcp'] };
+const server = { command: '/h/backseat-browser', args: ['mcp'] };
 
 let root: string;
 let home: string;
@@ -15,7 +15,7 @@ let codexHome: string;
 let bin: string;
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 't3-tab-agents-'));
+  root = await mkdtemp(join(tmpdir(), 'backseat-browser-agents-'));
   home = join(root, 'home');
   codexHome = join(root, 'elsewhere', 'codex');
   bin = join(root, 'bin');
@@ -74,11 +74,11 @@ describe('adding and removing Codex', () => {
   it('through a file edit: honours CODEX_HOME and sets the tool timeout above a browser prompt\'s wait', async () => {
     const result = await installAgent({ agent: 'codex', home, env: env({ CODEX_HOME: codexHome }), server });
     expect(result).toEqual({ agent: 'codex', configPath: join(codexHome, 'config.toml'), method: 'file' });
-    const entry = tables(await readFile(join(codexHome, 'config.toml'), 'utf8'))['t3-tab'];
-    expect(entry).toEqual({ command: '/h/t3-tab', args: ['mcp'], tool_timeout_sec: 330 });
+    const entry = tables(await readFile(join(codexHome, 'config.toml'), 'utf8'))['backseat-browser'];
+    expect(entry).toEqual({ command: '/h/backseat-browser', args: ['mcp'], tool_timeout_sec: 330 });
     const removed = await uninstallAgent({ agent: 'codex', home, env: env({ CODEX_HOME: codexHome }) });
     expect(removed.removed).toBe(true);
-    expect(tables(await readFile(join(codexHome, 'config.toml'), 'utf8'))['t3-tab']).toBeUndefined();
+    expect(tables(await readFile(join(codexHome, 'config.toml'), 'utf8'))['backseat-browser']).toBeUndefined();
   });
 
   // The fake `codex` is a shell script, which Windows does not run.
@@ -90,10 +90,10 @@ describe('adding and removing Codex', () => {
     expect((await installAgent(options)).method).toBe('cli');
     const first = await readFile(join(codexHome, 'config.toml'), 'utf8');
     expect(first.startsWith('# mine\nmodel = "gpt-5"\n\n[mcp_servers.other]\ncommand = "o"\n')).toBe(true);
-    expect(tables(first)['t3-tab']).toEqual({ command: '/h/t3-tab', args: ['mcp'], tool_timeout_sec: 330 });
+    expect(tables(first)['backseat-browser']).toEqual({ command: '/h/backseat-browser', args: ['mcp'], tool_timeout_sec: 330 });
     await installAgent(options);
     const second = await readFile(join(codexHome, 'config.toml'), 'utf8');
-    expect(second.match(/^\[mcp_servers\.t3-tab\]$/gm)).toHaveLength(1);
+    expect(second.match(/^\[mcp_servers\.backseat-browser\]$/gm)).toHaveLength(1);
     expect(second.match(/tool_timeout_sec/g)).toHaveLength(1);
     expect(tables(second).other).toEqual({ command: 'o' });
     expect((await uninstallAgent(options)).removed).toBe(true);
@@ -102,11 +102,11 @@ describe('adding and removing Codex', () => {
   it('through `codex mcp add` without CODEX_HOME: writes ~/.codex/config.toml with the key', async () => {
     await fakeCodex();
     await installAgent({ agent: 'codex', home, env: env(), server });
-    expect(tables(await readFile(join(home, '.codex', 'config.toml'), 'utf8'))['t3-tab']?.tool_timeout_sec).toBe(330);
+    expect(tables(await readFile(join(home, '.codex', 'config.toml'), 'utf8'))['backseat-browser']?.tool_timeout_sec).toBe(330);
   });
 
   it('leaves a timeout the table already has', async () => {
-    const table = '[mcp_servers.t3-tab]\ncommand = "/old"\nargs = ["mcp"]\ntool_timeout_sec = 600\n';
+    const table = '[mcp_servers.backseat-browser]\ncommand = "/old"\nargs = ["mcp"]\ntool_timeout_sec = 600\n';
     await mkdir(codexHome, { recursive: true });
     await writeFile(join(codexHome, 'config.toml'), table);
     await fakeCodex();

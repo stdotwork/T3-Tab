@@ -9,7 +9,7 @@ import { connect, fakeDir, lookAtTabs, openIfAsked } from './common.mjs';
 
 const id = process.argv[2];
 const path = join(fakeDir, `${id}.json`);
-const server = { command: process.env.T3_TAB_E2E_NODE, args: [process.env.T3_TAB_E2E_CLI, 'mcp'], env: process.env };
+const server = { command: process.env.BACKSEAT_BROWSER_E2E_NODE, args: [process.env.BACKSEAT_BROWSER_E2E_CLI, 'mcp'], env: process.env };
 const client = await connect('fake-t3-agent', server);
 const deadline = Date.now() + 180_000;
 let answered = 0;

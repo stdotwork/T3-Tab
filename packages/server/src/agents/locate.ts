@@ -17,13 +17,13 @@ export async function findExecutable(name: string, env: NodeJS.ProcessEnv): Prom
 }
 
 /**
- * Finds the `t3` command. In order: `T3_TAB_T3` when set, `t3` on PATH or in the usual folders, the launchers T3
+ * Finds the `t3` command. In order: `BACKSEAT_BROWSER_T3` when set, `t3` on PATH or in the usual folders, the launchers T3
  * records in `<T3 home>/runtime/launchers`, `<T3 home>/runtime/bin/t3`, the desktop app's `<T3 home>/bin/t3`, and
  * the newest fully installed `<T3 home>/runtime/versions/<v>/t3`.
  * The T3 home is `T3CODE_HOME`, or `~/.t3`. Only these paths are read, never T3's data or settings.
  */
 export async function findT3(env: NodeJS.ProcessEnv): Promise<string | undefined> {
-  const override = env.T3_TAB_T3?.trim();
+  const override = env.BACKSEAT_BROWSER_T3?.trim();
   if (override !== undefined && override !== '') return (await isExecutable(override)) ? override : undefined;
   const onPath = await findExecutable('t3', env);
   if (onPath !== undefined) return onPath;

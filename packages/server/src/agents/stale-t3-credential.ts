@@ -1,7 +1,7 @@
 import { lstat, readdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
-// An older T3-Tab kept a read-only T3 sign-in token in this file, written through a temporary copy named like the second.
+// An older Backseat Browser kept a read-only T3 sign-in token in this file, written through a temporary copy named like the second.
 const CREDENTIAL_FILE = 't3-credential.json';
 const TEMPORARY_FILE = /^t3-credential\.json\.[0-9a-f]{16}\.tmp$/;
 

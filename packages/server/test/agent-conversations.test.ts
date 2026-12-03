@@ -7,7 +7,7 @@ import { spawn as realSpawn } from 'node:child_process';
 import { PassThrough, Writable } from 'node:stream';
 import type { ChildProcess } from 'node:child_process';
 
-import type { AgentConversation } from '@t3-tab/protocol';
+import type { AgentConversation } from '@backseat-browser/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { claimNote, claudeArgs, t3SendArgs, t3ShowArgs, t3StartArgs } from '../src/agents/commands.js';
@@ -43,7 +43,7 @@ let calls: Call[];
 let handler: Handler;
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 't3-tab-agents-'));
+  root = await mkdtemp(join(tmpdir(), 'backseat-browser-agents-'));
   home = join(root, 'home');
   bin = join(root, 'bin');
   await mkdir(home, { recursive: true });
@@ -187,8 +187,8 @@ describe('Agents.status', () => {
   });
 
   it('reports T3 missing when there is no t3', async () => {
-    // T3_TAB_T3 is used alone when set, so a real t3 in the usual install folders cannot be found instead.
-    const status = await make({ T3_TAB_T3: join(bin, 't3') }).status();
+    // BACKSEAT_BROWSER_T3 is used alone when set, so a real t3 in the usual install folders cannot be found instead.
+    const status = await make({ BACKSEAT_BROWSER_T3: join(bin, 't3') }).status();
     expect(status.t3).toEqual({ state: 'missing', detail: 'T3 Code was not found.' });
   });
 });
@@ -236,7 +236,7 @@ describe('T3 conversations', () => {
     ]);
     expect(view(started.id).title).toBe('Thread title');
     const shown = JSON.stringify(view(started.id).messages);
-    expect(shown).not.toContain('[T3-Tab]');
+    expect(shown).not.toContain('[Backseat Browser]');
   });
 
   it('keeps polling while the thread still shows an older run than the one just sent', async () => {
@@ -315,7 +315,7 @@ describe('direct runs', () => {
     await waitFor(() => view(started.id).status === 'idle', 'idle');
     expect(calls[0]?.stdin).toBe('Hi');
     const sent = calls[0]?.args ?? [];
-    const claimFile = (JSON.parse(sent[sent.indexOf('--mcp-config') + 1] as string) as { mcpServers: Record<string, { args: string[] }> }).mcpServers['t3-tab']?.args.at(-1);
+    const claimFile = (JSON.parse(sent[sent.indexOf('--mcp-config') + 1] as string) as { mcpServers: Record<string, { args: string[] }> }).mcpServers['backseat-browser']?.args.at(-1);
     expect(sent).toEqual(claudeArgs({ server: { command: 'node', args: ['/x/cli.js', 'mcp'] }, claimFile, env: { PATH: bin, HOME: home }, model: 'opus' }));
     expect(view(started.id)).toMatchObject({ threadId: 'sess-1', project: home });
     expect(view(started.id).messages).toEqual([
@@ -480,7 +480,7 @@ describe('direct turn claims', () => {
 
   function claimFileOf(args: string[]): string | undefined {
     const config = JSON.parse(args[args.indexOf('--mcp-config') + 1] as string) as { mcpServers: Record<string, { args: string[] }> };
-    const serverArgs = config.mcpServers['t3-tab']?.args ?? [];
+    const serverArgs = config.mcpServers['backseat-browser']?.args ?? [];
     const index = serverArgs.indexOf('--claim-file');
     return index === -1 ? undefined : serverArgs[index + 1];
   }
@@ -556,7 +556,7 @@ describe('a claim file the MCP server could not read', () => {
   const claudeDone = '{"type":"system","session_id":"s"}\n{"type":"result","subtype":"success","session_id":"s","result":"ok"}\n';
   const fileOf = (args: string[]): string => {
     const config = JSON.parse(args[args.indexOf('--mcp-config') + 1] as string) as { mcpServers: Record<string, { args: string[] }> };
-    return config.mcpServers['t3-tab']?.args.at(-1) as string;
+    return config.mcpServers['backseat-browser']?.args.at(-1) as string;
   };
 
   it.each([
@@ -852,7 +852,7 @@ describe('the thread view of a direct run', () => {
           line({ type: 'message_start', message: { id: 'm' } }),
           line({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }),
           line({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'half' } }),
-          line({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'tu', name: 'mcp__t3-tab__act', input: {} } }),
+          line({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'tu', name: 'mcp__backseat-browser__act', input: {} } }),
         ].join('\n') + '\n',
     });
     const started = await make().start({ via: 'claude', message: 'Hi', claim: CLAIM });
@@ -876,7 +876,7 @@ describe('the thread view of a direct run', () => {
           line({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: `code ${CLAIM.slice(0, half)}` } }),
           line({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: `${CLAIM.slice(half)} end` } }),
           JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'x', content: `out ${CLAIM}` }] } }),
-          JSON.stringify({ type: 'assistant', message: { id: 'm', content: [{ type: 'tool_use', id: 'x', name: 'mcp__t3-tab__tabs', input: { claim: CLAIM } }] } }),
+          JSON.stringify({ type: 'assistant', message: { id: 'm', content: [{ type: 'tool_use', id: 'x', name: 'mcp__backseat-browser__tabs', input: { claim: CLAIM } }] } }),
           line({ type: 'content_block_stop', index: 0 }),
         ].join('\n') + '\n',
     });
@@ -893,8 +893,8 @@ describe('the thread view of a direct run', () => {
       stdout:
         [
           '{"type":"thread.started","thread_id":"cx-1"}',
-          '{"type":"item.started","item":{"id":"item_0","type":"mcp_tool_call","server":"t3-tab","tool":"read","arguments":{"tab":1},"status":"in_progress"}}',
-          '{"type":"item.completed","item":{"id":"item_0","type":"mcp_tool_call","server":"t3-tab","tool":"read","arguments":{"tab":1},"result":{"content":[{"type":"text","text":"a page"}]},"status":"completed"}}',
+          '{"type":"item.started","item":{"id":"item_0","type":"mcp_tool_call","server":"backseat-browser","tool":"read","arguments":{"tab":1},"status":"in_progress"}}',
+          '{"type":"item.completed","item":{"id":"item_0","type":"mcp_tool_call","server":"backseat-browser","tool":"read","arguments":{"tab":1},"result":{"content":[{"type":"text","text":"a page"}]},"status":"completed"}}',
           '{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"Read it."}}',
           '{"type":"turn.completed"}',
         ].join('\n') + '\n',
@@ -933,7 +933,7 @@ describe('stopping a direct run from the panel', () => {
   const spawnReal: Spawn = (command, args, options) => realSpawn(command, args, options);
 
   async function sleeper(): Promise<void> {
-    const started = JSON.stringify({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'tu', name: 'mcp__t3-tab__read', input: {} } } });
+    const started = JSON.stringify({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'tu', name: 'mcp__backseat-browser__read', input: {} } } });
     const command = join(bin, 'claude');
     await writeFile(command, `#!/bin/sh\nprintf '%s\\n' '${started}'\n"${process.execPath}" -e "setTimeout(() => undefined, 30000)"\n`);
     await chmod(command, 0o755);

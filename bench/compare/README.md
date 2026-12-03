@@ -1,15 +1,15 @@
 # Head-to-head benchmark
 
-T3-Tab's browser tools against other browser MCP servers, on the same fixed pages (`bench/pages.mjs`) and the
+Backseat Browser's browser tools against other browser MCP servers, on the same fixed pages (`bench/pages.mjs`) and the
 same tasks, with no model in the loop. For each tool the harness starts its MCP server, sends a fixed sequence
 of calls (below), and counts what a model would be sent: the `tools/list` payload, every call's arguments, every
 reply's text and every image. It also reads the page itself to see whether the task's end state was reached.
 
 ```sh
-pnpm build                       # T3-Tab's extension and daemon (the other tools are devDependencies)
+pnpm build                       # Backseat Browser's extension and daemon (the other tools are devDependencies)
 pnpm bench:compare               # every tool, one run, prints the tables
 pnpm bench:compare --runs 2      # repeat the run and report how far the numbers moved
-pnpm bench:compare --tools t3tab,pw   # only these tools (ids below)
+pnpm bench:compare --tools backseatbrowser,pw   # only these tools (ids below)
 pnpm bench:compare --out dir     # write the results elsewhere (default bench/compare/results, ignored by git)
 ```
 
@@ -36,12 +36,12 @@ It needs network access once: dev-browser's launcher downloads its 96 MB native 
 Every tool gets a new temporary `HOME` and XDG folders and its own browser. The plain browsers start with
 `--disable-extensions`: this machine registers Claude in Chrome system-wide (`/usr/share/chromium/extensions`), and a
 Chromium with a new profile installs it from the web store and, a few seconds in, opens a claude.ai sign-in tab that a tool
-would list. T3-Tab runs as `pnpm bench` runs it
+would list. Backseat Browser runs as `pnpm bench` runs it
 (built extension in headless Chromium, the real daemon, the site set to `allow`). Every other tool is attached
 over the debugging port to a plain headless Chromium (the same binary, a 1600x1000 window, nothing else attached),
 which lets the harness check the page without trusting the tool; none of them is given a fixed viewport, so each
 takes the screenshot it takes by default. The tools' sandboxes, prompts and permission models differ and are not
-measured. T3-Tab asks for no permission here because the site is set to `allow`.
+measured. Backseat Browser asks for no permission here because the site is set to `allow`.
 
 ## The call sequences
 
@@ -51,7 +51,7 @@ the sequence ends with the cheapest read that does, so every sequence ends knowi
 
 | Id | Tool (pinned) | How it runs |
 | --- | --- | --- |
-| `t3tab` | T3-Tab (this checkout) | `t3-tab mcp` over the built extension |
+| `backseatbrowser` | Backseat Browser (this checkout) | `backseat-browser mcp` over the built extension |
 | `pw` | `@playwright/mcp` 0.0.86 | `--cdp-endpoint`; default capabilities and snapshot mode (an action's reply links to a snapshot file; only `browser_snapshot` returns it inline) |
 | `pw-none` | `@playwright/mcp` 0.0.86 | the same with `--snapshot-mode none` |
 | `dt` | `chrome-devtools-mcp` 1.14.0 | `--browserUrl`; default tools |
@@ -69,7 +69,7 @@ list, so they were not measured. None of the three was driven.
 
 Calls, in order (`R` = reads of the tool's own snapshot to find a ref):
 
-| Task | T3-Tab | Playwright MCP | chrome-devtools-mcp |
+| Task | Backseat Browser | Playwright MCP | chrome-devtools-mcp |
 | --- | --- | --- | --- |
 | `form` | `tabs open` → `read` → `act` (fill, fill, select, click) | `browser_navigate` → `browser_snapshot` → `browser_fill_form` (three fields) → `browser_click` → `browser_snapshot` | `new_page` → `take_snapshot` → `fill_form` (three fields) → `click` → `take_snapshot` |
 | `hidden` | `tabs open` → `read` → `act` (click) | `browser_navigate` → `browser_snapshot` → `browser_click` → `browser_snapshot` | `new_page` → `take_snapshot` → `click` → `take_snapshot` |
@@ -99,7 +99,7 @@ The sequences live in `adapters.mjs`, one object per tool; changing one changes 
 
 - Tokens are for a whole task, so a tool that answers an action with a tiny reply but needs a read after it
   (Playwright MCP, chrome-devtools-mcp) is charged for that read; a tool whose action reply shows what changed
-  (T3-Tab, and Playwriter and dev-browser through a snapshot diff) is not.
+  (Backseat Browser, and Playwriter and dev-browser through a snapshot diff) is not.
 - The pages are small. A real page makes full snapshots larger, which widens the gap for tools that return one
   per step and leaves a diff-based tool nearly unchanged.
 - The page server answers `/favicon.ico` with a 404, so every page logs one console error. Playwright MCP

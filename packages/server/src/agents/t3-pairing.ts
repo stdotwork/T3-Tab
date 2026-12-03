@@ -1,6 +1,6 @@
 import { spawn as spawnProcess } from 'node:child_process';
 
-import { T3_PANEL_CLIENT_LABEL, type T3Pairing, type T3SessionReply, type T3VoiceStatus } from '@t3-tab/protocol';
+import { T3_PANEL_CLIENT_LABEL, type T3Pairing, type T3SessionReply, type T3VoiceStatus } from '@backseat-browser/protocol';
 
 import { firstLine } from './commands.js';
 import { findT3 } from './locate.js';

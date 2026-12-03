@@ -34,10 +34,10 @@ export async function findT3Environment(env: NodeJS.ProcessEnv): Promise<T3Envir
   try {
     url = new URL(state.origin);
   } catch {
-    return { problem: 'T3 Code reported an address T3-Tab cannot use.' };
+    return { problem: 'T3 Code reported an address Backseat Browser cannot use.' };
   }
   if (url.protocol !== 'http:' || !LOOPBACK.has(url.hostname) || url.username !== '' || url.password !== '') {
-    return { problem: `T3 Code listens on ${url.origin}; T3-Tab signs in only to a T3 Code on this computer's loopback address.` };
+    return { problem: `T3 Code listens on ${url.origin}; Backseat Browser signs in only to a T3 Code on this computer's loopback address.` };
   }
   return t3EnvironmentAt(url.origin, { pid: state.pid as number, startedAt });
 }

@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-REPO="${T3_TAB_REPO:-stdotwork/T3-Tab}"
+REPO="${BACKSEAT_BROWSER_REPO:-stdotwork/backseat-browser}"
 TAG=helper-test-build
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 COMMIT="$(git rev-parse --short HEAD)"
@@ -17,13 +17,13 @@ $PNPM build
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT INT TERM
 (cd packages/helper && npm pack --silent --pack-destination "$work" >/dev/null)
-mv "$work"/t3-tab-*.tgz "$work/t3-tab-helper.tgz"
+mv "$work"/backseat-browser-*.tgz "$work/backseat-browser-helper.tgz"
 
-notes="Test build of the T3-Tab helper from commit $COMMIT of branch $BRANCH. Not a release: it only exists so the helper can be tried before it is on npm. Install it with scripts/install-test-build.sh."
+notes="Test build of the Backseat Browser helper from commit $COMMIT of branch $BRANCH. Not a release: it only exists so the helper can be tried before it is on npm. Install it with scripts/install-test-build.sh."
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-  gh release edit "$TAG" --repo "$REPO" --prerelease --title "T3-Tab helper test build" --notes "$notes"
+  gh release edit "$TAG" --repo "$REPO" --prerelease --title "Backseat Browser helper test build" --notes "$notes"
 else
-  gh release create "$TAG" --repo "$REPO" --prerelease --target "$BRANCH" --title "T3-Tab helper test build" --notes "$notes"
+  gh release create "$TAG" --repo "$REPO" --prerelease --target "$BRANCH" --title "Backseat Browser helper test build" --notes "$notes"
 fi
-gh release upload "$TAG" "$work/t3-tab-helper.tgz" --repo "$REPO" --clobber
-echo "Published https://github.com/$REPO/releases/download/$TAG/t3-tab-helper.tgz (commit $COMMIT)"
+gh release upload "$TAG" "$work/backseat-browser-helper.tgz" --repo "$REPO" --clobber
+echo "Published https://github.com/$REPO/releases/download/$TAG/backseat-browser-helper.tgz (commit $COMMIT)"

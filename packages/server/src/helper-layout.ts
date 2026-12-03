@@ -27,7 +27,7 @@ export function pathsOf(host: Pick<Host, 'platform'>): typeof path.posix {
 /** Where the installed helper lives: one stable folder per user, outside any checkout or package cache. */
 export interface HelperLayout {
   root: string;
-  /** The bundled program, `t3-tab` itself. */
+  /** The bundled program, `backseat-browser` itself. */
   cli: string;
   /** Starts `cli` with the Node that installed it. Agents' MCP entries point here (on Windows they use Node and `cli`). */
   launcher: string;
@@ -42,17 +42,17 @@ export interface HelperLayout {
 export function helperLayout(host: Host): HelperLayout {
   const p = pathsOf(host);
   let root: string;
-  if (host.platform === 'darwin') root = p.join(host.home, 'Library', 'Application Support', 'T3-Tab');
-  else if (host.platform === 'win32') root = p.join(nonEmpty(host.env.LOCALAPPDATA) ?? p.join(host.home, 'AppData', 'Local'), 'T3-Tab');
-  else root = p.join(nonEmpty(host.env.XDG_DATA_HOME) ?? p.join(host.home, '.local', 'share'), 't3-tab');
+  if (host.platform === 'darwin') root = p.join(host.home, 'Library', 'Application Support', 'Backseat Browser');
+  else if (host.platform === 'win32') root = p.join(nonEmpty(host.env.LOCALAPPDATA) ?? p.join(host.home, 'AppData', 'Local'), 'Backseat Browser');
+  else root = p.join(nonEmpty(host.env.XDG_DATA_HOME) ?? p.join(host.home, '.local', 'share'), 'backseat-browser');
   const script = host.platform === 'win32' ? '.cmd' : '';
   return {
     root,
     cli: p.join(root, 'cli.js'),
-    launcher: p.join(root, `t3-tab${script}`),
+    launcher: p.join(root, `backseat-browser${script}`),
     hostLauncher: p.join(root, `native-host${script}`),
     marker: p.join(root, 'install.json'),
-    windowsManifest: p.join(root, 'com.t3tab.native.json'),
+    windowsManifest: p.join(root, 'com.backseatbrowser.native.json'),
   };
 }
 

@@ -1,4 +1,4 @@
-import type { ActStepSummary, ToolSession } from '@t3-tab/protocol';
+import type { ActStepSummary, ToolSession } from '@backseat-browser/protocol';
 
 /**
  * What the owner has granted a site: `ask` prompts for everything, `read` lets sessions read it without a
@@ -321,7 +321,7 @@ export function promptAddress(value: string): string {
   return address.length <= MAX_PROMPT_ADDRESS ? address : `${address.slice(0, MAX_PROMPT_ADDRESS - 1)}…`;
 }
 
-/** A page no T3-Tab tool may read or act on. */
+/** A page no Backseat Browser tool may read or act on. */
 export function restrictedPageReason(value: string): string | undefined {
   let url: URL;
   try {
@@ -345,5 +345,5 @@ export function restrictedPageError(value: string): string | undefined {
   const reason = restrictedPageReason(value);
   return reason === undefined
     ? undefined
-    : `T3-Tab cannot access this page: ${reason}. Use a regular http(s) page.`;
+    : `Backseat Browser cannot access this page: ${reason}. Use a regular http(s) page.`;
 }

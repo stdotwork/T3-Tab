@@ -707,7 +707,7 @@ async function checkOverlayScenario(page, shotsDir, scenario) {
   ];
   const cards = scenario === 'secrets' ? secrets : pending;
   const show = async (shown) =>
-    await page.evaluate((next) => globalThis.__t3tabRenderPanelState(next), {
+    await page.evaluate((next) => globalThis.__backseatBrowserRenderPanelState(next), {
       currentTab: { id: 4242, title: tab.title, url: 'http://127.0.0.1:41889/' },
       pending: scenario === 'secrets' ? [] : shown,
       secrets: scenario === 'secrets' ? shown : [],
@@ -796,7 +796,7 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   await pickElement(page, sitePage, 'h1');
   await page.bringToFront();
   await run('home-direct-element', { controls: ['Attach files', 'Pick element', 'Send'], elementChip: true });
-  await page.getByRole('button', { name: 'Remove heading “T3-Tab E2E”' }).click();
+  await page.getByRole('button', { name: 'Remove heading “Backseat Browser E2E”' }).click();
   await page.locator('.model-chip').first().click();
   await page.locator('.model-popover').waitFor();
   await run('model-picker', { popover: true });
@@ -804,7 +804,7 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
 
   // T3's hero: "No project" under the heading, then a project with the way back to no project.
   await page.evaluate(() => {
-    const client = window.__t3tabT3;
+    const client = window.__backseatBrowserT3;
     client.set({ status: 'ready' });
     client.onConfig({
       type: 'snapshot',
@@ -831,16 +831,16 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   await page.keyboard.press('Escape');
   // T3's link dropped: the banner floats under the bar, and until T3 is back threads would run directly, so the hero asks
   // the direct question.
-  await page.evaluate(() => window.__t3tabT3.set({ status: 'lost' }));
+  await page.evaluate(() => window.__backseatBrowserT3.set({ status: 'lost' }));
   await page.locator('.banner').filter({ hasText: 'Reconnecting to T3 Code' }).waitFor();
   await run('home-t3-reconnecting', { heading: WORK_ON });
-  await page.evaluate(() => window.__t3tabT3.set({ status: 'ready' }));
+  await page.evaluate(() => window.__backseatBrowserT3.set({ status: 'ready' }));
   await page.locator('.banner').waitFor({ state: 'detached' });
 
   // A T3 thread waiting on an approval: drawn at its row in the running work log, as T3 does, and above the composer when
   // that row is not shown. The thread is handed to the panel's T3 client as the thread-list check hands it threads.
   await page.evaluate(() => {
-    const client = window.__t3tabT3;
+    const client = window.__backseatBrowserT3;
     const at = new Date(Date.now() - 600_000).toISOString();
     client.onShell({
       kind: 'snapshot',
@@ -867,7 +867,7 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   await page.locator('.work-entries .approval-card.inline').waitFor();
   await run('approval-inline', { approvals: 1 });
   await page.evaluate(() => {
-    const watch = window.__t3tabT3.watches.get('layout-approval');
+    const watch = window.__backseatBrowserT3.watches.get('layout-approval');
     watch.view = window.__layoutApproval(false);
     for (const listener of watch.listeners) listener(watch.view);
   });
@@ -875,7 +875,7 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   await run('approval-dock', { approvals: 1 });
   // A running thread: the composer's Stop stands where send does and is drawn at the other icons' size.
   await page.evaluate(() => {
-    const watch = window.__t3tabT3.watches.get('layout-approval');
+    const watch = window.__backseatBrowserT3.watches.get('layout-approval');
     watch.view = { ...window.__layoutApproval(false), running: true };
     delete watch.view.approval;
     for (const listener of watch.listeners) listener(watch.view);
@@ -904,7 +904,7 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
     '| one | two | three | four | five | six |',
   ].join('\n');
   await page.evaluate((text) => {
-    const watch = window.__t3tabT3.watches.get('layout-approval');
+    const watch = window.__backseatBrowserT3.watches.get('layout-approval');
     watch.view = { ...window.__layoutApproval(false), running: false, rows: [{ kind: 'user', id: 'u1', text: 'Fix the total', at: Date.now() - 60_000 }, { kind: 'assistant', id: 'a1', text, streaming: false, at: Date.now() - 30_000 }] };
     delete watch.view.approval;
     for (const listener of watch.listeners) listener(watch.view);
@@ -925,7 +925,7 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   assert(codeColours.light?.size === 1 && codeColours.dark?.size === 1, 'The code block colours were not measured in both schemes at every width');
   assert([...codeColours.light][0] !== [...codeColours.dark][0], 'The code block is drawn in the same colours in light and dark');
   await page.evaluate(() => {
-    const watch = window.__t3tabT3.watches.get('layout-approval');
+    const watch = window.__backseatBrowserT3.watches.get('layout-approval');
     watch.view = { ...window.__layoutApproval(false), running: true };
     delete watch.view.approval;
     for (const listener of watch.listeners) listener(watch.view);
@@ -940,12 +940,12 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   assert(outline !== 'none' && /inset/.test(outline), `"Share this tab" has no outline: ${outline}`);
   await offChip.click();
   await page.evaluate(() => {
-    window.__t3tabT3.watches.delete('layout-approval');
+    window.__backseatBrowserT3.watches.delete('layout-approval');
     delete window.__layoutApproval;
   });
   await home();
   await page.evaluate(() => {
-    const client = window.__t3tabT3;
+    const client = window.__backseatBrowserT3;
     client.onShell({ kind: 'snapshot', snapshot: { threads: [], projects: [] } });
     client.onConfig({ type: 'snapshot', config: { providers: [], settings: {}, environment: { capabilities: {} } } });
     client.set({ status: 'off' });
@@ -989,7 +989,7 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   // First run on the headless panel, from supplied state: the setup card while the helper is missing, then, with the helper
   // there and T3 Code running but not connected, the one Connect row. Both are walked screens with the one bar.
   if (panelPage !== undefined) {
-    const render = async (state) => await panelPage.evaluate((next) => globalThis.__t3tabRenderPanelState(next), { ...(await panelRequest(serviceWorker, { type: 'panel.state' })), ...state });
+    const render = async (state) => await panelPage.evaluate((next) => globalThis.__backseatBrowserRenderPanelState(next), { ...(await panelRequest(serviceWorker, { type: 'panel.state' })), ...state });
     await render({ helper: { connected: false, problem: 'missing' }, setup: null });
     await panelPage.locator('[data-setup-card] .command-line').waitFor();
     const runOn = async (screen, expect) => {
@@ -1046,7 +1046,7 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
     promptCards = measured;
     assert(measured > 0, 'The layout check measured no prompt cards on the new-thread screen');
     failures.push(...found);
-    await panelPage.evaluate((next) => globalThis.__t3tabRenderPanelState(next), await panelRequest(serviceWorker, { type: 'panel.state' }));
+    await panelPage.evaluate((next) => globalThis.__backseatBrowserRenderPanelState(next), await panelRequest(serviceWorker, { type: 'panel.state' }));
   }
 
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);

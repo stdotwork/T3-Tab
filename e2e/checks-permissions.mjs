@@ -3,8 +3,8 @@ import { call, rawCall, show } from './checks-tools.mjs';
 
 export async function checkPermissions({ mcpClient, mcpClientB, page, serviceWorker, panelPage, siteUrl, otherSiteUrl, browserContext }) {
   const sessions = await waitForSessions(serviceWorker, 2);
-  const sessionA = sessions.find((session) => session.name.startsWith('t3-tab-e2e-a ·'));
-  const sessionB = sessions.find((session) => session.name.startsWith('t3-tab-e2e-b ·'));
+  const sessionA = sessions.find((session) => session.name.startsWith('backseat-browser-e2e-a ·'));
+  const sessionB = sessions.find((session) => session.name.startsWith('backseat-browser-e2e-b ·'));
   assert(sessionA && sessionB, `Both MCP sessions are not listed:\n${JSON.stringify(sessions, null, 2)}`);
   assert(sessionA.name.endsWith(sessionA.id.slice(0, 8)), `Session A name lacks its short id: ${sessionA.name}`);
   console.log('Panel UI: headless harness uses the side panel handler directly; sender validation is unit-tested.');
@@ -73,12 +73,12 @@ export async function checkPermissions({ mcpClient, mcpClientB, page, serviceWor
 
   await panelRequest(serviceWorker, { type: 'panel.shareTab', sessionId: sessionA.id, tabId: ownerTab.id });
   const sharedRead = await rawCall(mcpClient, 'read', { tab: ownerTab.id });
-  assert(sharedRead.isError !== true && text(sharedRead).includes('# T3-Tab E2E'), `Session A cannot read the shared owner tab: ${text(sharedRead)}`);
+  assert(sharedRead.isError !== true && text(sharedRead).includes('# Backseat Browser E2E'), `Session A cannot read the shared owner tab: ${text(sharedRead)}`);
   const sharedList = await rawCall(mcpClient, 'tabs', {});
   assert(listsTab(sharedList, ownerTab.id), `The shared owner tab is not listed:\n${text(sharedList)}`);
 
   await page.goto(otherSiteUrl);
-  await page.getByRole('heading', { name: 'T3-Tab E2E' }).waitFor();
+  await page.getByRole('heading', { name: 'Backseat Browser E2E' }).waitFor();
   await page.bringToFront();
   const movedShareRead = rawCall(mcpClient, 'read', { tab: ownerTab.id });
   const movedSharePrompt = await waitForPrompt(serviceWorker, (prompt) => prompt.session.id === sessionA.id && prompt.tool === 'read' && prompt.tab.id === ownerTab.id);
@@ -88,7 +88,7 @@ export async function checkPermissions({ mcpClient, mcpClientB, page, serviceWor
   assert(movedShareResult.isError === true && /Permission declined/.test(text(movedShareResult)), `A share covered a different origin: ${text(movedShareResult)}`);
   console.log(`Share no longer covered tab ${ownerTab.id} after it moved to ${otherSiteUrl}`);
   await page.goto(siteUrl);
-  await page.getByRole('heading', { name: 'T3-Tab E2E' }).waitFor();
+  await page.getByRole('heading', { name: 'Backseat Browser E2E' }).waitFor();
   await page.bringToFront();
 
   await panelRequest(serviceWorker, { type: 'panel.unshareTab', sessionId: sessionA.id, tabId: ownerTab.id });
@@ -147,7 +147,7 @@ export async function checkPermissions({ mcpClient, mcpClientB, page, serviceWor
   await panelRequest(serviceWorker, { type: 'panel.shareTab', sessionId: sessionA.id, tabId: ownerTab.id });
   const unsharedWhileWaiting = rawCall(mcpClient, 'act', { tab: ownerTab.id, steps: [{ action: 'scroll', dy: 1 }] });
   const unsharePrompt = await waitForPrompt(serviceWorker, (prompt) => prompt.session.id === sessionA.id && prompt.tool === 'act');
-  assertPromptTab(unsharePrompt, 'T3-Tab E2E');
+  assertPromptTab(unsharePrompt, 'Backseat Browser E2E');
   await panelRequest(serviceWorker, { type: 'panel.unshareTab', sessionId: sessionA.id, tabId: ownerTab.id });
   await decidePrompt(serviceWorker, unsharePrompt.id, 'allow-once');
   const unsharedAct = await unsharedWhileWaiting;
@@ -248,8 +248,8 @@ export async function checkPermissions({ mcpClient, mcpClientB, page, serviceWor
   assert(Number.isInteger(restrictedId), 'The harness could not find its chrome://version tab');
   await panelRequest(serviceWorker, { type: 'panel.shareTab', sessionId: sessionA.id, tabId: restrictedId });
   const restrictedRead = await rawCall(mcpClient, 'read', { tab: restrictedId });
-  assert(restrictedRead.isError === true && /T3-Tab cannot access this page/.test(text(restrictedRead)), `chrome://version was not refused by T3-Tab policy: ${text(restrictedRead)}`);
-  console.log(`Restricted page refused by T3-Tab policy: ${text(restrictedRead)}`);
+  assert(restrictedRead.isError === true && /Backseat Browser cannot access this page/.test(text(restrictedRead)), `chrome://version was not refused by Backseat Browser policy: ${text(restrictedRead)}`);
+  console.log(`Restricted page refused by Backseat Browser policy: ${text(restrictedRead)}`);
   await restricted.close();
 
 
@@ -407,10 +407,10 @@ async function checkRaces({ mcpClient, serviceWorker, sessionA, siteUrl, otherSi
 async function installDebuggerHook(serviceWorker, hook) {
   await serviceWorker.evaluate(({ method, tabId, action, url }) => {
     const original = chrome.debugger.sendCommand.bind(chrome.debugger);
-    globalThis.__t3tabHookFired = false;
+    globalThis.__backseatBrowserHookFired = false;
     chrome.debugger.sendCommand = async (target, name, params) => {
-      if (name === method && target.tabId === tabId && globalThis.__t3tabHookFired === false) {
-        globalThis.__t3tabHookFired = true;
+      if (name === method && target.tabId === tabId && globalThis.__backseatBrowserHookFired === false) {
+        globalThis.__backseatBrowserHookFired = true;
         chrome.debugger.sendCommand = original;
         await new Promise((resolve) => {
           const done = (id, info) => {
@@ -430,7 +430,7 @@ async function installDebuggerHook(serviceWorker, hook) {
 }
 
 async function hookFired(serviceWorker) {
-  return await serviceWorker.evaluate(() => globalThis.__t3tabHookFired === true);
+  return await serviceWorker.evaluate(() => globalThis.__backseatBrowserHookFired === true);
 }
 
 async function assertDecisionRefused(serviceWorker, promptId, decision, pattern) {
@@ -596,17 +596,17 @@ async function assertPromptUi(panelPage, serviceWorker, prompt) {
  * Before a key answer, the same key typed in the composer must answer nothing.
  */
 async function answerInPanel(panelPage, serviceWorker, prompt, answer) {
-  if ((await panelPage.evaluate(() => typeof window.__t3tabAnswerBridge)) !== 'function') {
-    await panelPage.exposeFunction('__t3tabAnswerBridge', async (request) => {
+  if ((await panelPage.evaluate(() => typeof window.__backseatBrowserAnswerBridge)) !== 'function') {
+    await panelPage.exposeFunction('__backseatBrowserAnswerBridge', async (request) => {
       try {
-        return await serviceWorker.evaluate(async (message) => await globalThis.__t3tabHandlePanelRequest(message), request);
+        return await serviceWorker.evaluate(async (message) => await globalThis.__backseatBrowserHandlePanelRequest(message), request);
       } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : String(error) };
       }
     });
   }
   await panelPage.evaluate(() => {
-    window.__t3tabPanelBridge = (request) => window.__t3tabAnswerBridge(request);
+    window.__backseatBrowserPanelBridge = (request) => window.__backseatBrowserAnswerBridge(request);
   });
   try {
     await renderPanelState(panelPage, await panelRequest(serviceWorker, { type: 'panel.state' }));
@@ -642,14 +642,14 @@ async function answerInPanel(panelPage, serviceWorker, prompt, answer) {
     assert(!(await stillWaiting()), `The panel's ${answer} did not answer the card`);
   } finally {
     await panelPage.evaluate(() => {
-      delete window.__t3tabPanelBridge;
+      delete window.__backseatBrowserPanelBridge;
     });
   }
 }
 
 async function renderPanelState(panelPage, state) {
   await panelPage.evaluate((next) => {
-    const render = globalThis.__t3tabRenderPanelState;
+    const render = globalThis.__backseatBrowserRenderPanelState;
     if (typeof render !== 'function') throw new Error('Panel renderer is unavailable');
     render(next);
   }, state);

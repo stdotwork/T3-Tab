@@ -1,6 +1,6 @@
 // Copied from T3 Code (https://github.com/pingdotgg/t3code), apps/web/src/themePalette.ts (the colour, parsing and
 // file functions only), revision fb23f12f1f. MIT License, Copyright (c) 2026 T3 Tools Inc.
-// Changed for T3-Tab: see THIRD_PARTY_NOTICES.md.
+// Changed for Backseat Browser: see THIRD_PARTY_NOTICES.md.
 import "culori/css";
 import { converter, parse } from "culori/fn";
 import { THEME_CSS_MAX_LENGTH } from "./theme-limits";

@@ -1,4 +1,4 @@
-import { DEFAULT_SCREENSHOT_MAX_EDGE, type ActStep } from '@t3-tab/protocol';
+import { DEFAULT_SCREENSHOT_MAX_EDGE, type ActStep } from '@backseat-browser/protocol';
 import { z } from 'zod';
 
 // These shapes check every call, in the MCP server and again in the daemon; a value they let through but

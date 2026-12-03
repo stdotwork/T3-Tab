@@ -7,10 +7,10 @@ model writes, the retries and wrong turns, the JavaScript it has to author for t
 was actually done.
 
 ```sh
-pnpm build                                  # T3-Tab's extension and daemon
+pnpm build                                  # Backseat Browser's extension and daemon
 pnpm bench:agent                            # every tool, every local task, 5 repeats, Haiku 5.5, 2 runs at a time
 pnpm bench:agent --sites real               # the same on the frozen held-out public-site tasks
-pnpm bench:agent --tools t3tab,dt-slim --tasks form,login --repeats 1 --label try
+pnpm bench:agent --tools backseatbrowser,dt-slim --tasks form,login --repeats 1 --label try
 pnpm bench:agent --model claude-sonnet-5-5 --repeats 1 --label sonnet --tasks login,wizard,table
 ```
 
@@ -28,7 +28,7 @@ defaults to the model's name, with `-real` added for `--sites real`.
   browser, and a new `claude -p` for every run. The model route is the one in the caller's environment
   (`ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN`, a local proxy, or `CLAUDE_CODE_OAUTH_TOKEN`), the same way
   `e2e/panel-flow.mjs` reaches Haiku; nothing in the machine's own `~/.claude` or `~/.config` is read or written, and the
-  caller's `CLAUDE*`, `CODEX*`, `T3CODE_*` and `T3_TAB_*` variables are removed.
+  caller's `CLAUDE*`, `CODEX*`, `T3CODE_*` and `BACKSEAT_BROWSER_*` variables are removed.
 - `claude -p --tools "" --strict-mcp-config --mcp-config <one server> --allowedTools mcp__<server> --permission-mode dontAsk
   --setting-sources "" --disable-slash-commands --no-session-persistence`, with `ENABLE_TOOL_SEARCH=false` so every tool
   definition is sent up front. Claude Code's own system prompt is part of every run's cost, the same for every tool.
@@ -61,13 +61,13 @@ tool is judged on what it adds:
   calls. Every request re-reads the whole context, so a tool that needs fewer of them is cheaper in a way a token count of its
   replies does not show. (Claude Code can make requests the stream does not show; none is counted.)
 - **Per-task medians, then a geometric mean.** For each competitor and metric (tool-attributable tokens, model requests, total
-  tokens, cost, time): per task, T3-Tab's median over the repeats divided by the tool's; then the geometric mean of those ratios
+  tokens, cost, time): per task, Backseat Browser's median over the repeats divided by the tool's; then the geometric mean of those ratios
   over the tasks, with a 90% interval from 2,000 bootstrap resamples (the runs of every task cell are resampled with
-  replacement, the baseline's too; the generator is seeded, so a table made from the same runs is the same). Below 1.00x, T3-Tab
+  replacement, the baseline's too; the generator is seeded, so a table made from the same runs is the same). Below 1.00x, Backseat Browser
   used less. A failed run counts with what it spent, and success is shown next to the ratios, not folded into them.
 - **Median tool latency** over every tool call of every run: the time between a call and its reply in the stream. Calls
   sent in one message run one after another, so each later one's latency includes the wait for those before it, and tools
-  differ in what one call does (a T3-Tab `act` settles and reads the page back; a script call does neither), so this number
+  differ in what one call does (a Backseat Browser `act` settles and reads the page back; a script call does neither), so this number
   does not compare tools on its own. Beside it:
 - **Median tool-busy time per run**: the union of a run's call spans, so the time calls of one message share counts once
   (`busyMs` in `stats.mjs`; recorded as `toolBusyMs`. A run recorded before that gets it from its transcript in the
@@ -82,7 +82,7 @@ The servers are started the way `bench/compare` starts them (same packages, same
 
 | Id | Server |
 | --- | --- |
-| `t3tab` | T3-Tab (this checkout): built extension in a headless Chromium that only the extension debugs, the real daemon, the task site set to `allow` |
+| `backseatbrowser` | Backseat Browser (this checkout): built extension in a headless Chromium that only the extension debugs, the real daemon, the task site set to `allow` |
 | `dt-slim` | `chrome-devtools-mcp --slim` (navigate, evaluate, screenshot) |
 | `dt` | `chrome-devtools-mcp`, default tools |
 | `pw` | `@playwright/mcp`, default capabilities and snapshot mode |
@@ -118,7 +118,7 @@ trips over. dev-browser is in `bench/compare` and not here.
 automated use. They are frozen, so that a gain that only fits the local pages shows up here as none; a task changes only
 because its site changed, and then every tool's runs on it are redone. Success is checked by the harness, from the page
 (an expression run in every page of the task's origins over the debugging port) or against an answer that does not change.
-T3-Tab's per-site setting is `allow` for the task's origins, as it is for the local site, so no prompt waits. Nothing logs in, and
+Backseat Browser's per-site setting is `allow` for the task's origins, as it is for the local site, so no prompt waits. Nothing logs in, and
 a run makes a few plain page loads; runs are shuffled and two at a time, so no site gets a burst.
 
 | Id | Site | Goal |
