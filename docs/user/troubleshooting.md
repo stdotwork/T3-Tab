@@ -40,7 +40,7 @@ share one from the panel.
 ## A page cannot be read
 
 Browser pages (`chrome:` and the like), other extensions' pages, `view-source:` addresses and the Chrome Web Store are
-refused by every tool. The panel can still offer to share a Chrome Web Store tab, but an agent cannot use it.
+refused by every tool, and the panel does not offer to share them.
 
 ## "The browser upgraded the address to https and the https site did not answer"
 

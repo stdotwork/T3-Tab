@@ -39,6 +39,12 @@ and says to read it to ask for access; an origin that is already allowed just ca
 readable tab of the session shows, and `tabs goto` with a url in a session that has no tab, ask the same `open`
 prompt, with no tab named, before anything is created.
 
+The new tab always opens in a normal browser window, because the browser groups only the tabs of normal windows and
+fails with "Grouping is not supported" for a popup or an app window. That is the window the owner last focused when it
+is a normal one; when a popup (an extension page, a site's popup) holds the focus, the normal window whose front tab
+the owner used most recently; and when no normal window is open, a new one. A session's new tab group is created in
+that same window: left to itself the browser creates it in the window last in use, which is the popup.
+
 ## When a session ends
 
 When the control connection closes (the daemon stopped or restarted), that session is over: the daemon forgot it, with

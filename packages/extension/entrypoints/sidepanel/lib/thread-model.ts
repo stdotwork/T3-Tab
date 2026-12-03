@@ -5,7 +5,7 @@
 import type { ActAction, ActStepSummary, ActTarget, AgentConversation, AgentItem } from '@backseat-browser/protocol';
 import { actStepsText, withoutClaimNote } from '@backseat-browser/protocol';
 
-import { withoutContextLinks } from './element-context';
+import { withoutContextLinks, withoutElementBlocks } from './element-context';
 
 /** A step's kind, which picks its icon: T3's kinds, then one per browser tool (`page-*`). */
 export type WorkIcon =
@@ -318,36 +318,77 @@ export function browserStepIcon(tool: string, input: unknown): WorkIcon {
 }
 
 /**
- * One browser step in words, from the tool's arguments, its reply and what earlier replies printed: what was done and to
- * which element (`Clicked “Add to cart”`), or on which site when the element is not known. Never what was typed.
+ * Where a browser step stands, which picks the words' tense: `done` (finished), `running` (still running, or waiting on the
+ * owner's answer to a browser prompt), `failed`, or `stopped` (the run was stopped while the step ran).
  */
-export function browserStepLabel(tool: string, input: unknown, output?: string, refs?: RefNames, key?: string): string {
+export type StepState = 'done' | 'running' | 'failed' | 'stopped';
+
+/** The reply of a step the owner declined, or whose prompt lapsed: the extension's own error line. */
+const DECLINED = /^(?:Permission\b.*\bdeclined\b|The owner declined\b).*$/m;
+
+/** A step's words in each tense: past (`Clicked`), in progress (`Clicking`) and bare, after "Couldn't" (`click`). */
+type Phrase = Record<'done' | 'doing' | 'ask', string>;
+
+/**
+ * One browser step in words, from the tool's arguments, its reply and what earlier replies printed: what was done and to
+ * which element (`Clicked “Add to cart”`), or on which site when the element is not known. Never what was typed. Only a
+ * finished step is in the past tense: one still running or waiting on the owner says what it is doing (`Clicking “Add to
+ * cart”`), one the owner declined says so (`Not allowed to click “Add to cart”`), and one that failed or was stopped says
+ * that (`Couldn't click “Add to cart”`, `Stopped while clicking “Add to cart”`).
+ */
+export function browserStepLabel(tool: string, input: unknown, output?: string, refs?: RefNames, key?: string, state: StepState = 'done'): string {
   const args = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
-  const site = hostInReply(output, key);
+  // A failed step's reply is its error; a step some providers mark finished carries the same line, alone, with no page.
+  const declined = output === undefined || state === 'running' || (state !== 'failed' && firstSection(output, key) !== undefined) ? undefined : DECLINED.exec(output)?.[0];
+  const site = hostInReply(output, key) ?? (declined === undefined ? undefined : hostOf(/\bhttps?:\/\/[^\s/]+?(?=\.?(?:\s|\/|$))/.exec(declined)?.[0]));
   const page = site ?? 'the page';
+  const words = (phrase: Phrase): string => {
+    if (declined !== undefined) return `Not allowed to ${phrase.ask}`;
+    switch (state) {
+      case 'running':
+        return phrase.doing;
+      case 'failed':
+        return `Couldn't ${phrase.ask}`;
+      case 'stopped':
+        return `Stopped while ${phrase.doing[0]?.toLowerCase() ?? ''}${phrase.doing.slice(1)}`;
+      default:
+        return phrase.done;
+    }
+  };
+  const verb = (done: string, doing: string, ask: string, rest: string): string => words({ done: `${done} ${rest}`, doing: `${doing} ${rest}`, ask: `${ask} ${rest}` });
   switch (tool) {
     case 'tabs': {
-      if (args.claim !== undefined) return 'Got access to the shared tabs';
-      if (args.action === 'open') return `Opened ${hostOf(args.url) ?? site ?? 'a tab'}`;
-      if (args.action === 'switch') return `Switched to ${site ?? (args.tab === undefined ? 'a tab' : `tab ${String(args.tab)}`)}`;
-      if (args.action === 'close') return args.tab === undefined ? 'Closed a tab' : `Closed tab ${String(args.tab)}`;
-      return 'Listed tabs';
+      if (args.claim !== undefined) return verb('Got', 'Getting', 'get', 'access to the shared tabs');
+      if (args.action === 'open') return verb('Opened', 'Opening', 'open', hostOf(args.url) ?? site ?? 'a tab');
+      if (args.action === 'switch') return verb('Switched', 'Switching', 'switch', `to ${site ?? (args.tab === undefined ? 'a tab' : `tab ${String(args.tab)}`)}`);
+      if (args.action === 'close') return verb('Closed', 'Closing', 'close', args.tab === undefined ? 'a tab' : `tab ${String(args.tab)}`);
+      return verb('Listed', 'Listing', 'list', 'tabs');
     }
     case 'read':
-      if (typeof args.find === 'string') return `Searched ${page} for "${oneLine(args.find, 60)}"`;
-      return args.ref === undefined ? `Read ${page}` : `Read part of ${page}`;
+      if (typeof args.find === 'string') return verb('Searched', 'Searching', 'search', `${page} for "${oneLine(args.find, 60)}"`);
+      return args.ref === undefined ? verb('Read', 'Reading', 'read', page) : verb('Read', 'Reading', 'read', `part of ${page}`);
     case 'screenshot':
-      return `Took a screenshot of ${page}`;
+      return verb('Took', 'Taking', 'take', `a screenshot of ${page}`);
     case 'act': {
       const steps = actSummaries(args, output, refs, key);
-      const words = actStepsText(steps, 'done');
       // With no element known, the site says where it happened.
-      return steps.some((step) => step.target !== undefined) ? words : `${words} on ${page}`;
+      const where = steps.some((step) => step.target !== undefined) ? '' : ` on ${page}`;
+      return words({ done: `${actStepsText(steps, 'done')}${where}`, doing: `${actStepsText(steps, 'doing')}${where}`, ask: `${actStepsText(steps, 'ask')}${where}` });
     }
     default:
-      return `Ran JavaScript on ${page}`;
+      return verb('Ran', 'Running', 'run', `JavaScript on ${page}`);
   }
 }
+
+/** A T3 step's status as a browser step's state. T3 marks a step it stopped `interrupted` or `cancelled`. */
+const t3StepState = (status: string | undefined): StepState =>
+  status === 'failed'
+    ? 'failed'
+    : status === 'running' || status === 'pending' || status === 'waiting'
+      ? 'running'
+      : status === 'interrupted' || status === 'cancelled'
+        ? 'stopped'
+        : 'done';
 
 /**
  * A direct run carries a tool's arguments as one short line of JSON, cut off when long. When it was cut, the `act` steps
@@ -533,7 +574,7 @@ function t3WorkEntry(item: T3Item, refs: RefNames, replies: ReadonlyMap<string, 
       const browser = browserToolName(name);
       const output = toolOutputText(item.output) ?? replies.get(item.id) ?? undefined;
       const key = `t3:${thread}:${item.id}`;
-      const label = browser === undefined ? (item.title ?? name) : browserStepLabel(browser, item.input, output, refs, key);
+      const label = browser === undefined ? (item.title ?? name) : browserStepLabel(browser, item.input, output, refs, key, t3StepState(item.status));
       if (browser !== undefined) refs.learn(output, item.input, key);
       return { ...base, icon: browser === undefined ? 'tool' : browserStepIcon(browser, item.input), label: oneLine(label), ...(output === undefined ? {} : { detail: output }) };
     }
@@ -700,7 +741,7 @@ function directEntry(item: Extract<AgentItem, { kind: 'tool' }>, refs: RefNames,
   const browser = browserToolName(item.name);
   const args = browser === undefined ? undefined : parseSummary(item.summary);
   const key = `direct:${conversation}:${item.id}`;
-  const label = browser !== undefined ? oneLine(browserStepLabel(browser, args, item.output, refs, key)) : item.summary === undefined ? item.name : `${item.name} ${oneLine(item.summary, 100)}`;
+  const label = browser !== undefined ? oneLine(browserStepLabel(browser, args, item.output, refs, key, item.status === 'running' ? 'running' : item.status === 'failed' ? 'failed' : 'done')) : item.summary === undefined ? item.name : `${item.name} ${oneLine(item.summary, 100)}`;
   if (browser !== undefined) refs.learn(item.output, args, key);
   return {
     id: item.id,
@@ -739,7 +780,7 @@ export function directThreadView(conversation: AgentConversation): ThreadView {
     if (item.kind === 'user') {
       work = undefined;
       trailing = [];
-      rows.push({ kind: 'user', id: item.id, text: item.text, ...(item.at === undefined ? {} : { at: item.at }) });
+      rows.push({ kind: 'user', id: item.id, text: withoutElementBlocks(item.text), ...(item.at === undefined ? {} : { at: item.at }) });
     } else if (item.kind === 'assistant') {
       if (item.text.trim() === '') return;
       const row: Extract<Row, { kind: 'assistant' }> = { kind: 'assistant', id: item.id, text: item.text, streaming: item.streaming === true, ...(item.at === undefined ? {} : { at: item.at }) };
