@@ -2,8 +2,8 @@
  * The one thread view the panel draws. A T3 thread and a direct Claude Code or Codex run both become this, so they
  * look and behave the same; only who started the thread differs.
  */
-import type { ActAction, ActStepSummary, ActTarget, AgentConversation, AgentItem } from '@t3-tab/protocol';
-import { actStepsText, withoutClaimNote } from '@t3-tab/protocol';
+import type { ActAction, ActStepSummary, ActTarget, AgentConversation, AgentItem } from '@backseat-browser/protocol';
+import { actStepsText, withoutClaimNote } from '@backseat-browser/protocol';
 
 import { withoutContextLinks } from './element-context';
 
@@ -117,9 +117,9 @@ export interface ThreadView {
 
 const BROWSER_TOOL_NAMES = new Set(['tabs', 'read', 'screenshot', 'act', 'run_js']);
 
-/** `mcp__t3-tab__read` and `t3-tab.read` both name T3-Tab's own browser tools. A direct run's parser leaves the bare name. */
+/** `mcp__backseat-browser__read` and `backseat-browser.read` both name Backseat Browser's own browser tools. A direct run's parser leaves the bare name. */
 export function browserToolName(name: string): string | undefined {
-  const tool = /^(?:mcp__t3-tab__|t3-tab[.:/])([a-z_]+)$/.exec(name)?.[1] ?? name;
+  const tool = /^(?:mcp__backseat-browser__|backseat-browser[.:/])([a-z_]+)$/.exec(name)?.[1] ?? name;
   return BROWSER_TOOL_NAMES.has(tool) ? tool : undefined;
 }
 
@@ -243,7 +243,7 @@ const tabInReply = (output: string | undefined, key?: string): string | undefine
 
 /**
  * The elements a thread's browser replies printed, by tab and ref, so a later step that names `e12` can say which element
- * it was. Only what T3-Tab's own replies printed, which the extension redacted before they left it, and never a value.
+ * it was. Only what Backseat Browser's own replies printed, which the extension redacted before they left it, and never a value.
  * A ref stands for an element only within one document, so a tab's names are replaced, not added to, by a reply that shows
  * a new document (a load, or a head with the title and address, which a new document always gets) or the whole page; a
  * change list, a search or a part of the page adds to them.
@@ -381,7 +381,7 @@ const CLAIM_HIDDEN = '[claim code hidden]';
 export function hideClaimCodes(text: string): string {
   return text
     .replace(/("?claim"?\s*[:=]\s*\\?")[^"\\\s]+/gi, `$1${CLAIM_HIDDEN}`)
-    .replace(/(call the t3-tab `tabs` tool with )\{[^}]*\}/g, `$1{…}`);
+    .replace(/(call the backseat-browser `tabs` tool with )\{[^}]*\}/g, `$1{…}`);
 }
 
 /** The codes this thread's own messages carry, so a provider repeating one bare is caught too. */
@@ -416,7 +416,7 @@ function withoutCodes(view: ThreadView, known: ReadonlySet<string> = new Set()):
 
 /** T3 titles a tool approval with the tool's raw name and arguments; a browser tool reads better by what it does. */
 function approvalLabel(prompt: string): string {
-  const match = /^mcp__t3-tab__([a-z_]+)\b/.exec(prompt);
+  const match = /^mcp__backseat-browser__([a-z_]+)\b/.exec(prompt);
   if (match?.[1] === undefined) return prompt;
   const names: Record<string, string> = { status: 'check the browser', tabs: 'use browser tabs', read: 'read a page', screenshot: 'take a screenshot', act: 'act on a page', run_js: 'run JavaScript on a page' };
   return `Let the agent ${names[match[1]] ?? match[1]}`;
@@ -477,7 +477,7 @@ export function toolOutputText(value: unknown): string | undefined {
 }
 
 /**
- * The finished T3-Tab browser steps of a T3 thread whose reply T3 left out of the stream. The panel fetches each once, so
+ * The finished Backseat Browser browser steps of a T3 thread whose reply T3 left out of the stream. The panel fetches each once, so
  * its row can say which site and which element a step was about, as a direct run's row does.
  */
 export function omittedBrowserReplies(projection: T3Projection, have: ReadonlyMap<string, string | null>): string[] {
@@ -696,7 +696,7 @@ export function t3ThreadView(projection: T3Projection, replies: ReadonlyMap<stri
 }
 
 function directEntry(item: Extract<AgentItem, { kind: 'tool' }>, refs: RefNames, conversation: string): WorkEntry {
-  // A direct run has T3-Tab's tools and no others.
+  // A direct run has Backseat Browser's tools and no others.
   const browser = browserToolName(item.name);
   const args = browser === undefined ? undefined : parseSummary(item.summary);
   const key = `direct:${conversation}:${item.id}`;

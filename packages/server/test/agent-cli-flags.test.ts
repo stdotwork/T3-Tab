@@ -17,7 +17,7 @@ const codex = await resolveForHelp('codex', process.env);
 let home: string;
 
 beforeAll(async () => {
-  home = await mkdtemp(join(tmpdir(), 't3-tab-cli-help-'));
+  home = await mkdtemp(join(tmpdir(), 'backseat-browser-cli-help-'));
 });
 
 afterAll(async () => {
@@ -107,7 +107,7 @@ describe.skipIf(process.platform === 'win32')('finding a CLI to ask for its help
 
   beforeAll(async () => {
     // The resolved path comes back through realpath, which differs from the temporary folder on macOS (/var -> /private/var).
-    root = await realpath(await mkdtemp(join(tmpdir(), 't3-tab-cli-shim-')));
+    root = await realpath(await mkdtemp(join(tmpdir(), 'backseat-browser-cli-shim-')));
     marker = join(root, 'downloaded');
   });
 

@@ -13,7 +13,7 @@ afterEach(async () => {
 });
 
 async function temporary(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 't3-tab-t3-environment-'));
+  const directory = await mkdtemp(join(tmpdir(), 'backseat-browser-t3-environment-'));
   directories.push(directory);
   return directory;
 }
@@ -36,10 +36,10 @@ describe('finding the local T3 environment', () => {
     expect(await findT3Environment(await runtime({ pid: 2 ** 22 + 7, origin: 'http://127.0.0.1:3773' }))).toEqual({ problem: 'T3 Code is not running.' });
     expect(await findT3Environment({ T3CODE_HOME: await temporary() })).toEqual({ problem: 'T3 Code is not running.' });
     expect(await findT3Environment(await runtime({ pid: process.pid, origin: 'http://192.168.1.5:3773' }))).toEqual({
-      problem: "T3 Code listens on http://192.168.1.5:3773; T3-Tab signs in only to a T3 Code on this computer's loopback address.",
+      problem: "T3 Code listens on http://192.168.1.5:3773; Backseat Browser signs in only to a T3 Code on this computer's loopback address.",
     });
     expect(await findT3Environment(await runtime({ pid: process.pid, origin: 'https://t3.example.test' }))).toEqual({
-      problem: "T3 Code listens on https://t3.example.test; T3-Tab signs in only to a T3 Code on this computer's loopback address.",
+      problem: "T3 Code listens on https://t3.example.test; Backseat Browser signs in only to a T3 Code on this computer's loopback address.",
     });
     expect(await findT3Environment(await runtime({ pid: process.pid, origin: 'http://127.0.0.1:3773', startedAt: 'not a time' }))).toEqual({
       problem: 'T3 Code is not running.',

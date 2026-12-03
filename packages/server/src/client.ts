@@ -13,7 +13,7 @@ import {
   type ToolContent,
   type ToolMethod,
   type ToolSession,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 import WebSocket from 'ws';
 
 import { runningCliPath } from './version.js';
@@ -25,7 +25,7 @@ const CONTROL_TIMEOUT_MS = 5_000;
 // Longer than the daemon waits on the browser, so the daemon's own error arrives first.
 export const TOOL_TIMEOUT_MS = 310_000;
 const CONNECTION_CLOSED =
-  'The T3-Tab session connection closed, so this call did not finish and its result is unknown. The next tool call starts a new session.';
+  'The Backseat Browser session connection closed, so this call did not finish and its result is unknown. The next tool call starts a new session.';
 
 export async function ensureDaemon(env: NodeJS.ProcessEnv = process.env): Promise<DaemonState> {
   const directory = stateDirectory(env);
@@ -44,7 +44,7 @@ export async function ensureDaemon(env: NodeJS.ProcessEnv = process.env): Promis
       if (started !== null && (await daemonIsHealthy(started))) return started;
       await sleep(100);
     }
-    throw new Error(`T3-Tab daemon did not start within ${START_TIMEOUT_MS / 1_000} seconds`);
+    throw new Error(`Backseat Browser daemon did not start within ${START_TIMEOUT_MS / 1_000} seconds`);
   } finally {
     await releaseLock();
   }
@@ -129,7 +129,7 @@ export class DaemonSession {
     } catch (error) {
       if (!this.ended) throw error;
       const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`The earlier T3-Tab session ended and a new one could not be started: ${reason}`);
+      throw new Error(`The earlier Backseat Browser session ended and a new one could not be started: ${reason}`);
     } finally {
       if (this.registration === registration) this.registration = undefined;
     }
@@ -149,7 +149,7 @@ export class DaemonSession {
       TOOL_TIMEOUT_MS,
     );
     if (!response.ok) throw new Error(response.error);
-    if (!('content' in response.result)) throw new Error('T3-Tab daemon returned an unexpected reply');
+    if (!('content' in response.result)) throw new Error('Backseat Browser daemon returned an unexpected reply');
     return response.result.content;
   }
 
@@ -184,10 +184,10 @@ export class DaemonSession {
         CONTROL_TIMEOUT_MS,
       );
       if (!response.ok) throw new Error(response.error);
-      if (!('session' in response.result)) throw new Error('T3-Tab daemon did not issue a session');
+      if (!('session' in response.result)) throw new Error('Backseat Browser daemon did not issue a session');
       const session = response.result.session;
       if (typeof session.id !== 'string' || typeof session.name !== 'string') {
-        throw new Error('T3-Tab daemon returned an invalid session');
+        throw new Error('Backseat Browser daemon returned an invalid session');
       }
       this.session = session;
       this.claim = undefined;
@@ -210,7 +210,7 @@ export class DaemonSession {
     return await new Promise<ControlResponse>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(request.requestId);
-        reject(new Error('T3-Tab daemon did not answer the control request'));
+        reject(new Error('Backseat Browser daemon did not answer the control request'));
       }, timeoutMs);
       this.pending.set(request.requestId, { resolve, reject, timer });
       socket.send(JSON.stringify(request), (error?: Error | null) => {
@@ -227,7 +227,7 @@ export class DaemonSession {
     try {
       response = JSON.parse(data.toString()) as ControlResponse;
     } catch {
-      if (this.socket !== undefined) this.failAll(this.socket, new Error('T3-Tab daemon returned invalid JSON'));
+      if (this.socket !== undefined) this.failAll(this.socket, new Error('Backseat Browser daemon returned invalid JSON'));
       return;
     }
     const event = response as unknown as ControlEvent;
@@ -314,7 +314,7 @@ async function acquireStartLock(directory: string): Promise<() => Promise<void>>
     } catch (error) {
       if (!isAlreadyExists(error)) throw error;
       await removeStaleLock(lockPath);
-      if (Date.now() >= deadline) throw new Error('Timed out waiting to start the T3-Tab daemon');
+      if (Date.now() >= deadline) throw new Error('Timed out waiting to start the Backseat Browser daemon');
       await sleep(50);
     }
   }

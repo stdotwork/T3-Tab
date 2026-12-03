@@ -115,7 +115,7 @@ export function choiceLabel(providers: readonly PickerProvider[], choice: Choice
   if (choice === undefined) return { name: 'No model' };
   const provider = providers.find((entry) => entry.id === choice.provider);
   const model = provider?.models.find((entry) => entry.slug === choice.model);
-  // A direct run's "default model" is whatever the agent's own login picks, which T3-Tab never learns: the chip names the
+  // A direct run's "default model" is whatever the agent's own login picks, which Backseat Browser never learns: the chip names the
   // agent instead of a word that names nothing. A model the catalog knows by name (T3's default is one) keeps its name.
   const unnamed = model === undefined ? choice.model === '' : model.slug === '';
   const name = unnamed

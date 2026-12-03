@@ -1,4 +1,4 @@
-import type { AgentConversation } from '@t3-tab/protocol';
+import type { AgentConversation } from '@backseat-browser/protocol';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { PanelTab, TabThread } from '../../src/panel';

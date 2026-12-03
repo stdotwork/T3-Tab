@@ -56,7 +56,7 @@ function moved(before: ScrollProbe, after: ScrollProbe): boolean {
 
 async function probeScroll(tabId: number, x: number, y: number, dx: number, dy: number): Promise<ScrollProbe | undefined> {
   try {
-    // In T3-Tab's own world: nothing here is visible to the page's scripts.
+    // In Backseat Browser's own world: nothing here is visible to the page's scripts.
     const contextId = await privateWorld(tabId);
     const evaluated = await sendCommand<{ result?: { value?: unknown }; exceptionDetails?: unknown }>(tabId, 'Runtime.evaluate', {
       contextId,
@@ -81,7 +81,7 @@ export function parseProbe(value: unknown): ScrollProbe | undefined {
 }
 
 /**
- * Runs in the page's document, in T3-Tab's own world. Walks from the deepest element at the pointer (through open
+ * Runs in the page's document, in Backseat Browser's own world. Walks from the deepest element at the pointer (through open
  * shadow roots) up through its ancestors, noting each scroll position and whether that element can scroll further the
  * way the wheel turned. The walk stops at an element that overflows on the wheel's axis and whose `overscroll-behavior`
  * keeps the scroll from passing on to its parent. If it gets to the page, the page counts too, unless its overflow is hidden or clipped. Over a frame of

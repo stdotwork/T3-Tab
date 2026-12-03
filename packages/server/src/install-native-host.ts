@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path, { delimiter } from 'node:path';
 import { promisify } from 'node:util';
 
-import { EXTENSION_IDS, NATIVE_HOST_NAME } from '@t3-tab/protocol';
+import { EXTENSION_IDS, NATIVE_HOST_NAME } from '@backseat-browser/protocol';
 
 import { helperLayout, launcherScript, pathsOf, type Host } from './helper-layout.js';
 import { isRecord } from './install-config.js';
@@ -89,7 +89,7 @@ function manifestIn(profile: string, join: (...parts: string[]) => string): stri
 export function hostManifest(launcherPath: string): Record<string, unknown> {
   return {
     name: NATIVE_HOST_NAME,
-    description: 'T3-Tab browser link',
+    description: 'Backseat Browser browser link',
     path: launcherPath,
     type: 'stdio',
     allowed_origins: EXTENSION_IDS.map((id) => `chrome-extension://${id}/`),
@@ -117,7 +117,7 @@ export async function applyRegistrations(plan: readonly HostRegistration[], laun
   return written;
 }
 
-/** Removes what `applyRegistrations` wrote. A manifest that is not T3-Tab's is left alone. */
+/** Removes what `applyRegistrations` wrote. A manifest that is not Backseat Browser's is left alone. */
 export async function removeRegistrations(entries: readonly HostRegistration[], run: RegistryRunner = runReg): Promise<HostRegistration[]> {
   const removed: HostRegistration[] = [];
   for (const entry of entries) {

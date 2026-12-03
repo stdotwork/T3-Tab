@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in T3-Tab does not work as it should.
+description: Something in Backseat Browser does not work as it should.
 labels: [bug]
 body:
   - type: markdown
@@ -25,7 +25,7 @@ body:
     id: helper
     attributes:
       label: Helper version
-      description: The output of `t3-tab --version`, or the version in `install.json` in the helper folder. Write "not installed" if the helper is missing.
+      description: The output of `backseat-browser --version`, or the version in `install.json` in the helper folder. Write "not installed" if the helper is missing.
     validations:
       required: true
   - type: input

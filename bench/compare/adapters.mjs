@@ -44,12 +44,12 @@ function refOn(replyText, label, pattern) {
   return grab(line, pattern, `${label} reference`);
 }
 
-// -------------------------------------------------------------------------------------------------- T3-Tab
+// -------------------------------------------------------------------------------------------------- Backseat Browser
 
-const t3tab = {
-  id: 't3tab',
-  label: 'T3-Tab',
-  package: '@t3-tab/server',
+const backseatbrowser = {
+  id: 'backseatbrowser',
+  label: 'Backseat Browser',
+  package: '@backseat-browser/server',
   versionOf: async () => JSON.parse(await readFile(join(root, 'packages/server/package.json'), 'utf8')).version,
   notes: 'Built extension in headless Chromium, real daemon, site set to allow (the same setup as `pnpm bench`).',
   async start({ site }) {
@@ -58,7 +58,7 @@ const t3tab = {
     await installNativeHost(home);
     const browserContext = await launchBrowser(home);
     const { serviceWorker } = await extensionWorker(browserContext);
-    const { client } = await connectMcp(home, 't3-tab-compare');
+    const { client } = await connectMcp(home, 'backseat-browser-compare');
     await waitForBrowser(home);
     await setSite(serviceWorker, site, 'allow');
     return {
@@ -565,7 +565,7 @@ const playwriter = {
   },
 };
 
-export const adapters = [t3tab, pw, pwNone, dt, dtSlim, agentBrowser, devBrowser, playwriter];
+export const adapters = [backseatbrowser, pw, pwNone, dt, dtSlim, agentBrowser, devBrowser, playwriter];
 
 export const TASKS = ['form', 'hidden', 'navigate', 'long', 'long-full', 'long-js', 'screenshot'];
 

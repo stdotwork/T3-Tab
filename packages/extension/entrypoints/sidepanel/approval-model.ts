@@ -4,7 +4,7 @@
  * (`ComposerPendingApprovalActions` in T3's web app): Decline and the primary answer on the row, every other answer
  * under More. A browser prompt's lasting choice is one of those others, so it is kept but never the dominant button.
  */
-import { actStepsText, fieldWords, type ActStepSummary } from '@t3-tab/protocol';
+import { actStepsText, fieldWords, type ActStepSummary } from '@backseat-browser/protocol';
 
 import type { PermissionDecision, PermissionPrompt } from '../../src/permissions';
 import type { SecretRequest } from '../../src/secret-fill';

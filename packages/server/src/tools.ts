@@ -14,7 +14,7 @@ import {
   type ToolMethod,
   type ToolSession,
   namedKey,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 import type { z } from 'zod';
 
 import type { BrowserLink } from './browser-link.js';

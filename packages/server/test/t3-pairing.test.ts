@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { T3_PANEL_CLIENT_LABEL } from '@t3-tab/protocol';
+import { T3_PANEL_CLIENT_LABEL } from '@backseat-browser/protocol';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { T3PanelPairing } from '../src/agents/t3-pairing.js';
@@ -16,7 +16,7 @@ let server: Server | undefined;
 let requests: Recorded[];
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 't3-tab-pairing-'));
+  root = await mkdtemp(join(tmpdir(), 'backseat-browser-pairing-'));
   await mkdir(join(root, 'home'), { recursive: true });
   await mkdir(join(root, 'bin'), { recursive: true });
   env = { HOME: join(root, 'home'), PATH: join(root, 'bin'), T3CODE_HOME: join(root, 't3') };
@@ -45,7 +45,7 @@ let postAnswer: { status: number; body: unknown };
 /** What it answers to a GET. */
 let getAnswer: unknown = {};
 
-/** A T3 that listens in this process, so the pid T3-Tab checks is this one. `storedOrigin` is what its runtime file says. */
+/** A T3 that listens in this process, so the pid Backseat Browser checks is this one. `storedOrigin` is what its runtime file says. */
 async function runningT3(pid = process.pid, storedOrigin?: (listening: string) => string): Promise<string> {
   server = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -307,7 +307,7 @@ describe.skipIf(!posixShell)('ending the panel\'s T3 sessions', () => {
 
   it('revokes exactly the sessions the panel opened', async () => {
     const log = await fakeT3(
-      `if [ "$3" = list ]; then printf '%s' '${JSON.stringify([session('a1', T3_PANEL_CLIENT_LABEL), session('b2', 'T3-Tab'), session('c3', 'Phone'), session('d4', T3_PANEL_CLIENT_LABEL), session('-rf', T3_PANEL_CLIENT_LABEL)])}'; fi`,
+      `if [ "$3" = list ]; then printf '%s' '${JSON.stringify([session('a1', T3_PANEL_CLIENT_LABEL), session('b2', 'Backseat Browser'), session('c3', 'Phone'), session('d4', T3_PANEL_CLIENT_LABEL), session('-rf', T3_PANEL_CLIENT_LABEL)])}'; fi`,
     );
     expect(await new T3PanelPairing({ env }).unpair()).toEqual({ revoked: 2 });
     expect(await calls(log)).toEqual(['auth session list --json', 'auth session revoke a1', 'auth session revoke d4']);

@@ -2,7 +2,7 @@
 // believable scenario, then each image placed on the same neutral browser-window frame so it can sit beside other
 // products' images in a blind set.
 //
-//   T3_TAB_CAPTURES_DIR=/some/folder pnpm captures      (after `pnpm build`)
+//   BACKSEAT_BROWSER_CAPTURES_DIR=/some/folder pnpm captures      (after `pnpm build`)
 //
 // Writes into that folder
 //   panel/         the panel alone, 400 x 800, as the browser draws it
@@ -13,7 +13,7 @@
 //
 // The scenario: someone on a headphone shop's page asks an agent to compare two products and add the better value one to the
 // cart. The shop is served to the browser under a made-up address (https://soundhaus.example), the threads' titles, steps and
-// replies come from that one conversation, and the install command is the product's (`npx t3-tab@latest setup`), not the
+// replies come from that one conversation, and the install command is the product's (`npx backseat-browser@latest setup`), not the
 // prototype's test command: a copy of the built extension has that one string swapped, so no product code changes.
 // Everything runs in a temporary HOME with the e2e fakes (`e2e/fakes`): no real model, no real T3, headless Chromium.
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -35,9 +35,9 @@ import {
 } from './harness.mjs';
 import { installFakeAgents, startFakeT3Environment } from './panel-sessions.mjs';
 
-const OUT = process.env.T3_TAB_CAPTURES_DIR;
+const OUT = process.env.BACKSEAT_BROWSER_CAPTURES_DIR;
 if (OUT === undefined || OUT === '') {
-  console.error('Set T3_TAB_CAPTURES_DIR to the folder the captures go to, then run this again (after `pnpm build`).');
+  console.error('Set BACKSEAT_BROWSER_CAPTURES_DIR to the folder the captures go to, then run this again (after `pnpm build`).');
   process.exit(2);
 }
 
@@ -45,7 +45,7 @@ const W = 400;
 const H = 800;
 const SCHEMES = ['light', 'dark'];
 const SHOP = 'https://soundhaus.example';
-const PRODUCT_COMMAND = 'npx t3-tab@latest setup';
+const PRODUCT_COMMAND = 'npx backseat-browser@latest setup';
 const TEST_COMMAND_START = 'curl -fsSL https://raw.githubusercontent.com/';
 /** Names the blind set must not show: the product's and its host's. */
 const MASKED_NAMES = String.raw`t3[- ]?tab|t3 code`;
@@ -134,9 +134,9 @@ try {
   const open = async () => {
     const page = await context.newPage();
     await page.setViewportSize({ width: W, height: H });
-    await page.exposeFunction('__t3tabPanelBridge', async (request) => {
+    await page.exposeFunction('__backseatBrowserPanelBridge', async (request) => {
       try {
-        return await serviceWorker.evaluate(async (message) => await globalThis.__t3tabHandlePanelRequest(message), request);
+        return await serviceWorker.evaluate(async (message) => await globalThis.__backseatBrowserHandlePanelRequest(message), request);
       } catch (error) {
         return { ok: false, error: String(error) };
       }
@@ -199,7 +199,7 @@ try {
   if (welcome === undefined) throw new Error('The extension opened no welcome tab');
   await mkdir(join(OUT, 'welcome'), { recursive: true });
   await welcome.setViewportSize({ width: 1280, height: 800 });
-  await welcome.getByRole('button', { name: 'Copy the command and open T3-Tab' }).waitFor();
+  await welcome.getByRole('button', { name: 'Copy the command and open Backseat Browser' }).waitFor();
   for (const scheme of SCHEMES) {
     await welcome.emulateMedia({ colorScheme: scheme });
     await sleep(300);
@@ -215,7 +215,7 @@ try {
   await panel.locator('.composer-input').fill(MESSAGE);
   await shoot(panel, '02-first-run-task-typed');
 
-  await installNativeHost(home); // what `t3-tab setup` does for the panel: registers the native host
+  await installNativeHost(home); // what `backseat-browser setup` does for the panel: registers the native host
   await panel.locator('[data-setup-card]').waitFor({ state: 'detached', timeout: 40_000 });
   await panel.locator('.send-btn:not([disabled])').waitFor({ timeout: 20_000 });
   await sleep(500);
@@ -238,7 +238,7 @@ try {
     await page.evaluate(
       ([list, now]) => {
         const at = (n) => new Date(now + n * 60_000).toISOString();
-        const client = window.__t3tabT3;
+        const client = window.__backseatBrowserT3;
         client.set({ status: 'ready' });
         client.onConfig({
           type: 'snapshot',
@@ -336,7 +336,7 @@ try {
   ];
   const seed = async (page, id, view) =>
     await page.evaluate(([threadId, value]) => {
-      window.__t3tabT3.watches.set(threadId, { listeners: new Set(), view: value, stop() {} });
+      window.__backseatBrowserT3.watches.set(threadId, { listeners: new Set(), view: value, stop() {} });
     }, [id, view]);
   const now = Date.now();
   // The words the thread model gives these calls (claim, read, then a click on the ref the read printed for the button).

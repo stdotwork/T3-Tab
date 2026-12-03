@@ -80,14 +80,14 @@ try {
 
   const page = browserContext.pages()[0] ?? (await browserContext.newPage());
   await page.goto(`http://127.0.0.1:${address.port}`);
-  await page.getByRole('heading', { name: 'T3-Tab E2E' }).waitFor();
+  await page.getByRole('heading', { name: 'Backseat Browser E2E' }).waitFor();
   const siteUrl = `http://127.0.0.1:${address.port}`;
   const otherSiteUrl = `http://127.0.0.1:${addressB.port}`;
 
   const { serviceWorker, extensionId } = await extensionWorker(browserContext);
   console.log(`Extension ID: ${extensionId}`);
 
-  ({ client: mcpClient } = await connectMcp(home, 't3-tab-e2e-a'));
+  ({ client: mcpClient } = await connectMcp(home, 'backseat-browser-e2e-a'));
   const statusText = await waitForBrowser(home);
   console.log(`Daemon status:\n${statusText}`);
 
@@ -104,7 +104,7 @@ try {
   assert(posing === 403, `The daemon.json token took the extension role: HTTP ${posing}`);
   console.log(`daemon.json token with the extension Origin: refused (HTTP ${posing}) while the real extension stays connected`);
 
-  ({ client: mcpClientB } = await connectMcp(home, 't3-tab-e2e-b'));
+  ({ client: mcpClientB } = await connectMcp(home, 'backseat-browser-e2e-b'));
 
   await rawCall(mcpClient, 'tabs', {});
   await rawCall(mcpClientB, 'tabs', {});
@@ -127,7 +127,7 @@ try {
   });
   setAutoPrompt(serviceWorker, permission.sessionA.id);
   await page.goto(siteUrl);
-  await page.getByRole('heading', { name: 'T3-Tab E2E' }).waitFor();
+  await page.getByRole('heading', { name: 'Backseat Browser E2E' }).waitFor();
   await page.bringToFront();
   await panelRequest(serviceWorker, { type: 'panel.shareTab', sessionId: permission.sessionA.id, tabId: permission.ownerTabId });
 
@@ -156,7 +156,7 @@ try {
     fakes,
     home,
     mcpClient,
-    screenshotPath: process.env.T3_TAB_E2E_SCREENSHOT,
+    screenshotPath: process.env.BACKSEAT_BROWSER_E2E_SCREENSHOT,
   });
   // Last: it stops the daemon the other checks use.
   await checkDaemonRestart({ home });

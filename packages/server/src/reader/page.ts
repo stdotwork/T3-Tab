@@ -1,4 +1,4 @@
-import type { PageReadResult } from '@t3-tab/protocol';
+import type { PageReadResult } from '@backseat-browser/protocol';
 
 import { elideEchoes, type SetValue } from './echo.js';
 import { findLines } from './find.js';

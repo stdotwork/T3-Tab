@@ -103,7 +103,7 @@ export async function settleSnapshot(tabId: number): Promise<SettleSnapshot> {
   };
 }
 
-/** How many characters of text the page shows (`innerText` of its body), read in T3-Tab's own world; 0 when it cannot say. */
+/** How many characters of text the page shows (`innerText` of its body), read in Backseat Browser's own world; 0 when it cannot say. */
 export async function pageTextLength(tabId: number): Promise<number> {
   try {
     const evaluated = await sendCommand<{ result?: { value?: unknown } }>(tabId, 'Runtime.evaluate', {
@@ -119,7 +119,7 @@ export async function pageTextLength(tabId: number): Promise<number> {
 
 async function probePage(tabId: number): Promise<PageProbe> {
   try {
-    // In T3-Tab's own world: the observer and its counter must not be something a site can find.
+    // In Backseat Browser's own world: the observer and its counter must not be something a site can find.
     const contextId = await privateWorld(tabId);
     const evaluated = await sendCommand<{ result?: { value?: unknown } }>(tabId, 'Runtime.evaluate', {
       contextId,

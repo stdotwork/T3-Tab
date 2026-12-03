@@ -1,5 +1,5 @@
 // The browser tools an agent can be given, one at a time. Each entry starts what the tool needs (a browser, and for
-// T3-Tab its extension and daemon) and returns the MCP server entry that Claude Code is told to start. The servers
+// Backseat Browser its extension and daemon) and returns the MCP server entry that Claude Code is told to start. The servers
 // are started the way bench/compare starts them. Every browser has a debugging port so the harness can read the
 // page itself after the run, whatever the tool says.
 import { readFile, rm } from 'node:fs/promises';
@@ -12,7 +12,7 @@ const root = new URL('../../', import.meta.url).pathname;
 const bin = (name) => join(root, 'node_modules', '.bin', name);
 
 /** Environment variables that must not reach a run's processes: the caller's agent and T3 sessions. */
-const dropped = (key) => /^(CLAUDE|CODEX|T3CODE_|T3_TAB_|OMARCHY_AGENT|AI_AGENT)/.test(key) || key === 'CLAUDECODE';
+const dropped = (key) => /^(CLAUDE|CODEX|T3CODE_|BACKSEAT_BROWSER_|OMARCHY_AGENT|AI_AGENT)/.test(key) || key === 'CLAUDECODE';
 
 /**
  * The headless Chromium of bench/compare: a debugging port and `--disable-extensions`. This machine registers Claude in
@@ -82,19 +82,19 @@ export const TOOLS = [
     },
   },
   {
-    id: 't3tab',
-    label: 'T3-Tab',
-    server: 't3-tab',
+    id: 'backseatbrowser',
+    label: 'Backseat Browser',
+    server: 'backseat-browser',
     notes: 'Built extension in headless Chromium that only the extension debugs, real daemon, the task site set to allow (no prompt waits).',
     async start({ site, env, origins = [site] }) {
       const home = await createHome();
-      home.childEnv.T3TAB_AGENT_RUN = env.T3TAB_AGENT_RUN;
+      home.childEnv.BACKSEAT_BROWSER_AGENT_RUN = env.BACKSEAT_BROWSER_AGENT_RUN;
       await requireBuild(home);
       await installNativeHost(home);
       const browser = await launchUndrivenBrowser(home, 'about:blank', [], { httpsUpgrades: false });
       try {
         // Ready when the daemon reports a browser with a tab; this client only looks and is closed again.
-        const watcher = await connectMcp(home, 't3-tab-agent-bench-watch');
+        const watcher = await connectMcp(home, 'backseat-browser-agent-bench-watch');
         await waitForBrowser(home);
         await watcher.client.close().catch(() => undefined);
         // `allow` for every origin the task may touch, so no permission prompt waits (the same for the local site and the real ones).

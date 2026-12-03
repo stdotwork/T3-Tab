@@ -1,4 +1,4 @@
-import { claimNote } from '@t3-tab/protocol';
+import { claimNote } from '@backseat-browser/protocol';
 import { describe, expect, it } from 'vitest';
 
 import { applyShellItem, type Project, type ThreadShell } from '../entrypoints/sidepanel/lib/t3-client';
@@ -32,14 +32,14 @@ describe('claim codes in a thread', () => {
     t3ThreadView({ thread: { id: 't', title: 'Thread' }, runs: [], runtimeRequests: [], visibleTurnItems: items });
 
   it('hides a code in tool arguments', () => {
-    expect(hideClaimCodes(`mcp__t3-tab__tabs: {"claim":"${CODE}"}`)).not.toContain(CODE);
+    expect(hideClaimCodes(`mcp__backseat-browser__tabs: {"claim":"${CODE}"}`)).not.toContain(CODE);
   });
 
   it('hides the note and a bare repeat of its code everywhere', () => {
     const shown = view([
       { item: { id: '1', type: 'user_message', text: `Read it${claimNote(CODE)}` } },
       { item: { id: '2', type: 'reasoning', text: `I will claim with ${CODE} first` } },
-      { item: { id: '3', type: 'dynamic_tool', toolName: 'mcp__t3-tab__tabs', output: `used ${CODE}` } },
+      { item: { id: '3', type: 'dynamic_tool', toolName: 'mcp__backseat-browser__tabs', output: `used ${CODE}` } },
       { item: { id: '4', type: 'assistant_message', text: `Done with ${CODE}` } },
     ]);
     expect(JSON.stringify(shown)).not.toContain(CODE);
@@ -207,8 +207,8 @@ describe('what a thread shows', () => {
       runtimeRequests: [],
       visibleTurnItems: [
         { item: { id: '1', type: 'user_message', text: 'Buy it', runId: 'r' } },
-        { item: { id: '2', type: 'dynamic_tool', runId: 'r', toolName: 'mcp__t3-tab__read', input: {}, output: 'tab 3: Shop — https://shop.example/\ne7 button "Add to cart"' } },
-        { item: { id: '3', type: 'dynamic_tool', runId: 'r', status: 'running', toolName: 'mcp__t3-tab__act', input: { steps: [{ action: 'click', ref: 'e7' }] } } },
+        { item: { id: '2', type: 'dynamic_tool', runId: 'r', toolName: 'mcp__backseat-browser__read', input: {}, output: 'tab 3: Shop — https://shop.example/\ne7 button "Add to cart"' } },
+        { item: { id: '3', type: 'dynamic_tool', runId: 'r', status: 'running', toolName: 'mcp__backseat-browser__act', input: { steps: [{ action: 'click', ref: 'e7' }] } } },
       ],
     });
     const work = view.rows.find((row) => row.kind === 'work');
@@ -225,9 +225,9 @@ describe('what a thread shows', () => {
       runtimeRequests: [],
       visibleTurnItems: [
         { item: { id: '1', type: 'user_message', text: 'Buy it', runId: 'r' } },
-        { item: { id: '2', type: 'dynamic_tool', runId: 'r', status: 'completed', toolName: 'mcp__t3-tab__read', input: {}, outputOmitted: true } },
+        { item: { id: '2', type: 'dynamic_tool', runId: 'r', status: 'completed', toolName: 'mcp__backseat-browser__read', input: {}, outputOmitted: true } },
         { item: { id: '3', type: 'dynamic_tool', runId: 'r', status: 'completed', toolName: 'mcp__other__thing', input: {}, outputOmitted: true } },
-        { item: { id: '4', type: 'dynamic_tool', runId: 'r', status: 'running', toolName: 'mcp__t3-tab__act', input: { steps: [{ action: 'click', ref: 'e7' }] } } },
+        { item: { id: '4', type: 'dynamic_tool', runId: 'r', status: 'running', toolName: 'mcp__backseat-browser__act', input: { steps: [{ action: 'click', ref: 'e7' }] } } },
       ],
     };
     expect(omittedBrowserReplies(projection, new Map())).toEqual(['2']);

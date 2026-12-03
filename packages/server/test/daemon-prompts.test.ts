@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { EXTENSION_ORIGIN, PROTOCOL_VERSION, type ToolSession } from '@t3-tab/protocol';
+import { EXTENSION_ORIGIN, PROTOCOL_VERSION, type ToolSession } from '@backseat-browser/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 
@@ -25,7 +25,7 @@ afterEach(async () => {
 });
 
 async function start(extra: { setup?: Setup; pairing?: T3PanelPairing } = {}): Promise<DaemonHandle> {
-  directory = await mkdtemp(join(tmpdir(), 't3-tab-daemon-prompts-'));
+  directory = await mkdtemp(join(tmpdir(), 'backseat-browser-daemon-prompts-'));
   const agents = new Agents({ env: { PATH: '' }, server: { command: 'node', args: [] } });
   daemon = await startDaemon({ port: 0, stateDir: directory, agents, ...extra });
   return daemon;

@@ -1,4 +1,4 @@
-import type { PageReadResult } from '@t3-tab/protocol';
+import type { PageReadResult } from '@backseat-browser/protocol';
 
 import { restrictToOriginFrames, slimAxNodes, type FrameInfo, type FramePolicy } from './ax';
 import { CommandTimeoutError, DialogOpenError, documentEpoch, ensureAttached, forgetPrivateWorld, privateWorld, sendCommand, setRecoveryOrigin } from './cdp';
@@ -189,7 +189,7 @@ async function ownerFrameOrigin(
   return undefined;
 }
 
-/** Runs in T3-Tab's own world, so a page cannot change what `type` or `getComputedStyle` answer for its fields. */
+/** Runs in Backseat Browser's own world, so a page cannot change what `type` or `getComputedStyle` answer for its fields. */
 const INSPECT_FIELDS = `function (...fields) {
   const SECRET_AUTOCOMPLETE = ['current-password', 'new-password', 'one-time-code', 'cc-number', 'cc-csc'];
   return fields.map((field) => {
@@ -215,7 +215,7 @@ const INSPECT_FIELDS = `function (...fields) {
 }`;
 
 /**
- * Runs in T3-Tab's own world: the value of every input and textarea in the page that holds a secret (a password input, a
+ * Runs in Backseat Browser's own world: the value of every input and textarea in the page that holds a secret (a password input, a
  * field marked secret by its `autocomplete`, one masked with `-webkit-text-security`), hidden ones too, also in open shadow
  * roots and same-origin frames. Closed shadow roots cannot be reached from the page's DOM.
  */
@@ -262,7 +262,7 @@ const COLLECT_SECRETS = `function () {
 
 /**
  * The values of the page's secret fields, found without a node; empty when the browser cannot be asked. With `timeoutMs`
- * each command (making T3-Tab's world on a new document included) is given up after that long, and the page's script is
+ * each command (making Backseat Browser's world on a new document included) is given up after that long, and the page's script is
  * stopped after it.
  */
 async function collectSecrets(tabId: number, timeoutMs?: number): Promise<string[]> {
@@ -335,7 +335,7 @@ async function inspectWithOwnerFilled(tabId: number, epoch: number, backendIds: 
 
 let inspections = 0;
 
-/** Resolves nodes into T3-Tab's own world, in one object group; a node the browser cannot resolve is `undefined`. */
+/** Resolves nodes into Backseat Browser's own world, in one object group; a node the browser cannot resolve is `undefined`. */
 async function resolveFields(tabId: number, backendIds: number[], context: number, group: string): Promise<Array<string | undefined>> {
   return await Promise.all(
     backendIds.map(async (backendNodeId) => {
@@ -373,7 +373,7 @@ export async function inspectFields(tabId: number, backendIds: number[]): Promis
 /** With `strict`, a batch no node of which could be resolved is an error: the world they were resolved in may be gone. */
 async function askAboutFields(tabId: number, backendIds: number[], strict: boolean): Promise<Array<FieldAnswer | undefined>> {
   const context = await privateWorld(tabId);
-  const group = `t3tab-fields-${(inspections += 1)}`;
+  const group = `backseatbrowser-fields-${(inspections += 1)}`;
   try {
     const resolved = await resolveFields(tabId, backendIds, context, group);
     const found = resolved.filter((objectId): objectId is string => objectId !== undefined);

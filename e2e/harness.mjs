@@ -28,11 +28,11 @@ export const rootDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Paths and environment for one run, all under a new temporary HOME. */
 export async function createHome() {
-  const tempHome = await mkdtemp(join(tmpdir(), 't3-tab-e2e-'));
-  const stateDir = join(tempHome, '.local', 'state', 't3-tab');
+  const tempHome = await mkdtemp(join(tmpdir(), 'backseat-browser-e2e-'));
+  const stateDir = join(tempHome, '.local', 'state', 'backseat-browser');
   return {
     rootDir,
-    extensionDir: process.env.T3_TAB_E2E_EXTENSION_DIR ?? join(rootDir, 'packages/extension/.output/chrome-mv3'),
+    extensionDir: process.env.BACKSEAT_BROWSER_E2E_EXTENSION_DIR ?? join(rootDir, 'packages/extension/.output/chrome-mv3'),
     cliPath: join(rootDir, 'packages/server/dist/cli.js'),
     tempHome,
     profileDir: join(tempHome, '.config', 'chromium'),
@@ -149,7 +149,7 @@ export async function launchUndrivenBrowser(home, startUrl, extraExtensions = []
     if (port === undefined) throw new Error('Chromium did not report a debugging port');
     const workerUrl = await findExtensionWorker(port);
     const panel = async (request) => {
-      const response = await evaluateOver(workerUrl, `globalThis.__t3tabHandlePanelRequest(${JSON.stringify(request)})`);
+      const response = await evaluateOver(workerUrl, `globalThis.__backseatBrowserHandlePanelRequest(${JSON.stringify(request)})`);
       if (response?.ok === false) throw new Error(`${request.type}: ${response.error}`);
       return response;
     };
@@ -168,13 +168,13 @@ async function findExtensionWorker(port) {
       // A worker still starting has no `chrome.runtime` or panel handler yet: look again on the next pass.
       const name = await evaluateOver(
         target.webSocketDebuggerUrl,
-        "typeof globalThis.__t3tabHandlePanelRequest === 'function' && chrome.runtime.getManifest().name",
+        "typeof globalThis.__backseatBrowserHandlePanelRequest === 'function' && chrome.runtime.getManifest().name",
       ).catch(() => undefined);
-      if (name === 'T3-Tab') return target.webSocketDebuggerUrl;
+      if (name === 'Backseat Browser') return target.webSocketDebuggerUrl;
     }
     await sleep(100);
   }
-  throw new Error('The T3-Tab service worker did not start');
+  throw new Error('The Backseat Browser service worker did not start');
 }
 
 async function evaluateOver(url, expression) {
@@ -215,7 +215,7 @@ export async function extensionWorker(browserContext) {
   return { serviceWorker, extensionId };
 }
 
-/** One MCP client on its own `t3-tab mcp` process: one agent session. */
+/** One MCP client on its own `backseat-browser mcp` process: one agent session. */
 export async function connectMcp(home, name) {
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -276,7 +276,7 @@ export async function waitForBrowser(home) {
 
 export async function panelRequest(serviceWorker, request) {
   const response = await serviceWorker.evaluate(async (message) => {
-    const handle = globalThis.__t3tabHandlePanelRequest;
+    const handle = globalThis.__backseatBrowserHandlePanelRequest;
     if (typeof handle !== 'function') throw new Error('Panel handler is unavailable');
     return await handle(message);
   }, request);
@@ -326,7 +326,7 @@ export async function stopDaemon(statePath) {
 
 /**
  * The caller's environment without what would point a child at the machine's own agent setup: Claude Code's and
- * Codex's config folders, T3 Code's home and thread (`T3CODE_*`, set inside a T3 thread), and T3-Tab's overrides.
+ * Codex's config folders, T3 Code's home and thread (`T3CODE_*`, set inside a T3 thread), and Backseat Browser's overrides.
  */
 export function cleanEnv(env) {
   return Object.fromEntries(
@@ -336,7 +336,7 @@ export function cleanEnv(env) {
         key !== 'CLAUDE_CONFIG_DIR' &&
         key !== 'CODEX_HOME' &&
         !key.startsWith('T3CODE_') &&
-        !key.startsWith('T3_TAB_'),
+        !key.startsWith('BACKSEAT_BROWSER_'),
     ),
   );
 }

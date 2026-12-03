@@ -25,7 +25,7 @@ export async function connectServer({ command, args, env, cwd }) {
   });
   const stderr = [];
   transport.stderr?.on('data', (chunk) => stderr.push(String(chunk)));
-  const client = new Client({ name: 't3-tab-compare', version: '1.0.0' });
+  const client = new Client({ name: 'backseat-browser-compare', version: '1.0.0' });
   await client.connect(transport, { timeout: 120_000 });
   return { client, stderr };
 }
@@ -64,7 +64,7 @@ export async function launchChromium({ profileDir, env }) {
       NO_HTTPS_UPGRADE_FLAG,
       `--user-data-dir=${profileDir}`,
       '--remote-debugging-port=0',
-      // The same window the T3-Tab run uses, so every tool sees the same viewport.
+      // The same window the Backseat Browser run uses, so every tool sees the same viewport.
       '--window-size=1600,1000',
       'about:blank',
     ],

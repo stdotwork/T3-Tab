@@ -1,5 +1,5 @@
 {
-  "name": "t3-tab",
+  "name": "backseat-browser",
   "version": "0.1.0",
   "type": "module",
   "private": true,
@@ -23,7 +23,7 @@
     "@browsermcp/mcp": "2.5.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@playwright/mcp": "0.0.86",
-    "@t3-tab/server": "workspace:*",
+    "@backseat-browser/server": "workspace:*",
     "@types/node": "26.6.11",
     "agent-browser": "0.45.0",
     "chrome-devtools-mcp": "1.14.0",

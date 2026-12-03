@@ -1,6 +1,6 @@
 // Side-panel sessions (slice 8): the panel starts a T3 thread, or a direct Claude Code or Codex run, with the
 // owner's current tab, follows its replies and continues it. `t3`, `claude` and `codex` are fakes from
-// e2e/fakes on the daemon's PATH, inside the temporary HOME; they drive the real `t3-tab mcp` server.
+// e2e/fakes on the daemon's PATH, inside the temporary HOME; they drive the real `backseat-browser mcp` server.
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
@@ -34,11 +34,11 @@ export async function installFakeAgents(home) {
   Object.assign(home.childEnv, {
     PATH: `${binDir}:${home.childEnv.PATH ?? ''}`,
     // Pins `t3` to the fake, so a real T3 on this machine is never found, even after the fake is removed below.
-    T3_TAB_T3: join(binDir, 't3'),
+    BACKSEAT_BROWSER_T3: join(binDir, 't3'),
     T3CODE_HOME: join(home.tempHome, '.t3'),
-    T3_TAB_FAKE_DIR: fakeDir,
-    T3_TAB_E2E_NODE: process.execPath,
-    T3_TAB_E2E_CLI: home.cliPath,
+    BACKSEAT_BROWSER_FAKE_DIR: fakeDir,
+    BACKSEAT_BROWSER_E2E_NODE: process.execPath,
+    BACKSEAT_BROWSER_E2E_CLI: home.cliPath,
   });
   return { binDir, fakeDir };
 }
@@ -65,10 +65,10 @@ export async function startFakeT3Environment(home) {
 export async function checkPanelSessions({ browserContext, serviceWorker, panelPage, siteUrl, fakes, home, mcpClient, screenshotPath }) {
   const ownerPage = await browserContext.newPage();
   await ownerPage.goto(`${siteUrl}/?agent=1`);
-  await ownerPage.getByRole('heading', { name: 'T3-Tab E2E' }).waitFor();
+  await ownerPage.getByRole('heading', { name: 'Backseat Browser E2E' }).waitFor();
   const tabId = await serviceWorker.evaluate(async () => (await chrome.tabs.query({})).find((tab) => tab.url?.endsWith('/?agent=1'))?.id);
   assert(Number.isInteger(tabId), 'The owner tab for the panel sessions has no id');
-  const readLine = `tab ${tabId}: T3-Tab E2E — ${siteUrl}/?agent=1`;
+  const readLine = `tab ${tabId}: Backseat Browser E2E — ${siteUrl}/?agent=1`;
   await setT3Mode(fakes, 'running');
   await checkFullAccessConfirmed({ serviceWorker, fakes, home, tabId });
 
@@ -98,7 +98,7 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
     `t3 thread start was called with ${JSON.stringify(startCall?.args)}`,
   );
   const claim = /\{"claim": "([A-Za-z0-9_-]+)"\}/.exec(startCall.input)?.[1];
-  assert(startCall.input.startsWith('Summarise this page\n\n[T3-Tab] ') && claim !== undefined, `The thread message lacks the claim note:\n${startCall.input}`);
+  assert(startCall.input.startsWith('Summarise this page\n\n[Backseat Browser] ') && claim !== undefined, `The thread message lacks the claim note:\n${startCall.input}`);
   let thread = await waitForConversation(serviceWorker, t3Id, (conversation) => conversation.status === 'idle' && conversation.messages.length >= 2);
   const firstReply = thread.messages[1]?.text ?? '';
   assert(thread.messages[0].text === 'Summarise this page', `The panel shows the claim note: ${JSON.stringify(thread.messages[0])}`);
@@ -136,18 +136,18 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
   assert(stoppedStart instanceof Error && stoppedStart.message.includes('No running T3 Code server'), `A start with T3 stopped: ${stoppedStart}`);
   console.log(`Panel with T3 stopped: ${state.status.t3.detail}`);
 
-  // Direct Claude Code: `claude -p` limited to the T3-Tab server, which claims the tab from a private file.
+  // Direct Claude Code: `claude -p` limited to the Backseat Browser server, which claims the tab from a private file.
   const claude = await panelRequest(serviceWorker, { type: 'panel.agentStart', via: 'claude', model: 'haiku', message: 'Read the tab', tabId });
   let run = await waitForConversation(serviceWorker, claude.conversation.id, (conversation) => conversation.status === 'idle' && conversation.messages.length >= 2);
   const claudeCalls = (await calls(fakes)).filter((call) => call.name === 'claude');
   const claudeArgs = claudeCalls[0].args;
-  for (const expected of ['-p', '--restricted', '--setting-sources', '--strict-mcp-config', '--tools', '--allowedTools', 'mcp__t3-tab', '--permission-mode', 'dontAsk', '--disable-slash-commands', '--model', 'haiku']) {
+  for (const expected of ['-p', '--restricted', '--setting-sources', '--strict-mcp-config', '--tools', '--allowedTools', 'mcp__backseat-browser', '--permission-mode', 'dontAsk', '--disable-slash-commands', '--model', 'haiku']) {
     assert(claudeArgs.includes(expected), `claude was not called with ${expected}: ${JSON.stringify(claudeArgs)}`);
   }
   assert(!claudeArgs.includes('--resume') && claudeCalls[0].input === 'Read the tab', `First claude call: ${JSON.stringify(claudeCalls[0])}`);
   assert(claudeArgs[claudeArgs.indexOf('--tools') + 1] === '' && claudeArgs[claudeArgs.indexOf('--setting-sources') + 1] === '', `claude keeps tools or settings: ${JSON.stringify(claudeArgs)}`);
   const firstClaimFile = claimFileOf(claudeArgs);
-  assert(firstClaimFile !== undefined && !JSON.stringify(claudeArgs).includes('T3_TAB_CLAIM'), `The claim is not in a private file: ${JSON.stringify(claudeArgs)}`);
+  assert(firstClaimFile !== undefined && !JSON.stringify(claudeArgs).includes('BACKSEAT_BROWSER_CLAIM'), `The claim is not in a private file: ${JSON.stringify(claudeArgs)}`);
   assert(!existsSync(firstClaimFile), `The claim file was left behind: ${firstClaimFile}`);
   assert(run.messages[1].text.includes(`read: ${readLine}`), `Claude Code did not read the tab:\n${run.messages[1].text}`);
   await panelRequest(serviceWorker, { type: 'panel.agentSend', id: claude.conversation.id, message: 'Once more' });
@@ -188,7 +188,7 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
   const livePanel = await openLivePanel(browserContext, serviceWorker, tabId);
   await livePanel.locator('#btn-threads').click();
   await livePanel.locator('.thread-row').filter({ hasText: 'Between turns' }).click();
-  const heldChip = livePanel.locator('.tab-chip').filter({ hasText: 'T3-Tab E2E' });
+  const heldChip = livePanel.locator('.tab-chip').filter({ hasText: 'Backseat Browser E2E' });
   await heldChip.waitFor();
   // The conversation holds this tab, so the owner can mark it as theirs; the thread then shows it as theirs until handed back.
   await livePanel.locator('.composer-chips .owner-use').filter({ hasText: "I'm using this tab" }).click();
@@ -212,7 +212,7 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
   assert((await heldChip.getByText("You're using this").count()) === 0, 'The thread still shows the tab as the owner\'s after hand back');
   assert(!(await panelRequest(serviceWorker, { type: 'panel.state', tabId })).ownerUsing.includes(tabId), 'Hand back left the mark');
   console.log('Panel: "I\'m using this tab" marked the conversation\'s tab, the thread showed "You\'re using this", and Hand back cleared it');
-  await heldChip.getByRole('button', { name: 'Remove "T3-Tab E2E" from this conversation' }).click();
+  await heldChip.getByRole('button', { name: 'Remove "Backseat Browser E2E" from this conversation' }).click();
   await livePanel.locator('.tab-chip').getByText('No tabs shared', { exact: true }).waitFor();
   state = await panelRequest(serviceWorker, { type: 'panel.agents', tabId });
   assert(state.conversationTabs[between.conversation.id]?.length === 0, `The tab is still listed: ${JSON.stringify(state.conversationTabs)}`);
@@ -231,7 +231,7 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
     const warning = shown.messages.find((message) => message.role === 'error');
     assert(warning?.text.includes(words) && warning.text.includes('no tabs from you'), `No warning for a ${how} claim file: ${JSON.stringify(shown.messages)}`);
     const reply = shown.messages.find((message) => message.role === 'assistant').text;
-    assert(reply.includes('T3-Tab: the tabs the owner shared for this turn are not available') && reply.includes(words), `The first tool reply did not say so for ${how}:\n${reply}`);
+    assert(reply.includes('Backseat Browser: the tabs the owner shared for this turn are not available') && reply.includes(words), `The first tool reply did not say so for ${how}:\n${reply}`);
     assert(!reply.includes(`\n${tabId} `) && !reply.includes(`read: ${readLine}`), `A ${how} claim file still shared the tab:\n${reply}`);
     console.log(`Claim file ${how}: panel warned "${warning.text}"`);
   }
@@ -241,10 +241,10 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
   run = await waitForConversation(serviceWorker, codex.conversation.id, (conversation) => conversation.status === 'idle' && conversation.messages.length >= 2);
   const codexArgs = (await calls(fakes)).filter((call) => call.name === 'codex')[0].args;
   assert(codexArgs[0] === 'exec' && codexArgs.includes('--json') && codexArgs.includes('sandbox_mode="read-only"') && codexArgs.at(-1) === '-', `codex exec: ${JSON.stringify(codexArgs)}`);
-  for (const expected of ['--ignore-user-config', '--ignore-rules', 'shell_tool', 'apps', 'plugins', 'hooks', 'web_search="disabled"', 'mcp_servers.t3-tab.tool_timeout_sec=330']) {
+  for (const expected of ['--ignore-user-config', '--ignore-rules', 'shell_tool', 'apps', 'plugins', 'hooks', 'web_search="disabled"', 'mcp_servers.backseat-browser.tool_timeout_sec=330']) {
     assert(codexArgs.includes(expected), `codex was not called with ${expected}: ${JSON.stringify(codexArgs)}`);
   }
-  assert(!JSON.stringify(codexArgs).includes('T3_TAB_CLAIM') && codexArgs.some((value) => value.startsWith('mcp_servers.t3-tab.args=') && value.includes('--claim-file')), `The claim is not in a private file: ${JSON.stringify(codexArgs)}`);
+  assert(!JSON.stringify(codexArgs).includes('BACKSEAT_BROWSER_CLAIM') && codexArgs.some((value) => value.startsWith('mcp_servers.backseat-browser.args=') && value.includes('--claim-file')), `The claim is not in a private file: ${JSON.stringify(codexArgs)}`);
   assert(run.messages[1].text.includes(`read: ${readLine}`), `Codex did not read the tab:\n${run.messages[1].text}`);
   await panelRequest(serviceWorker, { type: 'panel.agentSend', id: codex.conversation.id, message: 'Codex again' });
   run = await waitForConversation(serviceWorker, codex.conversation.id, (conversation) => conversation.status === 'idle' && conversation.messages.length >= 4);
@@ -262,7 +262,7 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
   // current tab, and the thread list opens a finished conversation with the agent's reply in it.
   const realPanelState = await panelRequest(serviceWorker, { type: 'panel.state', tabId });
   await livePanel.locator('#btn-new').click();
-  await livePanel.locator('.composer-chips .tab-chip').filter({ hasText: 'T3-Tab E2E' }).waitFor();
+  await livePanel.locator('.composer-chips .tab-chip').filter({ hasText: 'Backseat Browser E2E' }).waitFor();
   await livePanel.getByRole('button', { name: 'Home folder' }).waitFor();
   await livePanel.locator('.model-chip').first().click();
   await livePanel.getByRole('tab', { name: 'Claude Code' }).waitFor();
@@ -291,9 +291,9 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
     const sampleSession = realPanelState.sessions[0] ?? { id: 'sample-session', name: 'claude-code · 12345678' };
     await panelPage.setViewportSize({ width: 360, height: 800 });
     await panelPage.bringToFront();
-    await panelPage.evaluate((next) => globalThis.__t3tabRenderPanelState(next), {
+    await panelPage.evaluate((next) => globalThis.__backseatBrowserRenderPanelState(next), {
       ...realPanelState,
-      pending: ['act', 'read'].map((tool) => ({ id: `shot-${tool}`, origin: siteUrl, tool, session: sampleSession, tab: { id: tabId, title: 'T3-Tab E2E' } })),
+      pending: ['act', 'read'].map((tool) => ({ id: `shot-${tool}`, origin: siteUrl, tool, session: sampleSession, tab: { id: tabId, title: 'Backseat Browser E2E' } })),
       sites: [
         { origin: 'http://127.0.0.1:3000', setting: 'ask' },
         { origin: 'http://127.0.0.1:4000', setting: 'read' },
@@ -306,7 +306,7 @@ export async function checkPanelSessions({ browserContext, serviceWorker, panelP
     await panelPage.locator('.settings-tabs').getByRole('button', { name: 'Sites', exact: true }).click();
     await shoot(panelPage, 'settings-360-{scheme}.png');
     await panelPage.locator('#btn-settings-back').click();
-    await panelPage.evaluate((next) => globalThis.__t3tabRenderPanelState(next), realPanelState);
+    await panelPage.evaluate((next) => globalThis.__backseatBrowserRenderPanelState(next), realPanelState);
     console.log(`Panel screenshots: ${shotsDir}`);
   }
   await checkThreadSections(livePanel, serviceWorker, screenshotPath);
@@ -357,12 +357,12 @@ async function checkThreadSections(livePanel, serviceWorker, screenshotPath) {
         ...Object.fromEntries(Object.entries(extra).map(([key, value]) => [key, typeof value === 'number' ? minutes(value) : value])),
       });
       const threads = list.map(([id, title, extra]) => shell(id, title, extra));
-      window.__t3tabT3.onShell({ kind: 'snapshot', snapshot: { threads, projects: [{ id: 'shot-project', title: 'shop-site', workspaceRoot: '/tmp/shop-site' }] } });
+      window.__backseatBrowserT3.onShell({ kind: 'snapshot', snapshot: { threads, projects: [{ id: 'shot-project', title: 'shop-site', workspaceRoot: '/tmp/shop-site' }] } });
     }, threads);
   const running = { status: 'running', activityRunStatus: 'running', activeRunId: 'run-busy', latestRunCompletedAt: null };
   // T3's providers and its machine name, so the rows can show each thread's provider logo and must not show the machine.
   const configure = async (providers, environment) =>
-    await livePanel.evaluate(([list, env]) => window.__t3tabT3.onConfig({ type: 'snapshot', config: { providers: list, settings: {}, environment: env } }), [providers, environment]);
+    await livePanel.evaluate(([list, env]) => window.__backseatBrowserT3.onConfig({ type: 'snapshot', config: { providers: list, settings: {}, environment: env } }), [providers, environment]);
   const provider = (instanceId, driver) => ({ instanceId, driver, enabled: true, installed: true, status: 'ready', models: [{ slug: `${driver}-model`, name: driver, isDefault: true }] });
   await configure([provider('claudeAgent', 'claudeAgent'), provider('codex', 'codex')], { label: 'layout-desktop', platform: { machine: 'desktop' }, capabilities: {} });
   await supply([
@@ -443,9 +443,9 @@ async function checkThreadSections(livePanel, serviceWorker, screenshotPath) {
 async function openLivePanel(browserContext, serviceWorker, tabId) {
   const page = await browserContext.newPage();
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.exposeFunction('__t3tabPanelBridge', async (request) => {
+  await page.exposeFunction('__backseatBrowserPanelBridge', async (request) => {
     try {
-      return await serviceWorker.evaluate(async (message) => await globalThis.__t3tabHandlePanelRequest(message), request);
+      return await serviceWorker.evaluate(async (message) => await globalThis.__backseatBrowserHandlePanelRequest(message), request);
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
@@ -455,7 +455,7 @@ async function openLivePanel(browserContext, serviceWorker, tabId) {
 }
 
 function claimFileOf(args) {
-  const serverArgs = JSON.parse(args[args.indexOf('--mcp-config') + 1]).mcpServers['t3-tab'].args;
+  const serverArgs = JSON.parse(args[args.indexOf('--mcp-config') + 1]).mcpServers['backseat-browser'].args;
   const index = serverArgs.indexOf('--claim-file');
   return index === -1 ? undefined : serverArgs[index + 1];
 }
@@ -719,7 +719,7 @@ async function checkAppearance({ livePanel, screenshotPath }) {
   assert((await trigger.innerText()).trim() === 'T3 Code', `The theme trigger reads ${await trigger.innerText()}`);
   const canvasBefore = await livePanel.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--app-theme-canvas'));
   await livePanel.evaluate(() => {
-    const client = window.__t3tabT3;
+    const client = window.__backseatBrowserT3;
     client.onConfig({ type: 'settingsUpdated', payload: { settings: { defaultTheme: 'grove', defaultAppearance: 'dark' } } });
     client.onConfig({ type: 'environmentThemesUpdated', payload: { themes: [{ id: 'shared', name: 'Shared by T3', appearance: 'dark', canvas: '#203040', accent: '#ff7a59' }] } });
   });
@@ -896,7 +896,7 @@ async function checkComposer({ livePanel, fakes, screenshotPath }) {
   await livePanel.locator('#btn-new').click();
   await livePanel.locator('.hero h1').waitFor();
   await livePanel.evaluate(() => {
-    const client = window.__t3tabT3;
+    const client = window.__backseatBrowserT3;
     client.onConfig({
       type: 'snapshot',
       config: {
@@ -977,6 +977,6 @@ async function checkComposer({ livePanel, fakes, screenshotPath }) {
   await livePanel.locator('.access-btn').click();
   await livePanel.getByRole('menuitemradio', { name: /Full access/ }).click();
   await livePanel.keyboard.press('Escape');
-  await livePanel.evaluate(() => window.__t3tabT3.set({ status: 'off', providers: [] }));
+  await livePanel.evaluate(() => window.__backseatBrowserT3.set({ status: 'off', providers: [] }));
   console.log('Composer with T3: the access level is in the model picker; Supervised was chosen there and Full access put back');
 }

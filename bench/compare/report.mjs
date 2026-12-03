@@ -7,7 +7,7 @@ import { estimateTokens } from '../report.mjs';
 import { TASKS, TASK_TITLES } from './adapters.mjs';
 import { connectServer, kill, listenerOf } from './lib.mjs';
 
-const BASE = 't3tab';
+const BASE = 'backseatbrowser';
 
 const total = (task) => task.callTokens + task.replyTokens + task.imageTokens;
 const fmt = (value) => value.toLocaleString('en-US');
@@ -36,7 +36,7 @@ export function markdown(results) {
   );
   for (const task of TASKS) {
     lines.push(`#### ${TASK_TITLES[task]} (\`${task}\`)`, '');
-    lines.push('| Tool | Calls | Tokens | vs T3-Tab | Time (s) | vs T3-Tab | Reached |', '| --- | ---: | ---: | ---: | ---: | ---: | :---: |');
+    lines.push('| Tool | Calls | Tokens | vs Backseat Browser | Time (s) | vs Backseat Browser | Reached |', '| --- | ---: | ---: | ---: | ---: | ---: | :---: |');
     for (const tool of tools) {
       const row = tool.tasks[task];
       const against = base?.tasks[task];
@@ -50,7 +50,7 @@ export function markdown(results) {
   }
 
   lines.push('### All four tasks of `pnpm bench` together (form, hidden, navigate, long)', '');
-  lines.push('| Tool | Calls | Tokens | vs T3-Tab | Time (s) | vs T3-Tab | Tasks reached |', '| --- | ---: | ---: | ---: | ---: | ---: | :---: |');
+  lines.push('| Tool | Calls | Tokens | vs Backseat Browser | Time (s) | vs Backseat Browser | Tasks reached |', '| --- | ---: | ---: | ---: | ---: | ---: | :---: |');
   const core = ['form', 'hidden', 'navigate', 'long'];
   const sumOf = (tool, pick) => core.reduce((acc, task) => acc + pick(tool.tasks[task]), 0);
   for (const tool of tools) {

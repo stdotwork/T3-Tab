@@ -91,7 +91,7 @@ const BLOCKED_BY_CLIENT = 'net::ERR_BLOCKED_BY_CLIENT';
 const lastDocumentErrors = new Map<number, string>();
 /** Per tab: how many times the top frame ended on the browser's error page after a request failed as blocked by the client, and the address it could not load. */
 const blockedLoads = new Map<number, { count: number; url: string }>();
-/** Per tab: T3-Tab's own JavaScript world for the current document, which the page's scripts cannot see. */
+/** Per tab: Backseat Browser's own JavaScript world for the current document, which the page's scripts cannot see. */
 const privateWorlds = new Map<number, { epoch: number; contextId: number }>();
 
 export function documentEpoch(tabId: number): number {
@@ -340,7 +340,7 @@ export async function waitForDocumentLoad(tabId: number, since: number, timeoutM
 }
 
 /**
- * An isolated JavaScript world in the tab's main frame, for T3-Tab's own probes: it shares the DOM with the page, but
+ * An isolated JavaScript world in the tab's main frame, for Backseat Browser's own probes: it shares the DOM with the page, but
  * nothing kept there (a MutationObserver, a counter) is visible to the page's scripts.
  */
 export async function privateWorld(tabId: number, timeoutMs = COMMAND_TIMEOUT_MS): Promise<number> {
@@ -685,7 +685,7 @@ async function attachCommand(tabId: number, method: string, params?: Record<stri
   return await withTimeout(
     sent,
     ATTACH_COMMAND_TIMEOUT_MS,
-    `Tab ${tabId} is not responding. It may be showing a dialog from before T3-Tab connected: ask the owner to answer it, or close the tab.`,
+    `Tab ${tabId} is not responding. It may be showing a dialog from before Backseat Browser connected: ask the owner to answer it, or close the tab.`,
   );
 }
 

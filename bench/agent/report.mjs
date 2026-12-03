@@ -48,8 +48,8 @@ function summarise(runs, baseline) {
   };
 }
 
-/** Markdown for a set of runs: against T3-Tab, per tool, then per task. `tools` and `tasks` give the order and the labels. */
-export function markdown({ runs: allRuns, tools: allTools, tasks, model, sites = 'local', base = 't3tab', baselineId = 'none' }) {
+/** Markdown for a set of runs: against Backseat Browser, per tool, then per task. `tools` and `tasks` give the order and the labels. */
+export function markdown({ runs: allRuns, tools: allTools, tasks, model, sites = 'local', base = 'backseatbrowser', baselineId = 'none' }) {
   // A baseline run that never finished (a stalled model request) says nothing about the fixed cost of a run.
   const runs = allRuns.filter((run) => !(run.baseline === true && run.finished !== true));
   const tools = allTools.filter((tool) => runs.some((run) => run.tool === tool.id));
@@ -61,11 +61,11 @@ export function markdown({ runs: allRuns, tools: allTools, tasks, model, sites =
   const reference = summaries.get(base);
   const repeats = Math.max(0, ...competitors.map((tool) => (toolRuns.get(tool.id) ?? []).length)) / Math.max(1, tasks.length);
 
-  // ---- against T3-Tab
+  // ---- against Backseat Browser
   const versus = headToHead({ runs, tools: competitors, reference: base, baselineId });
-  lines.push('## Against T3-Tab', '');
+  lines.push('## Against Backseat Browser', '');
   lines.push(
-    `Each cell is the geometric mean over tasks of (T3-Tab's median) / (the tool's median), with a 90% bootstrap interval (2,000 resamples of the runs of every task cell): below 1.00x, T3-Tab used less. Tool-attributable tokens are a run's tokens minus the no-tool baseline's number for the same task (never below 1): the median input of the baseline's first request, which is Claude Code's own system prompt and the task, so that is not counted for any tool. Model requests are the API responses of a run. Failed runs count with what they spent. About ${repeats.toFixed(1)} runs per task and tool.`,
+    `Each cell is the geometric mean over tasks of (Backseat Browser's median) / (the tool's median), with a 90% bootstrap interval (2,000 resamples of the runs of every task cell): below 1.00x, Backseat Browser used less. Tool-attributable tokens are a run's tokens minus the no-tool baseline's number for the same task (never below 1): the median input of the baseline's first request, which is Claude Code's own system prompt and the task, so that is not counted for any tool. Model requests are the API responses of a run. Failed runs count with what they spent. About ${repeats.toFixed(1)} runs per task and tool.`,
     '',
   );
   lines.push('Targets: tool-attributable tokens and model requests at most 0.50x the best competitor; total tokens at most 0.65x `chrome-devtools-mcp --slim`; success on every task; median tool latency not worse than the best.', '');
@@ -73,7 +73,7 @@ export function markdown({ runs: allRuns, tools: allTools, tasks, model, sites =
   lines.push('| Tool | Success | Tool-attributable tokens | Model requests | Total tokens | Cost | Time | Median tool latency (ms) | Median tool-busy time per run (s) | Median wall time per run (s) |');
   lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   if (reference !== undefined && reference.runs > 0) {
-    lines.push(`| T3-Tab (reference) | ${reference.ok}/${reference.runs} | median ${int(reference.attrMedian)} | median ${int(reference.requestsMedian)} | median ${int(reference.tokensMedian)} | median ${usd(reference.costMedian)} | median ${secs(reference.wallMedian)} s | ${int(reference.latencyMedian)} | ${secs(reference.busyMedian)} | ${secs(reference.wallMedian)} |`);
+    lines.push(`| Backseat Browser (reference) | ${reference.ok}/${reference.runs} | median ${int(reference.attrMedian)} | median ${int(reference.requestsMedian)} | median ${int(reference.tokensMedian)} | median ${usd(reference.costMedian)} | median ${secs(reference.wallMedian)} s | ${int(reference.latencyMedian)} | ${secs(reference.busyMedian)} | ${secs(reference.wallMedian)} |`);
   }
   for (const row of versus) {
     const tool = competitors.find((entry) => entry.id === row.tool);
@@ -91,14 +91,14 @@ export function markdown({ runs: allRuns, tools: allTools, tasks, model, sites =
   for (const [metric, label] of [['attributable', 'tool-attributable tokens'], ['requests', 'model requests'], ['tokens', 'total tokens']]) {
     const row = closest(metric);
     if (row === undefined) continue;
-    lines.push(`- Best competitor on ${label}: ${competitors.find((tool) => tool.id === row.tool).label}, T3-Tab at ${interval(row.metrics[metric])} of it.`);
+    lines.push(`- Best competitor on ${label}: ${competitors.find((tool) => tool.id === row.tool).label}, Backseat Browser at ${interval(row.metrics[metric])} of it.`);
   }
   lines.push('');
 
   // ---- per tool
   lines.push('## Per tool, over every run', '');
-  lines.push('Medians are over runs (a failed run counts with what it spent). Tokens are input (uncached + cache read + cache write) plus output, as the stream reports them. Ratios are against T3-Tab.', '');
-  lines.push('| Tool | Runs | Success | Median tokens | vs T3-Tab | Median tool-attributable tokens | vs T3-Tab | Median requests | Median calls | Median cost | vs T3-Tab | Median time (s) | vs T3-Tab | Total cost | Cost per success |');
+  lines.push('Medians are over runs (a failed run counts with what it spent). Tokens are input (uncached + cache read + cache write) plus output, as the stream reports them. Ratios are against Backseat Browser.', '');
+  lines.push('| Tool | Runs | Success | Median tokens | vs Backseat Browser | Median tool-attributable tokens | vs Backseat Browser | Median requests | Median calls | Median cost | vs Backseat Browser | Median time (s) | vs Backseat Browser | Total cost | Cost per success |');
   lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const tool of competitors) {
     const s = summaries.get(tool.id);
@@ -108,7 +108,7 @@ export function markdown({ runs: allRuns, tools: allTools, tasks, model, sites =
     );
   }
   lines.push('', '### Totals', '');
-  lines.push('| Tool | Input tokens | Output tokens | Tokens | vs T3-Tab | Cost | vs T3-Tab | Time (s) | vs T3-Tab | Model requests | Tool calls | Tool errors | Turns |');
+  lines.push('| Tool | Input tokens | Output tokens | Tokens | vs Backseat Browser | Cost | vs Backseat Browser | Time (s) | vs Backseat Browser | Model requests | Tool calls | Tool errors | Turns |');
   lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const tool of competitors) {
     const s = summaries.get(tool.id);
@@ -148,7 +148,7 @@ export function markdown({ runs: allRuns, tools: allTools, tasks, model, sites =
     const taskRuns = runs.filter((run) => run.task === task.id && run.tool !== baselineId);
     if (taskRuns.length === 0) continue;
     lines.push(`### ${task.title} (\`${task.id}\`)${task.flaky === undefined ? '' : ` — flaky: ${task.flaky}`}`, '');
-    lines.push('| Tool | Success | Median tokens | Median tool-attributable tokens | vs T3-Tab | Median requests | Median calls | Median cost | vs T3-Tab | Median time (s) |');
+    lines.push('| Tool | Success | Median tokens | Median tool-attributable tokens | vs Backseat Browser | Median requests | Median calls | Median cost | vs Backseat Browser | Median time (s) |');
     lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
     const baseRuns = taskRuns.filter((run) => run.tool === base);
     const baseSummary = baseRuns.length === 0 ? undefined : summarise(baseRuns, baseline);

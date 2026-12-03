@@ -4,7 +4,7 @@ import { lstat, mkdir, mkdtemp, open, realpath, rm, unlink, writeFile } from 'no
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
 
-import type { ClaimFileProblem } from '@t3-tab/protocol';
+import type { ClaimFileProblem } from '@backseat-browser/protocol';
 
 import { stateDirectory } from '../state.js';
 
@@ -15,7 +15,7 @@ export interface ClaimFile {
   remove(): Promise<void>;
 }
 
-/** The folder whose `run-` folders hold the claim files, under T3-Tab's state folder. */
+/** The folder whose `run-` folders hold the claim files, under Backseat Browser's state folder. */
 export function claimsFolder(stateDir: string): string {
   return join(stateDir, 'claims');
 }
@@ -80,7 +80,7 @@ export async function writeClaimFile(
       await restrictToCurrentUser(folder, options.run ?? runWindowsCommand);
     } catch (error) {
       await remove();
-      throw new Error(`T3-Tab could not make the folder for this turn's tabs private: ${(error as Error).message}`);
+      throw new Error(`Backseat Browser could not make the folder for this turn's tabs private: ${(error as Error).message}`);
     }
   }
   const path = join(folder, 'claim');
@@ -101,12 +101,12 @@ export const CLAIM_FILE_PROBLEMS: ReadonlySet<string> = new Set(Object.keys(PROB
 
 /** The warning in the conversation whose turn could not use its claim file. */
 export function claimFileWarning(problem: ClaimFileProblem): string {
-  return `T3-Tab could not use the private file for this turn's tabs: ${PROBLEM_TEXT[problem]}. The agent has no tabs from you this turn. Share a tab from Threads in the side panel if it needs one.`;
+  return `Backseat Browser could not use the private file for this turn's tabs: ${PROBLEM_TEXT[problem]}. The agent has no tabs from you this turn. Share a tab from Threads in the side panel if it needs one.`;
 }
 
 /** The line the agent's first browser tool reply starts with when its claim file could not be used. */
 export function claimFileNotice(problem: ClaimFileProblem): string {
-  return `T3-Tab: the tabs the owner shared for this turn are not available (their private file: ${PROBLEM_TEXT[problem]}). You have no shared tabs. Ask the owner to share one from the T3-Tab side panel.`;
+  return `Backseat Browser: the tabs the owner shared for this turn are not available (their private file: ${PROBLEM_TEXT[problem]}). You have no shared tabs. Ask the owner to share one from the Backseat Browser side panel.`;
 }
 
 export type ClaimFileResult = { code: string } | { problem: ClaimFileProblem };
@@ -129,7 +129,7 @@ async function inClaimsFolder(path: string, folder: string): Promise<boolean> {
  * block the MCP server's start, so it is opened without waiting for a writer.
  *
  * Windows has no file modes (Node reports every file as readable by all) and no `O_NOFOLLOW`. There the file must
- * not be a link (`lstat`), its real path must be a run folder's `claim` in T3-Tab's claims folder, whose run folders
+ * not be a link (`lstat`), its real path must be a run folder's `claim` in Backseat Browser's claims folder, whose run folders
  * the daemon makes private to the owner (`writeClaimFile`), and the file opened must be the one `lstat` saw.
  */
 export async function takeClaimFile(

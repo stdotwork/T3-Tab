@@ -7,8 +7,8 @@ import type {
   TabInfo,
   TabLoadResult,
   ToolSession,
-} from '@t3-tab/protocol';
-import { summaryForSteps } from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
+import { summaryForSteps } from '@backseat-browser/protocol';
 
 import { actOnPage } from './actions';
 import { claimTabs } from './claims';
@@ -577,7 +577,7 @@ function tabOrigin(tab: chrome.tabs.Tab): string {
   const error = restrictedPageError(url);
   if (error !== undefined) throw new Error(error);
   const origin = originOf(url);
-  if (origin === undefined) throw new Error('T3-Tab cannot access this page because its origin is unavailable.');
+  if (origin === undefined) throw new Error('Backseat Browser cannot access this page because its origin is unavailable.');
   return origin;
 }
 

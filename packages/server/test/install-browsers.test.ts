@@ -12,7 +12,7 @@ const env = { PATH: '' };
 const hostOf = (): ReturnType<typeof currentHost> => currentHost({ ...env, HOME: home }, 'linux');
 
 beforeEach(async () => {
-  home = await mkdtemp(join(tmpdir(), 't3-tab-browsers-'));
+  home = await mkdtemp(join(tmpdir(), 'backseat-browser-browsers-'));
 });
 
 afterEach(async () => {

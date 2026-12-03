@@ -10,7 +10,7 @@ let root: string;
 let home: string;
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 't3-tab-locate-'));
+  root = await mkdtemp(join(tmpdir(), 'backseat-browser-locate-'));
   home = join(root, 'home');
   await mkdir(home, { recursive: true });
 });
@@ -56,11 +56,11 @@ describe('findExecutable', () => {
 });
 
 describe('findT3', () => {
-  it('uses T3_TAB_T3 alone when set', async () => {
+  it('uses BACKSEAT_BROWSER_T3 alone when set', async () => {
     const override = await exe(join(root, 'custom', 't3'));
     await exe(join(root, 'bin', 't3'));
-    expect(await findT3({ T3_TAB_T3: override, PATH: join(root, 'bin'), HOME: home })).toBe(override);
-    expect(await findT3({ T3_TAB_T3: join(root, 'nope'), PATH: join(root, 'bin'), HOME: home })).toBeUndefined();
+    expect(await findT3({ BACKSEAT_BROWSER_T3: override, PATH: join(root, 'bin'), HOME: home })).toBe(override);
+    expect(await findT3({ BACKSEAT_BROWSER_T3: join(root, 'nope'), PATH: join(root, 'bin'), HOME: home })).toBeUndefined();
   });
 
   it('prefers PATH over T3 home entries', async () => {

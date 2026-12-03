@@ -4,7 +4,7 @@
  * and stays in this extension's IndexedDB, so the stored token is useless without it. T3 renews such a session for up to
  * 30 days. The WebSocket is the one connection the helper cannot check, because the browser opens it.
  */
-import type { T3Pairing, T3SessionReply, T3VoiceStatus } from '@t3-tab/protocol';
+import type { T3Pairing, T3SessionReply, T3VoiceStatus } from '@backseat-browser/protocol';
 
 import { panel, readStored, removeStored, writeStored } from './api';
 
@@ -27,7 +27,7 @@ const encode = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder().enco
 
 function keyDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('t3-tab-session', 1);
+    const open = indexedDB.open('backseat-browser-session', 1);
     open.onupgradeneeded = () => open.result.createObjectStore('keys');
     open.onsuccess = () => resolve(open.result);
     open.onerror = () => reject(open.error ?? new Error('Could not open the key store'));

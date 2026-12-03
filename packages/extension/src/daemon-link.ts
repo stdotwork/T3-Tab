@@ -9,7 +9,7 @@ import {
   type DaemonMethod,
   type DaemonMethods,
   type DaemonReplyMessage,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 
 import { NOT_CONNECTED, classifyHelperProblem, type HelperProblem } from './helper-problem';
 
@@ -42,7 +42,7 @@ export function setDaemonSocket(current: WebSocket | undefined): void {
     lastKind = undefined;
   }
   if (socket !== undefined && socket !== current) {
-    failAll(new Error(closeReason ?? 'The connection to the T3-Tab helper closed'));
+    failAll(new Error(closeReason ?? 'The connection to the Backseat Browser helper closed'));
   }
   socket = current;
 }

@@ -1,11 +1,11 @@
-// Head-to-head benchmark: T3-Tab's browser tools against other browser MCP servers, on the pages of `pnpm bench`
+// Head-to-head benchmark: Backseat Browser's browser tools against other browser MCP servers, on the pages of `pnpm bench`
 // (bench/pages.mjs), with no model in the loop. Each tool runs a fixed, scripted call sequence per task
 // (adapters.mjs); the harness counts what the agent would be sent and checks the page itself to see whether
 // the task's end state was reached.
 //
 //   pnpm bench:compare                       every tool, one run
 //   pnpm bench:compare --runs 2              repeat the whole run and report how far the numbers moved
-//   pnpm bench:compare --tools t3tab,pw      only these tools (ids from adapters.mjs)
+//   pnpm bench:compare --tools backseatbrowser,pw      only these tools (ids from adapters.mjs)
 //   pnpm bench:compare --out some/dir        write the results there (default bench/compare/results)
 import { createServer } from 'node:http';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -96,7 +96,7 @@ async function measureTool(adapter) {
   let session;
   try {
     result.version = adapter.versionOf !== undefined ? await adapter.versionOf() : await packageVersion(adapter.package);
-    if (adapter.id !== 't3tab') {
+    if (adapter.id !== 'backseatbrowser') {
       // A short folder for Chromium's socket (a long TMPDIR made it abort in the end-to-end harness).
       browser = await launchChromium({ profileDir: join(dir, 'profile'), env: { ...process.env, ...env, TMPDIR: '/tmp' } });
     }

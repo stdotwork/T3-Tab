@@ -1,4 +1,4 @@
-import type { BrowserMethods } from '@t3-tab/protocol';
+import type { BrowserMethods } from '@backseat-browser/protocol';
 
 import { ensureAttached, mainWorldContext, sendCommand, setRecoveryOrigin } from './cdp';
 import { originOf, restrictedPageError } from './permissions';
@@ -52,9 +52,9 @@ export async function evaluatePage(
     );
   }
   // Whatever parses as one expression returns its value; anything else is a function body.
-  const describe = `const __t3TabDescribe = ${DESCRIBE_NODES};`;
-  const asExpression = `(async () => {\n${describe}\nconst __t3TabValue = await (${expression.replace(/[;\s]+$/, '')}\n);\nreturn __t3TabDescribe(__t3TabValue);\n})()`;
-  const asBody = `(async () => {\n${describe}\nreturn __t3TabDescribe(await (async () => {\n${expression}\n})());\n})()`;
+  const describe = `const __backseatBrowserDescribe = ${DESCRIBE_NODES};`;
+  const asExpression = `(async () => {\n${describe}\nconst __backseatBrowserValue = await (${expression.replace(/[;\s]+$/, '')}\n);\nreturn __backseatBrowserDescribe(__backseatBrowserValue);\n})()`;
+  const asBody = `(async () => {\n${describe}\nreturn __backseatBrowserDescribe(await (async () => {\n${expression}\n})());\n})()`;
   const wrapped = (await compiles(tabId, context.id, asExpression)) ? asExpression : asBody;
   let evaluated: RuntimeResult;
   try {

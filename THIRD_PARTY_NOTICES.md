@@ -1,6 +1,6 @@
 # Third-party notices
 
-T3-Tab is Apache-2.0 licensed. Files copied or adapted from another project are listed here.
+Backseat Browser is Apache-2.0 licensed. Files copied or adapted from another project are listed here.
 
 ## Playwriter
 
@@ -28,14 +28,14 @@ T3-Tab is Apache-2.0 licensed. Files copied or adapted from another project are 
   kiro, muse and pi clients, `openRouterIcon` in `packages/client-runtime/src/providerClients.ts`, and the bundled marks
   in `apps/web/src/components/Icons.tsx`, with their colours from `apps/web/src/components/chat/ProviderInstanceIcon.tsx`)
 - Changes: import paths; message formatting without `gt-react`; `pipe` without Effect; the stored-theme and Atom code is
-  left out. The panel's components, styles and WebSocket client are T3-Tab's own, written against T3 Code's public
+  left out. The panel's components, styles and WebSocket client are Backseat Browser's own, written against T3 Code's public
   protocol and modelled on its interface. The provider logos are gathered into one data file, with the path data copied
   unchanged (the kiro mark's path is the join of four of T3's constants). `Icons.tsx` labels its brand marks from Simple
   Icons (CC0) with a comment above its OpenRouter, Ollama and Anthropic marks; the Ollama and Anthropic logos here come
   from that group, and the OpenRouter logo here comes from `providerClients.ts` instead. The T3 Code mark in
   `packages/extension/entrypoints/sidepanel/ui.tsx` (`T3Mark`) is the glyph path of T3 Code's `assets/prod/logo.svg`,
   changed to a rounder background drawn in the active theme's colours. It names T3 Code on the setup and connection rows
-  and is not T3-Tab's icon. `ProjectAvatar`, `projectInitials` and `projectHue` in the same file follow T3 Code's
+  and is not Backseat Browser's icon. `ProjectAvatar`, `projectInitials` and `projectHue` in the same file follow T3 Code's
   `ProjectMonogram` (its letters, its hash over the same eighteen Tailwind hues, and its SVG text), `SendArrow` in
   `Composer.tsx` is the path of T3 Code's composer send glyph, and `lib/snooze.ts` follows the presets, labels and times
   of T3 Code's `threadSettled` module, and `DropOverlay` in `Composer.tsx` follows T3 Code's workspace drop overlay (its

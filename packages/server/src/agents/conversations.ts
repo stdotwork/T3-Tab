@@ -13,7 +13,7 @@ import type {
   AgentStartParams,
   AgentVia,
   ClaimFileProblem,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 
 import { stateDirectory } from '../state.js';
 import { CLAIM_CODE, claimFileWarning, writeClaimFile, type ClaimFile } from './claim-file.js';
@@ -50,13 +50,13 @@ const DIRECT_RUN_TIMEOUT_MS = 60 * 60_000;
 const POLL_GIVE_UP_MS = 6 * 60 * 60_000;
 const MAX_POLL_FAILURES = 5;
 const MAX_WAITING_POLL_MS = 30_000;
-const SHUTTING_DOWN = 'T3-Tab is shutting down.';
+const SHUTTING_DOWN = 'Backseat Browser is shutting down.';
 const CLAIM_HIDDEN = '[claim code hidden]';
 const NAME = /^[^\s-][^\s]{0,199}$/;
 
 export interface AgentsOptions {
   env: NodeJS.ProcessEnv;
-  /** The `t3-tab mcp` command a direct run starts as its MCP server. */
+  /** The `backseat-browser mcp` command a direct run starts as its MCP server. */
   server: McpServerCommand;
   spawn?: Spawn;
   pollMs?: number;
@@ -81,7 +81,7 @@ interface Conversation {
   starting?: boolean;
   /** True once the owner was told which Codex provider settings were left out. */
   providerWarned?: boolean;
-  /** Why T3-Tab stopped the current direct turn. */
+  /** Why Backseat Browser stopped the current direct turn. */
   stopReason?: string;
   /** True once the owner asked to stop the current direct turn. */
   userStopped?: boolean;
@@ -99,7 +99,7 @@ interface Conversation {
 /**
  * The conversations the side panel starts. A T3 thread runs in T3 Code through `t3 thread start|send|show
  * --json`, polled for replies; a direct run is one `claude -p` or `codex exec` process per turn, continued by
- * the session id the CLI printed. T3-Tab never runs a model itself.
+ * the session id the CLI printed. Backseat Browser never runs a model itself.
  */
 export class Agents {
   private readonly conversations = new Map<string, Conversation>();
@@ -216,7 +216,7 @@ export class Agents {
         delete conversation.poll;
       }
       if (conversation.child === undefined) continue;
-      conversation.stopReason = 'T3-Tab stopped while this run was working.';
+      conversation.stopReason = 'Backseat Browser stopped while this run was working.';
       stopping.push(stopProcess(conversation.child, this.graceMs));
     }
     await Promise.all(stopping);
@@ -228,7 +228,7 @@ export class Agents {
       if (conversation.launchCode !== code) continue;
       this.push(conversation, {
         role: 'error',
-        text: `T3-Tab could not share your tabs with this turn: ${reason} Share a tab from Threads in the side panel if the agent needs it.`,
+        text: `Backseat Browser could not share your tabs with this turn: ${reason} Share a tab from Threads in the side panel if the agent needs it.`,
       });
     }
   }
@@ -495,7 +495,7 @@ export class Agents {
     if (!keepGoing || this.closed) return;
     if (Date.now() - conversation.pollStarted >= this.pollGiveUpMs) {
       const hours = Math.round(this.pollGiveUpMs / 3_600_000);
-      this.failConversation(conversation, `T3-Tab stopped following this thread after ${hours} hours. It may still be running in T3 Code.`);
+      this.failConversation(conversation, `Backseat Browser stopped following this thread after ${hours} hours. It may still be running in T3 Code.`);
       return;
     }
     conversation.poll = setTimeout(() => void this.pollT3(conversation), delay);
@@ -532,7 +532,7 @@ export class Agents {
       const codexProvider = via === 'codex' ? await readCodexProvider(this.options.env) : undefined;
       if (codexProvider !== undefined && codexProvider.ignored.length > 0 && conversation.providerWarned !== true) {
         conversation.providerWarned = true;
-        this.push(conversation, { role: 'error', text: `T3-Tab left out Codex provider settings it does not know: ${codexProvider.ignored.join(', ')}.` });
+        this.push(conversation, { role: 'error', text: `Backseat Browser left out Codex provider settings it does not know: ${codexProvider.ignored.join(', ')}.` });
       }
       delete conversation.launchCode;
       delete conversation.claimFile;

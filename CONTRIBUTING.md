@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping. This page is the short version. [AGENTS.md](AGENTS.md) describes how the code and the checks
-work in depth, and [docs/decisions.md](docs/decisions.md) records why T3-Tab is built this way and what is out of
+work in depth, and [docs/decisions.md](docs/decisions.md) records why Backseat Browser is built this way and what is out of
 scope.
 
 ## Setup
@@ -19,7 +19,7 @@ pnpm bench
 ```
 
 `pnpm build` writes the extension to `packages/extension/.output/chrome-mv3`, which you can load unpacked in a
-Chromium-based browser. `pnpm bench:compare` and `pnpm bench:agent` compare T3-Tab with other browser tools;
+Chromium-based browser. `pnpm bench:compare` and `pnpm bench:agent` compare Backseat Browser with other browser tools;
 `pnpm bench:agent` spends real model quota. Their READMEs are in `bench/compare` and `bench/agent`.
 
 ## Checks
@@ -42,7 +42,7 @@ A release is a tag. The workflow only drafts a GitHub release; it publishes noth
 2. After it is merged, tag the merge commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`. A version
    with a dash (`0.2.0-rc.1`) makes a pre-release; the extension manifest keeps only its numeric part.
 3. The `Release` workflow checks the tag against every version, runs the same checks as CI, builds, and drafts a
-   release with `t3-tab-extension-<version>.zip`, the packed helper `t3-tab-<version>.tgz`, `SHA256SUMS` and
+   release with `backseat-browser-extension-<version>.zip`, the packed helper `backseat-browser-<version>.tgz`, `SHA256SUMS` and
    generated notes. Read the draft, edit the notes, and publish it from the GitHub page. A tag that fails a check
    drafts nothing: fix it on a branch, delete the tag (`git push origin :v0.2.0`) and tag again.
 

@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/stdotwork/T3-Tab/security/policy
+    url: https://github.com/stdotwork/backseat-browser/security/policy
     about: Do not open a public issue for a vulnerability. Read SECURITY.md and report it privately.

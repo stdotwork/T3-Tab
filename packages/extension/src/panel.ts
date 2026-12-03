@@ -9,7 +9,7 @@ import {
   type T3Pairing,
   type T3SessionParams,
   type T3SessionReply,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 
 import { cancelPick, pickState, startPick, takePick, type PickState } from './element-pick';
 import { newClaimCode, removeConversationTab, T3_CONVERSATION_PREFIX, type ClaimTab } from './claims';

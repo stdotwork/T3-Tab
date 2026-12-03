@@ -1,4 +1,4 @@
-import { fieldWords, type AxNode } from '@t3-tab/protocol';
+import { fieldWords, type AxNode } from '@backseat-browser/protocol';
 
 import { renderView } from '../../server/src/reader/format';
 import { RefTable } from '../../server/src/reader/refs';
@@ -162,7 +162,7 @@ async function captureElement(tabId: number, backendNodeId: number, pick: PickRu
   // The read redacts every secret field and remembers the page's secret values for the tab, which the HTML is cleaned of.
   const page = await readTab(tabId, pick.origin, currentTab);
   const anchor = await readableAnchor(tabId, backendNodeId, page.nodes);
-  if (anchor === undefined) throw new Error('That element is not part of the page T3-Tab reads (it may be inside a frame from another site).');
+  if (anchor === undefined) throw new Error('That element is not part of the page Backseat Browser reads (it may be inside a frame from another site).');
   const lines = elementLines(page.nodes, anchor.backendId ?? -1, page.url);
   const facts = await elementFacts(tabId, backendNodeId);
   const outer = await sendCommand<{ outerHTML?: unknown }>(tabId, 'DOM.getOuterHTML', { backendNodeId });
@@ -294,7 +294,7 @@ export function withoutFieldValues(html: string): string {
   return out + html.slice(at);
 }
 
-/** Its tag and a short selector that finds it alone, read in T3-Tab's own world: nothing runs in the page or changes it. */
+/** Its tag and a short selector that finds it alone, read in Backseat Browser's own world: nothing runs in the page or changes it. */
 const ELEMENT_FACTS = String.raw`function () {
   const element = this;
   if (!(element instanceof Element)) return null;
@@ -335,7 +335,7 @@ const ELEMENT_FACTS = String.raw`function () {
 async function elementFacts(tabId: number, backendNodeId: number): Promise<{ tag: string; selector: string | null } | undefined> {
   try {
     const context = await privateWorld(tabId);
-    const resolved = await sendCommand<{ object?: { objectId?: unknown } }>(tabId, 'DOM.resolveNode', { backendNodeId, executionContextId: context, objectGroup: 't3tab-pick' });
+    const resolved = await sendCommand<{ object?: { objectId?: unknown } }>(tabId, 'DOM.resolveNode', { backendNodeId, executionContextId: context, objectGroup: 'backseatbrowser-pick' });
     const objectId = resolved.object?.objectId;
     if (typeof objectId !== 'string') return undefined;
     const answer = await sendCommand<{ result?: { value?: unknown } }>(tabId, 'Runtime.callFunctionOn', { objectId, functionDeclaration: ELEMENT_FACTS, returnByValue: true });
@@ -348,7 +348,7 @@ async function elementFacts(tabId: number, backendNodeId: number): Promise<{ tag
     const tag = described?.node?.localName;
     return typeof tag === 'string' && tag !== '' ? { tag: tag.slice(0, 255), selector: null } : undefined;
   } finally {
-    await sendCommand(tabId, 'Runtime.releaseObjectGroup', { objectGroup: 't3tab-pick' }).catch(() => undefined);
+    await sendCommand(tabId, 'Runtime.releaseObjectGroup', { objectGroup: 'backseatbrowser-pick' }).catch(() => undefined);
   }
 }
 

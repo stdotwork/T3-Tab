@@ -134,7 +134,7 @@ export function ProjectAvatar({ name }: { name: string }): ReactNode {
   );
 }
 
-/** T3 Code's mark (MIT, from T3 Code's `assets/prod/logo.svg`, recoloured with the theme). Names T3 Code, never T3-Tab. */
+/** T3 Code's mark (MIT, from T3 Code's `assets/prod/logo.svg`, recoloured with the theme). Names T3 Code, never Backseat Browser. */
 export function T3Mark({ size = ICON.lg }: { size?: number }): ReactNode {
   return (
     <svg className="t3-mark" width={size} height={size} viewBox="0 0 128 128" aria-hidden="true">

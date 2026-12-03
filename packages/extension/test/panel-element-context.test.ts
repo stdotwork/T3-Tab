@@ -14,7 +14,7 @@ const element: PickedElement = {
   html: '<button id="add">Add to cart</button>',
   image: { mimeType: 'image/jpeg', data: 'AAAA', width: 20, height: 10 },
 };
-const draft: DraftElement = { key: 't3tab-element-0123456789abcdef', element };
+const draft: DraftElement = { key: 'backseatbrowser-element-0123456789abcdef', element };
 
 describe('a picked element for T3 Code', () => {
   it('is an element record with every field T3 requires, referenced from the text', () => {
@@ -31,7 +31,7 @@ describe('a picked element for T3 Code', () => {
           pageTitle: 'Cart',
           tagName: 'button',
           selector: '#add',
-          htmlPreview: '<!-- As T3-Tab reads it:\nbutton "Add to cart"\n-->\n<button id="add">Add to cart</button>',
+          htmlPreview: '<!-- As Backseat Browser reads it:\nbutton "Add to cart"\n-->\n<button id="add">Add to cart</button>',
           componentName: null,
           source: null,
           styles: '',

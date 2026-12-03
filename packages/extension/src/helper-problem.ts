@@ -1,4 +1,4 @@
-import { EXTENSION_OUTDATED, HELPER_OUTDATED, PROTOCOL_MISMATCH } from '@t3-tab/protocol';
+import { EXTENSION_OUTDATED, HELPER_OUTDATED, PROTOCOL_MISMATCH } from '@backseat-browser/protocol';
 
 /**
  * Why the helper is not connected, in the words the panel acts on:
@@ -10,7 +10,7 @@ import { EXTENSION_OUTDATED, HELPER_OUTDATED, PROTOCOL_MISMATCH } from '@t3-tab/
 export type HelperProblem = 'pending' | 'missing' | 'blocked' | 'helper-outdated' | 'extension-outdated' | 'failed' | 'connection' | 'unknown';
 
 /** What the worker says when it has no error to report. */
-export const NOT_CONNECTED = 'T3-Tab is not connected to its helper.';
+export const NOT_CONNECTED = 'Backseat Browser is not connected to its helper.';
 
 export function classifyHelperProblem(message: string | undefined): HelperProblem {
   if (message === undefined) return 'pending';

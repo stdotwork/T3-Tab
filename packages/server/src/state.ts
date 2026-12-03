@@ -2,7 +2,7 @@ import { chmod, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promi
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { PROTOCOL_VERSION } from '@t3-tab/protocol';
+import { PROTOCOL_VERSION } from '@backseat-browser/protocol';
 
 export interface DaemonState {
   protocolVersion: typeof PROTOCOL_VERSION;
@@ -25,10 +25,10 @@ export interface ExtensionState {
 
 export function stateDirectory(env: NodeJS.ProcessEnv = process.env): string {
   const xdgStateHome = env.XDG_STATE_HOME?.trim();
-  if (xdgStateHome !== undefined && xdgStateHome !== '') return join(xdgStateHome, 't3-tab');
+  if (xdgStateHome !== undefined && xdgStateHome !== '') return join(xdgStateHome, 'backseat-browser');
 
   const home = env.HOME?.trim();
-  return join(home === undefined || home === '' ? homedir() : home, '.local', 'state', 't3-tab');
+  return join(home === undefined || home === '' ? homedir() : home, '.local', 'state', 'backseat-browser');
 }
 
 function daemonStatePath(directory: string): string {

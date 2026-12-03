@@ -1,4 +1,4 @@
-import type { AgentImage } from '@t3-tab/protocol';
+import type { AgentImage } from '@backseat-browser/protocol';
 
 import type { PickedElement } from '../../../src/element-pick';
 
@@ -50,14 +50,14 @@ export function linkLabel(label: string): string {
 
 /** A new id for a picked element, in the form T3 takes for a context id (`[a-z0-9_-]{1,128}`). */
 export function newElementKey(): string {
-  return `t3tab-element-${crypto.randomUUID()}`;
+  return `backseatbrowser-element-${crypto.randomUUID()}`;
 }
 
-/** The element's lines as T3-Tab reads it, as an HTML comment ahead of its HTML, since T3's record has no field for them. */
+/** The element's lines as Backseat Browser reads it, as an HTML comment ahead of its HTML, since T3's record has no field for them. */
 function readComment(lines: readonly string[]): string {
   if (lines.length === 0) return '';
   const body = lines.join('\n').replace(/--/g, '- -');
-  return `<!-- As T3-Tab reads it:\n${body}\n-->\n`;
+  return `<!-- As Backseat Browser reads it:\n${body}\n-->\n`;
 }
 
 export function t3Record(draft: DraftElement): T3ElementRecord {

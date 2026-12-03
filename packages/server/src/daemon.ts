@@ -10,7 +10,7 @@ import {
   type BrowserPongMessage,
   type DaemonReplyMessage,
   type ToolSession,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 
 import { Agents } from './agents/conversations.js';
@@ -54,7 +54,7 @@ const MAX_BROWSER_MESSAGE_BYTES = 16 * 1_024 * 1_024;
 export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle> {
   if (options.stateDir === undefined) throw new Error('A state directory is required');
   const stateDir = options.stateDir;
-  // An older T3-Tab kept a T3 token here that nothing reads now. It is not worth waiting for: a few directory entries.
+  // An older Backseat Browser kept a T3 token here that nothing reads now. It is not worth waiting for: a few directory entries.
   await removeStaleT3Credentials(stateDir);
   const token = randomBytes(32).toString('base64url');
   const extensionToken = randomBytes(32).toString('base64url');
@@ -329,7 +329,7 @@ async function listenOnLoopback(server: ReturnType<typeof createServer>, request
       await listen(server, requestedPort);
     } catch (error) {
       if (isAddressInUse(error)) {
-        throw new Error(`Port ${requestedPort} on 127.0.0.1 is already in use. Choose another port with --port or T3_TAB_PORT.`);
+        throw new Error(`Port ${requestedPort} on 127.0.0.1 is already in use. Choose another port with --port or BACKSEAT_BROWSER_PORT.`);
       }
       throw error;
     }

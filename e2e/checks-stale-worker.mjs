@@ -62,14 +62,14 @@ async function openPanel(context, extensionId) {
       window.__reloadRequested = (window.__reloadRequested ?? 0) + 1;
     };
   });
-  await page.exposeFunction('__t3tabPanelBridge', async (request) => {
+  await page.exposeFunction('__backseatBrowserPanelBridge', async (request) => {
     try {
       const worker = await currentWorker(context);
       if (worker === undefined) return { ok: false, error: 'The extension has no running service worker' };
       // As the worker's own message listener answers: a refused request comes back as { ok: false, error }.
       return await worker.evaluate(async (message) => {
         try {
-          return await globalThis.__t3tabHandlePanelRequest(message);
+          return await globalThis.__backseatBrowserHandlePanelRequest(message);
         } catch (error) {
           return { ok: false, error: error instanceof Error ? error.message : String(error) };
         }
@@ -92,7 +92,7 @@ async function untilTrue(what, probe, timeoutMs = 20_000) {
 }
 
 /** The new-thread screen's setup card, which says what the helper hit while it is not connected. */
-const helperRow = (page) => page.locator('[data-setup-card]').filter({ hasText: 'T3-Tab helper' });
+const helperRow = (page) => page.locator('[data-setup-card]').filter({ hasText: 'Backseat Browser helper' });
 
 /** The helper is connected: the panel is on the new-thread screen and its setup card has gone by itself. */
 async function helperConnected(page) {
@@ -138,7 +138,7 @@ async function openUntilReloadRequested(browser) {
 }
 
 export async function checkStaleWorker(builtDir) {
-  const scratch = await mkdtemp(join(tmpdir(), 't3-tab-stale-'));
+  const scratch = await mkdtemp(join(tmpdir(), 'backseat-browser-stale-'));
   try {
     // 1. A worker of an older build: the files on disk are replaced by another build while the browser runs.
     const live = join(scratch, 'live');
@@ -197,9 +197,9 @@ export async function checkStaleWorker(builtDir) {
     // 4. The new-thread screen's setup card names the error the connection hit.
     await withBrowser(builtDir, async ({ home, context, extensionId }) => {
       // No real helper is installed, so the worker's link never opens and every answer below is the stub's.
-      const manifestPath = join(home.profileDir, 'NativeMessagingHosts', 'com.t3tab.native.json');
+      const manifestPath = join(home.profileDir, 'NativeMessagingHosts', 'com.backseatbrowser.native.json');
       await mkdir(join(home.profileDir, 'NativeMessagingHosts'), { recursive: true });
-      const manifest = { name: 'com.t3tab.native', description: 'stub', path: '/nonexistent', type: 'stdio', allowed_origins: [`chrome-extension://${extensionId}/`] };
+      const manifest = { name: 'com.backseatbrowser.native', description: 'stub', path: '/nonexistent', type: 'stdio', allowed_origins: [`chrome-extension://${extensionId}/`] };
       const stub = join(scratch, 'stub-host.mjs');
       const launcher = join(scratch, 'stub-host');
       const useHost = async (reply) => {
@@ -211,9 +211,9 @@ export async function checkStaleWorker(builtDir) {
       const { PROTOCOL_VERSION } = await import('../packages/protocol/dist/index.js');
       const panel = await openPanel(context, extensionId);
       // The browser has not been asked to start the real helper yet: the row says it is connecting, never "missing".
-      await useHost({ type: 'native.error', protocolVersion: PROTOCOL_VERSION, error: 'The T3-Tab extension is older than the helper.' });
-      await helperRow(panel).getByText('Reload T3-Tab on your browser').waitFor({ timeout: 25_000 });
-      await helperRow(panel).getByText('The browser said: The T3-Tab extension is older than the helper.').waitFor();
+      await useHost({ type: 'native.error', protocolVersion: PROTOCOL_VERSION, error: 'The Backseat Browser extension is older than the helper.' });
+      await helperRow(panel).getByText('Reload Backseat Browser on your browser').waitFor({ timeout: 25_000 });
+      await helperRow(panel).getByText('The browser said: The Backseat Browser extension is older than the helper.').waitFor();
       assert(!(await helperRow(panel).locator('.command-line').count()) && (await panel.locator('.command-line').count()) === 0, 'A behind extension should not be told to run the command');
       console.log('Setup card: a native.error from the host is shown in words, with the one action (reload the extension) and what the browser said');
 
@@ -221,12 +221,12 @@ export async function checkStaleWorker(builtDir) {
       await helperRow(panel).getByText('could not connect to it').waitFor({ timeout: 25_000 });
       await helperRow(panel).getByText("The browser said: The browser could not connect to the helper's background program").waitFor();
       assert((await panel.locator('.command-line').count()) === 1, 'A refused connection should offer the command');
-      if (process.env.T3_TAB_E2E_SHOTS !== undefined) {
+      if (process.env.BACKSEAT_BROWSER_E2E_SHOTS !== undefined) {
         await panel.setViewportSize({ width: 400, height: 800 });
         for (const scheme of ['light', 'dark']) {
           await panel.emulateMedia({ colorScheme: scheme });
           await sleep(350);
-          await panel.screenshot({ path: join(process.env.T3_TAB_E2E_SHOTS, `helper-connection-refused-${scheme}.png`) });
+          await panel.screenshot({ path: join(process.env.BACKSEAT_BROWSER_E2E_SHOTS, `helper-connection-refused-${scheme}.png`) });
         }
       }
       console.log('Setup card: a refused WebSocket is shown with its code, and the command that restarts the helper');

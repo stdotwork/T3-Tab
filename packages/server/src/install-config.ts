@@ -5,11 +5,11 @@ export interface McpCommand {
   args: string[];
 }
 
-export const CLAUDE_SERVER_NAME = 't3-tab';
-export const CODEX_SERVER_NAME = 't3-tab';
+export const CLAUDE_SERVER_NAME = 'backseat-browser';
+export const CODEX_SERVER_NAME = 'backseat-browser';
 /**
- * How long Codex waits for one T3-Tab tool call. Its default is 60 seconds and a browser prompt waits up to 300, so the
- * entry sets 330, as direct runs do (`agents/commands.ts`): longer than T3-Tab's own 310-second wait, so its error comes first.
+ * How long Codex waits for one Backseat Browser tool call. Its default is 60 seconds and a browser prompt waits up to 300, so the
+ * entry sets 330, as direct runs do (`agents/commands.ts`): longer than Backseat Browser's own 310-second wait, so its error comes first.
  */
 export const CODEX_TOOL_TIMEOUT_SEC = 330;
 
@@ -43,7 +43,7 @@ export function addCodexServer(source: string, server: McpCommand): string {
 }
 
 /**
- * Adds `tool_timeout_sec` to the `t3-tab` table `codex mcp add` wrote, after its last key, and changes nothing else. A
+ * Adds `tool_timeout_sec` to the `backseat-browser` table `codex mcp add` wrote, after its last key, and changes nothing else. A
  * table that already has the key, or no table, comes back as it was.
  */
 export function ensureCodexToolTimeout(source: string): string {
@@ -105,14 +105,14 @@ export function findCodexServerRange(source: string): { start: number; end: numb
   const lines = linesWithOffsets(source);
   const first = lines.findIndex((line) => {
     const key = tableKey(line.text);
-    return key !== undefined && isT3TabHeader(key);
+    return key !== undefined && isBackseatBrowserHeader(key);
   });
   if (first === -1) return undefined;
 
   let boundary = lines.length;
   for (let index = first + 1; index < lines.length; index += 1) {
     const key = tableKey(lines[index]?.text ?? '');
-    if (key !== undefined && !isT3TabHeader(key)) {
+    if (key !== undefined && !isBackseatBrowserHeader(key)) {
       boundary = index;
       while (boundary > first + 1 && (lines[boundary - 1]?.text.trimStart().startsWith('#') ?? false)) {
         boundary -= 1;
@@ -184,8 +184,8 @@ function tableKey(line: string): string | undefined {
   return undefined;
 }
 
-function isT3TabHeader(key: string): boolean {
-  return /^(?:"mcp_servers"|'mcp_servers'|mcp_servers)\s*\.\s*(?:"t3-tab"|'t3-tab'|t3-tab)(?:\s*\.|$)/.test(
+function isBackseatBrowserHeader(key: string): boolean {
+  return /^(?:"mcp_servers"|'mcp_servers'|mcp_servers)\s*\.\s*(?:"backseat-browser"|'backseat-browser'|backseat-browser)(?:\s*\.|$)/.test(
     key,
   );
 }

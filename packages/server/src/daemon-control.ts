@@ -5,7 +5,7 @@ import {
   type ControlResponse,
   type ToolMethod,
   type ToolSession,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 import { WebSocket, type RawData } from 'ws';
 
 import { CLAIM_CODE } from './agents/claim-file.js';
@@ -49,9 +49,9 @@ const REFUSAL_SHOWN_MS = 60_000;
 /** The error for a tool call with no browser: why the extension could not connect, when the daemon saw it refused. */
 export function noBrowserError(refused: ControlState['browserRefused'], now = Date.now()): string {
   if (refused !== undefined && now - refused.at <= REFUSAL_SHOWN_MS) {
-    return `No browser is connected: the T3-Tab extension tried and was refused. ${refused.reason} Ask the owner to update T3-Tab.`;
+    return `No browser is connected: the Backseat Browser extension tried and was refused. ${refused.reason} Ask the owner to update Backseat Browser.`;
   }
-  return 'No browser is connected. Open the browser with the T3-Tab extension.';
+  return 'No browser is connected. Open the browser with the Backseat Browser extension.';
 }
 
 /** What the extension is told about a session: its T3 thread, only when the daemon proved it. */

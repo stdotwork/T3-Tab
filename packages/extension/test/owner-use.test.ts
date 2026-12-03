@@ -1,4 +1,4 @@
-import { ownerUsingMessage, PROTOCOL_VERSION, type BrowserMethod, type BrowserMethods, type PageReadResult, type ToolSession } from '@t3-tab/protocol';
+import { ownerUsingMessage, PROTOCOL_VERSION, type BrowserMethod, type BrowserMethods, type PageReadResult, type ToolSession } from '@backseat-browser/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeBrowser } from './fake-browser';

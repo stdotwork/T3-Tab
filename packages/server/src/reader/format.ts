@@ -1,4 +1,4 @@
-import type { AxNode } from '@t3-tab/protocol';
+import type { AxNode } from '@backseat-browser/protocol';
 
 import type { RefTable } from './refs.js';
 
@@ -978,7 +978,7 @@ function stripColon(value: string): string {
 }
 
 /**
- * Text with `[`, `]` and `\\` escaped by a backslash. Text lines and headings are escaped, so only T3-Tab's own marks,
+ * Text with `[`, `]` and `\\` escaped by a backslash. Text lines and headings are escaped, so only Backseat Browser's own marks,
  * `[name](e12)`, read as links: a page that writes `[Cancel](e2)` gets `\\[Cancel\\](e2)`.
  */
 export function escapeMarks(value: string): string {

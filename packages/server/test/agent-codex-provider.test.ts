@@ -12,7 +12,7 @@ import { Agents } from '../src/agents/conversations.js';
 
 const CLAIM = 'abcdefghijklmnop1234';
 const TOKEN = 'sk-test-provider-token-0123456789';
-const TOKEN_VARIABLE = 'T3_TAB_CODEX_PROVIDER_TOKEN';
+const TOKEN_VARIABLE = 'BACKSEAT_BROWSER_CODEX_PROVIDER_TOKEN';
 const DONE = '{"type":"thread.started","thread_id":"cx-1"}\n{"type":"turn.completed"}\n';
 
 const CUSTOM_CONFIG = `
@@ -55,7 +55,7 @@ let agents: Agents | undefined;
 let spawned: Spawned[];
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 't3-tab-codex-provider-'));
+  root = await mkdtemp(join(tmpdir(), 'backseat-browser-codex-provider-'));
   home = join(root, 'home');
   bin = join(root, 'bin');
   codexHome = join(home, '.codex');
@@ -151,8 +151,8 @@ describe('a Codex custom provider', () => {
     expect(server.length).toBeGreaterThan(0);
     expect(server.join('\n')).not.toContain(TOKEN);
     expect(server.join('\n')).not.toContain(TOKEN_VARIABLE);
-    expect(server.every((value) => value.startsWith('mcp_servers.t3-tab.'))).toBe(true);
-    expect(server).toContain('mcp_servers.t3-tab.env_vars=[]');
+    expect(server.every((value) => value.startsWith('mcp_servers.backseat-browser.'))).toBe(true);
+    expect(server).toContain('mcp_servers.backseat-browser.env_vars=[]');
     // Codex builds a stdio MCP server's environment from this list, the entry's `env` and its `env_vars`
     // (`DEFAULT_ENV_VARS` and `create_env_for_mcp_server` in codex-rs/rmcp-client/src/utils.rs, 0.166.0).
     const inherited = ['HOME', 'LOGNAME', 'PATH', 'SHELL', 'USER', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'TZ'];

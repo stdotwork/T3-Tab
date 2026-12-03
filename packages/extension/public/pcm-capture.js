@@ -51,4 +51,4 @@ class PcmCapture extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('t3-tab-pcm-capture', PcmCapture);
+registerProcessor('backseat-browser-pcm-capture', PcmCapture);

@@ -71,9 +71,9 @@ jobs:
           version="${TAG#v}"
           out="$RUNNER_TEMP/release"
           mkdir -p "$out"
-          (cd packages/extension/.output/chrome-mv3 && zip -q -r -X "$out/t3-tab-extension-$version.zip" .)
+          (cd packages/extension/.output/chrome-mv3 && zip -q -r -X "$out/backseat-browser-extension-$version.zip" .)
           (cd packages/helper && npm pack --silent --pack-destination "$out")
-          (cd "$out" && sha256sum "t3-tab-extension-$version.zip" "t3-tab-$version.tgz" > SHA256SUMS && cat SHA256SUMS)
+          (cd "$out" && sha256sum "backseat-browser-extension-$version.zip" "backseat-browser-$version.tgz" > SHA256SUMS && cat SHA256SUMS)
           ls -l "$out"
 
       - name: Create the draft release
@@ -85,9 +85,9 @@ jobs:
           flags=()
           case "$version" in *-*) flags+=(--prerelease) ;; esac
           gh release create "$TAG" \
-            "$out/t3-tab-extension-$version.zip" \
-            "$out/t3-tab-$version.tgz" \
+            "$out/backseat-browser-extension-$version.zip" \
+            "$out/backseat-browser-$version.tgz" \
             "$out/SHA256SUMS" \
             --draft --verify-tag --generate-notes \
-            --title "T3-Tab $version" \
+            --title "Backseat Browser $version" \
             "${flags[@]}"

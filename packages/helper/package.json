@@ -1,12 +1,12 @@
 {
-  "name": "t3-tab",
+  "name": "backseat-browser",
   "version": "0.1.0",
-  "description": "T3-Tab helper: gives coding agents your own browser as MCP tools. Install it with `npx t3-tab@latest setup`.",
+  "description": "Backseat Browser helper: gives coding agents your own browser as MCP tools. Install it with `npx backseat-browser@latest setup`.",
   "license": "Apache-2.0",
   "type": "module",
-  "repository": { "type": "git", "url": "git+https://github.com/stdotwork/T3-Tab.git" },
+  "repository": { "type": "git", "url": "git+https://github.com/stdotwork/backseat-browser.git" },
   "bin": {
-    "t3-tab": "./dist/cli.js"
+    "backseat-browser": "./dist/cli.js"
   },
   "files": [
     "dist/cli.js",
@@ -21,7 +21,7 @@
     "typecheck": "node --check build.mjs"
   },
   "devDependencies": {
-    "@t3-tab/server": "workspace:*",
+    "@backseat-browser/server": "workspace:*",
     "rolldown": "1.3.4"
   }
 }

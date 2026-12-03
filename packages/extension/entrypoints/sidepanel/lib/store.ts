@@ -1,5 +1,5 @@
 /** The panel's live state from the extension: the helper link, setup, the current tab, prompts and direct runs. */
-import type { AgentConversation, T3State as T3RunState } from '@t3-tab/protocol';
+import type { AgentConversation, T3State as T3RunState } from '@backseat-browser/protocol';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import type { PermissionPrompt, StoredSitePermission } from '../../../src/permissions';
@@ -169,7 +169,7 @@ export async function refreshConversations(): Promise<void> {
   }
 }
 
-const RELOAD_KEY = 't3tab.workerReload';
+const RELOAD_KEY = 'backseatbrowser.workerReload';
 /** A reload that did not change the worker is not tried again for this long, so a panel can never reload in a loop. */
 const RELOAD_RETRY_MS = 5 * 60_000;
 /** What a worker that predates the build check says to `panel.build`. */

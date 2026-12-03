@@ -3,9 +3,9 @@ export const SITE_NOT_FOUND = '<!doctype html><html lang="en"><head><title>Not f
 export const SITE = {
   '/': `<!doctype html>
 <html lang="en">
-  <head><meta charset="UTF-8" /><title>T3-Tab E2E</title></head>
+  <head><meta charset="UTF-8" /><title>Backseat Browser E2E</title></head>
   <body>
-    <h1>T3-Tab E2E</h1>
+    <h1>Backseat Browser E2E</h1>
     <nav aria-label="Main">
       <a href="/">Home</a> <a href="/about">About</a> <a href="/docs">Docs</a> <a href="/contact">Contact</a>
     </nav>

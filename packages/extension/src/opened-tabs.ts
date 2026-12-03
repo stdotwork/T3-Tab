@@ -45,7 +45,7 @@ const treeOf = new Map<number, number>();
 const members = new Map<number, Set<number>>();
 /** The tabs closed while `loadOpenerTrees` waited for the browser, which it must not add. */
 let closedWhileLoading: Set<number> | undefined;
-const TREES_KEY = 't3tab.openerTrees';
+const TREES_KEY = 'backseatbrowser.openerTrees';
 let saving = false;
 
 /** Writes the trees to session storage once the current task is done, however many changes it made. */

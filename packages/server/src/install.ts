@@ -69,7 +69,7 @@ export async function installAgent(options: InstallAgentOptions): Promise<AgentI
   }
   await addAgentWithCli(options.agent, executable, options.server, options.env);
   if (!(await hasAgentServer(options.agent, configPath))) {
-    throw new Error(`${agentName(options.agent)} did not write t3-tab to ${configPath}`);
+    throw new Error(`${agentName(options.agent)} did not write backseat-browser to ${configPath}`);
   }
   if (options.agent === 'codex') await setCodexToolTimeout(configPath);
   return { agent: options.agent, configPath, method: 'cli' };
@@ -141,7 +141,7 @@ async function editAgentConfig(
   return action === 'uninstall';
 }
 
-/** True when the agent's user config already holds the `t3-tab` MCP entry. It reads the file; it starts no agent command. */
+/** True when the agent's user config already holds the `backseat-browser` MCP entry. It reads the file; it starts no agent command. */
 export async function hasAgentServer(agent: Agent, configPath: string): Promise<boolean> {
   const source = await readOptional(configPath);
   if (source === undefined) return false;

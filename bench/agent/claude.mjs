@@ -9,12 +9,12 @@ import { join } from 'node:path';
 import { busyMs } from './stats.mjs';
 
 /** The `claude` binary itself. The mise wrapper on PATH hangs without a terminal, so use the real file. */
-export const CLAUDE_BIN = process.env.T3_TAB_AGENT_CLAUDE ?? process.env.CLAUDE_CODE_EXECPATH ?? 'claude';
+export const CLAUDE_BIN = process.env.BACKSEAT_BROWSER_AGENT_CLAUDE ?? process.env.CLAUDE_CODE_EXECPATH ?? 'claude';
 
 /** The environment of the Claude Code process: the caller's, without its agent sessions, under a new HOME. */
 export function claudeEnv(dir, mark) {
   const base = Object.fromEntries(
-    Object.entries(process.env).filter(([key, value]) => value !== undefined && !/^(CLAUDE|CODEX|T3CODE_|T3_TAB_|OMARCHY_AGENT|AI_AGENT)/.test(key) && key !== 'CLAUDECODE'),
+    Object.entries(process.env).filter(([key, value]) => value !== undefined && !/^(CLAUDE|CODEX|T3CODE_|BACKSEAT_BROWSER_|OMARCHY_AGENT|AI_AGENT)/.test(key) && key !== 'CLAUDECODE'),
   );
   return {
     ...base,
@@ -27,7 +27,7 @@ export function claudeEnv(dir, mark) {
     ENABLE_TOOL_SEARCH: 'false',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     DISABLE_AUTOUPDATER: '1',
-    T3TAB_AGENT_RUN: mark,
+    BACKSEAT_BROWSER_AGENT_RUN: mark,
   };
 }
 

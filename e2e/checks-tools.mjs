@@ -26,7 +26,7 @@ export async function checkBrowserTools({ mcpClient, page, siteUrl }) {
   // tabs: list, open, switch, close.
   const listed = await call(mcpClient, 'tabs', {});
   show('tabs list', listed);
-  assert(/^\d+ \[current\] T3-Tab E2E — http:\/\/127\.0\.0\.1:\d+\/?$/m.test(text(listed)), `tabs list does not show the front test tab:\n${text(listed)}`);
+  assert(/^\d+ \[current\] Backseat Browser E2E — http:\/\/127\.0\.0\.1:\d+\/?$/m.test(text(listed)), `tabs list does not show the front test tab:\n${text(listed)}`);
   const frontId = Number(/^(\d+) \[current\]/m.exec(text(listed))?.[1]);
 
   const opened = await call(mcpClient, 'tabs', { action: 'open', url: `${siteUrl}/about` });
@@ -37,7 +37,7 @@ export async function checkBrowserTools({ mcpClient, page, siteUrl }) {
   assert(refusedOpen.isError === true && /restricted/.test(text(refusedOpen)), `tabs open chrome://: ${text(refusedOpen)}`);
   const switched = await call(mcpClient, 'tabs', { action: 'switch', tab: frontId });
   show('tabs switch', switched);
-  assert(text(switched).startsWith(`Switched to tab ${frontId} [current] T3-Tab E2E`), `tabs switch: ${text(switched)}`);
+  assert(text(switched).startsWith(`Switched to tab ${frontId} [current] Backseat Browser E2E`), `tabs switch: ${text(switched)}`);
   const closed = await call(mcpClient, 'tabs', { action: 'close', tab: aboutId });
   show('tabs close', closed);
   assert(text(closed) === `Closed tab ${aboutId}.`, `tabs close: ${text(closed)}`);
@@ -50,7 +50,7 @@ export async function checkBrowserTools({ mcpClient, page, siteUrl }) {
   show('read (first)', first);
   const firstText = text(first);
   for (const expected of [
-    '# T3-Tab E2E',
+    '# Backseat Browser E2E',
     '## Sign up',
     'link "About"',
     'form "Sign up"',
@@ -134,7 +134,7 @@ export async function checkBrowserTools({ mcpClient, page, siteUrl }) {
   assert(!text(afterNavigation).includes('Changed since') && text(afterNavigation).includes('# About'), 'A new page is read in full');
   assert(/^\s*e1 /m.test(text(afterNavigation)), 'Refs start again on a new page');
   await page.goto(siteUrl);
-  await page.getByRole('heading', { name: 'T3-Tab E2E' }).waitFor();
+  await page.getByRole('heading', { name: 'Backseat Browser E2E' }).waitFor();
 
   // screenshot: a JPEG whose long edge is at most 1280, in the viewport's proportions.
   const viewportBefore = await settledViewport(page);
@@ -163,7 +163,7 @@ export async function checkBrowserTools({ mcpClient, page, siteUrl }) {
 }
 
 export async function checkActionTools({ mcpClient, page }) {
-  await page.getByRole('heading', { name: 'T3-Tab E2E' }).waitFor();
+  await page.getByRole('heading', { name: 'Backseat Browser E2E' }).waitFor();
   await page.getByLabel('Name').fill('Old Name');
   const before = await call(mcpClient, 'read', { full: true });
   show('read before act', before);
@@ -212,10 +212,10 @@ export async function checkActionTools({ mcpClient, page }) {
 
   const title = await call(mcpClient, 'run_js', { expression: 'document.title' });
   show('run_js document.title', title);
-  assert(title.isError !== true && text(title) === '"T3-Tab E2E"', `run_js returned: ${text(title)}`);
+  assert(title.isError !== true && text(title) === '"Backseat Browser E2E"', `run_js returned: ${text(title)}`);
   const bodyTitle = await call(mcpClient, 'run_js', { expression: 'return document.title;' });
   show('run_js async body', bodyTitle);
-  assert(bodyTitle.isError !== true && text(bodyTitle) === '"T3-Tab E2E"', `run_js body returned: ${text(bodyTitle)}`);
+  assert(bodyTitle.isError !== true && text(bodyTitle) === '"Backseat Browser E2E"', `run_js body returned: ${text(bodyTitle)}`);
 
   const fresh = await call(mcpClient, 'read', { full: true });
   const freshText = text(fresh);

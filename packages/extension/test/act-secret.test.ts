@@ -1,10 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ActStep, PageActionResult } from '@t3-tab/protocol';
+import type { ActStep, PageActionResult } from '@backseat-browser/protocol';
 
 import { actOnPage, type AskSecret } from '../src/actions';
 import { documentEpoch, ensureAttached, initCdp } from '../src/cdp';
-import { ownerUsingMessage } from '@t3-tab/protocol';
+import { ownerUsingMessage } from '@backseat-browser/protocol';
 
 import { setOwnerUsing } from '../src/owner-use';
 import { knownSecrets } from '../src/secret-text';

@@ -1,5 +1,5 @@
 /*
- * The browser permission cards, in the one approval card (`Approval.tsx`). Safeguards kept from T3-Tab's permission
+ * The browser permission cards, in the one approval card (`Approval.tsx`). Safeguards kept from Backseat Browser's permission
  * policy: the answers say exactly what they grant (`promptChoices`), answers stay disabled for 500 ms when a card
  * appears and whenever rows shift (the screen's `ApprovalStack`), cards are keyed so they never swap under the pointer,
  * and a card never takes focus, so no key press meant for the composer can answer it.
@@ -7,7 +7,7 @@
  * A request for a value only the owner enters (`fill` with `secret`) is drawn in the same list, after the prompts, with a
  * masked input. Its value goes to the service worker, which types it into the page, and to nothing else.
  */
-import type { ToolSession } from '@t3-tab/protocol';
+import type { ToolSession } from '@backseat-browser/protocol';
 import { useState, type ReactNode } from 'react';
 
 import type { PermissionPrompt } from '../../src/permissions';

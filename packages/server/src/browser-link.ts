@@ -8,7 +8,7 @@ import {
   type BrowserResponseMessage,
   type BrowserStatus,
   type ToolSession,
-} from '@t3-tab/protocol';
+} from '@backseat-browser/protocol';
 import type { WebSocket } from 'ws';
 
 import { TabState } from './reader/page.js';

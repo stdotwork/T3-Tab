@@ -1,4 +1,4 @@
-import type { ClaimRoute } from '@t3-tab/protocol';
+import type { ClaimRoute } from '@backseat-browser/protocol';
 
 import { originOf } from './permissions';
 import type { SessionStore, ShareUndo } from './sessions';

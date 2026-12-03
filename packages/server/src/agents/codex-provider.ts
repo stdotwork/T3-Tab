@@ -7,8 +7,8 @@ import { parse } from 'smol-toml';
 import { tomlString } from '../toml.js';
 
 /** The variable a provider's bearer token reaches Codex through. Codex does not pass it on to MCP servers. */
-const CODEX_TOKEN_ENV = 'T3_TAB_CODEX_PROVIDER_TOKEN';
-const HEADER_ENV_PREFIX = 'T3_TAB_CODEX_PROVIDER_HEADER_';
+const CODEX_TOKEN_ENV = 'BACKSEAT_BROWSER_CODEX_PROVIDER_TOKEN';
+const HEADER_ENV_PREFIX = 'BACKSEAT_BROWSER_CODEX_PROVIDER_HEADER_';
 
 /** Provider settings of Codex 0.166.0 (`ModelProviderInfo`) that hold no credential once checked below. */
 const CARRIED_KEYS: ReadonlySet<string> = new Set([
@@ -46,7 +46,7 @@ export interface CodexProvider {
   model?: string;
   /** Variables for the Codex process only. */
   env: Record<string, string>;
-  /** Names of provider settings T3-Tab does not know, which were left out. */
+  /** Names of provider settings Backseat Browser does not know, which were left out. */
   ignored: string[];
 }
 
@@ -99,14 +99,14 @@ export async function readCodexProvider(env: NodeJS.ProcessEnv): Promise<CodexPr
     text = await readFile(path, 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw new Error(`T3-Tab could not read Codex's ${path}.`);
+    throw new Error(`Backseat Browser could not read Codex's ${path}.`);
   }
   let config: Record<string, unknown>;
   try {
     config = parse(text, { integersAsBigInt: 'asNeeded' }) as Record<string, unknown>;
   } catch {
     // The parser's message quotes the file, which may hold a token.
-    throw new Error(`T3-Tab could not parse Codex's ${path}. Fix that file, then start the run again.`);
+    throw new Error(`Backseat Browser could not parse Codex's ${path}. Fix that file, then start the run again.`);
   }
   const name = config.model_provider;
   if (typeof name !== 'string' || !isTable(config.model_providers)) return undefined;
@@ -115,7 +115,7 @@ export async function readCodexProvider(env: NodeJS.ProcessEnv): Promise<CodexPr
   if (!isTable(table)) return undefined;
 
   const refuse = (what: string): Error =>
-    new Error(`T3-Tab cannot run Codex with provider "${name}": ${what}. Change that in Codex's config, or use a T3 Code thread.`);
+    new Error(`Backseat Browser cannot run Codex with provider "${name}": ${what}. Change that in Codex's config, or use a T3 Code thread.`);
   if (!PROVIDER_NAME.test(name)) throw refuse('its name can only be passed to Codex with letters, digits, "_" and "-"');
   for (const key of SIGN_IN_KEYS) {
     if (table[key] !== undefined) throw refuse(`its \`${key}\` sign-in cannot be passed without putting it on the command line`);

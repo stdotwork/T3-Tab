@@ -56,7 +56,7 @@ describe('origin and restricted-page policy', () => {
       'about:blank',
     ]) {
       expect(restrictedPageReason(url), url).toBeDefined();
-      expect(restrictedPageError(url), url).toMatch(/^T3-Tab cannot access this page:/);
+      expect(restrictedPageError(url), url).toMatch(/^Backseat Browser cannot access this page:/);
     }
     expect(restrictedPageReason('https://example.com/')).toBeUndefined();
   });

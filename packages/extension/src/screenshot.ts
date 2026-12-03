@@ -1,4 +1,4 @@
-import type { ScreenshotResult } from '@t3-tab/protocol';
+import type { ScreenshotResult } from '@backseat-browser/protocol';
 
 import { CommandTimeoutError, documentEpoch, ensureAttached, holdInputFocus, sendCommand, setRecoveryOrigin } from './cdp';
 import { originOf } from './permissions';

@@ -22,14 +22,14 @@ export async function checkApprovalKeys({ panelPage: page, serviceWorker }) {
   await page.evaluate(() => {
     window.__decided = [];
     window.__responded = [];
-    window.__t3tabPanelBridge = async (request) => {
+    window.__backseatBrowserPanelBridge = async (request) => {
       if (request.type === 'panel.decide') {
         window.__decided.push(request);
         return { ok: true };
       }
       return await chrome.runtime.sendMessage(request);
     };
-    const client = window.__t3tabT3;
+    const client = window.__backseatBrowserT3;
     client.respond = async (_thread, requestId, answer) => {
       window.__responded.push({ requestId, ...answer });
     };
@@ -53,13 +53,13 @@ export async function checkApprovalKeys({ panelPage: page, serviceWorker }) {
         const entries = [{ id: 'e1', icon: 'edit', label: 'Edited checkout.css', status: 'done' }, ...(pending === null ? [] : [{ id: 'e-approval', icon: 'approval', label: 'Waiting for approval', status: 'waiting' }])];
         rows.push({ kind: 'work', id: 'w1', running: true, startedAt: Date.now() - 100_000, entries });
         const next = { id: 'keys-thread', source: 't3', title: 'Keys thread', running: false, failed: false, queued: [], projectId: 'keys-project', rows, ...(pending === null ? {} : { approval: { ...pending, ...(atRow ? { entryId: 'e-approval' } : {}) } }) };
-        const watch = window.__t3tabT3.watches.get('keys-thread');
+        const watch = window.__backseatBrowserT3.watches.get('keys-thread');
         watch.view = next;
         for (const listener of watch.listeners) listener(next);
       },
       [approval, inline, before],
     );
-  const prompts = async (pending) => await page.evaluate((next) => globalThis.__t3tabRenderPanelState({ pending: next, sites: [], currentTab: { id: 4242, title: 'Card', url: 'http://127.0.0.1:41889/' } }), pending);
+  const prompts = async (pending) => await page.evaluate((next) => globalThis.__backseatBrowserRenderPanelState({ pending: next, sites: [], currentTab: { id: 4242, title: 'Card', url: 'http://127.0.0.1:41889/' } }), pending);
   const decided = async () => await page.evaluate(() => window.__decided.map((entry) => `${entry.promptId}:${entry.decision}`));
   const responded = async () => await page.evaluate(() => window.__responded.map((entry) => `${entry.requestId}:${entry.decision}`));
   const keyed = async () =>
@@ -252,16 +252,16 @@ export async function checkApprovalKeys({ panelPage: page, serviceWorker }) {
 
   await prompts([]);
   await page.evaluate(() => {
-    const client = window.__t3tabT3;
+    const client = window.__backseatBrowserT3;
     delete client.respond;
     client.watches.delete('keys-thread');
     client.onShell({ kind: 'snapshot', snapshot: { threads: [], projects: [] } });
     client.set({ status: 'off' });
-    delete window.__t3tabPanelBridge;
+    delete window.__backseatBrowserPanelBridge;
     delete window.__decided;
     delete window.__responded;
   });
   if ((await page.locator('#btn-new').count()) > 0 && (await page.locator('#btn-new').isEnabled())) await page.locator('#btn-new').click();
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.evaluate((next) => globalThis.__t3tabRenderPanelState(next), await panelRequest(serviceWorker, { type: 'panel.state' }));
+  await page.evaluate((next) => globalThis.__backseatBrowserRenderPanelState(next), await panelRequest(serviceWorker, { type: 'panel.state' }));
 }

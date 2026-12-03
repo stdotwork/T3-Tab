@@ -1,4 +1,4 @@
-import type { AxNode, PageReadResult } from '@t3-tab/protocol';
+import type { AxNode, PageReadResult } from '@backseat-browser/protocol';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeBrowser } from './fake-browser';

@@ -3,7 +3,7 @@
 // ones, so a gain that only fits the local pages shows up here as no gain. FROZEN 2026-11-27: change a task only because a site
 // changed (and then redo every tool's runs on it), never to suit a tool.
 //
-// Each task names the origins it may touch (`origins`: T3-Tab's per-site setting is `allow` for them, as for the local
+// Each task names the origins it may touch (`origins`: Backseat Browser's per-site setting is `allow` for them, as for the local
 // site, so no prompt waits; the other tools have no such layer) and a check the harness runs when the agent has finished: the
 // page state read over the browser's debugging port (`probe`, an expression run in every page of those origins), or the
 // answer against a value that does not change. No task logs in to anything.

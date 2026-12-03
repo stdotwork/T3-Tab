@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { EXTENSION_ORIGIN, PROTOCOL_VERSION } from '@t3-tab/protocol';
+import { EXTENSION_ORIGIN, PROTOCOL_VERSION } from '@backseat-browser/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 
@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 async function temporary(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), 't3-tab-daemon-roles-'));
+  const directory = await mkdtemp(join(tmpdir(), 'backseat-browser-daemon-roles-'));
   directories.push(directory);
   return directory;
 }

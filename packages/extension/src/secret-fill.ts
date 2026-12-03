@@ -1,4 +1,4 @@
-import type { ActTarget, ToolSession } from '@t3-tab/protocol';
+import type { ActTarget, ToolSession } from '@backseat-browser/protocol';
 
 import type { PromptTab } from './permissions';
 

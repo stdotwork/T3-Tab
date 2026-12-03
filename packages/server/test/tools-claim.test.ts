@@ -1,4 +1,4 @@
-import type { BrowserMethod, TabInfo } from '@t3-tab/protocol';
+import type { BrowserMethod, TabInfo } from '@backseat-browser/protocol';
 import { describe, expect, it } from 'vitest';
 
 import type { BrowserLink } from '../src/browser-link.js';

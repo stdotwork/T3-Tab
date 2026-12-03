@@ -14,7 +14,7 @@ export interface T3Process {
 
 export type T3Fetch = (url: string | URL, init?: RequestInit) => Promise<Response>;
 
-const UNCONFIRMED = 'T3-Tab could not confirm that the running T3 Code owns its address, so it sent nothing.';
+const UNCONFIRMED = 'Backseat Browser could not confirm that the running T3 Code owns its address, so it sent nothing.';
 const CONNECT_TIMEOUT_MS = 5_000;
 const ACCEPT_TIMEOUT_MS = 2_000;
 const ACCEPT_POLL_MS = 10;
@@ -185,7 +185,7 @@ export async function processHoldsSocket(pid: number, inode: string): Promise<bo
  * the record is refused. The boot time moves when the wall clock is stepped: a forward step after T3 started, larger
  * than the time T3 took to write its record plus that rounding, refuses T3 until it restarts. A backward step makes
  * processes look as if they started earlier, so a process that reused T3's recorded pid could pass this check; it still
- * has to hold the accepted connection, and programs running as the owner are outside T3-Tab's trust model anyway.
+ * has to hold the accepted connection, and programs running as the owner are outside Backseat Browser's trust model anyway.
  */
 export async function processStartMs(pid: number): Promise<number> {
   const stat = await readFile(`/proc/${pid}/stat`, 'utf8');
@@ -228,7 +228,7 @@ async function send(socket: Socket, target: URL, init: RequestInit): Promise<Res
           resolve(new Response(stream, { status, statusText: message.statusMessage ?? '', headers: answer }));
         } catch (error) {
           request.destroy();
-          reject(error instanceof Error ? error : new TypeError('T3 Code sent an answer T3-Tab cannot read'));
+          reject(error instanceof Error ? error : new TypeError('T3 Code sent an answer Backseat Browser cannot read'));
         }
       },
     );

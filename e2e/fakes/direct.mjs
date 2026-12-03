@@ -1,5 +1,5 @@
 // Fake `claude` and `codex` for direct runs from the side panel. Each run starts the MCP server it was given
-// (`--mcp-config` for Claude Code, `-c mcp_servers.t3-tab.*` for Codex), looks at its tabs, and prints the
+// (`--mcp-config` for Claude Code, `-c mcp_servers.backseat-browser.*` for Codex), looks at its tabs, and prints the
 // JSON lines the real CLI prints. Usage: direct.mjs claude|codex <the CLI's arguments>.
 import { randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ record(name, args, input);
 
 if (name === 'claude') {
   const config = JSON.parse(valueOf(args, '--mcp-config'));
-  const server = config.mcpServers['t3-tab'];
+  const server = config.mcpServers['backseat-browser'];
   spoilClaimFile(server.args);
   // Claude Code starts a stdio server with its own environment plus the server's `env`.
   const client = await connect('claude-code', { command: server.command, args: server.args, env: { ...process.env, ...server.env } });
@@ -28,10 +28,10 @@ if (name === 'claude') {
   const settings = new Map(
     args.flatMap((value, index) => (args[index - 1] === '-c' ? [value.split(/=(.*)/s).slice(0, 2)] : [])),
   );
-  const command = JSON.parse(settings.get('mcp_servers.t3-tab.command'));
-  const serverArgs = JSON.parse(settings.get('mcp_servers.t3-tab.args'));
+  const command = JSON.parse(settings.get('mcp_servers.backseat-browser.command'));
+  const serverArgs = JSON.parse(settings.get('mcp_servers.backseat-browser.args'));
   const serverEnv = Object.fromEntries(
-    [...settings.get('mcp_servers.t3-tab.env').matchAll(/([A-Z0-9_]+) = ("(?:[^"\\]|\\.)*")/g)].map((match) => [match[1], JSON.parse(match[2])]),
+    [...settings.get('mcp_servers.backseat-browser.env').matchAll(/([A-Z0-9_]+) = ("(?:[^"\\]|\\.)*")/g)].map((match) => [match[1], JSON.parse(match[2])]),
   );
   // Codex starts a stdio server with a short list of variables plus the server's `env`.
   const base = Object.fromEntries(['HOME', 'PATH', 'USER', 'LANG', 'TMPDIR'].flatMap((key) => (process.env[key] === undefined ? [] : [[key, process.env[key]]])));

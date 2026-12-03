@@ -12,7 +12,7 @@ export async function checkInstallCommand({ cliPath, tempHome, childEnv }) {
   const emptyPath = join(tempHome, 'empty-path');
   const claudeConfigPath = join(tempHome, '.claude.json');
   const codexConfigPath = join(tempHome, '.codex', 'config.toml');
-  const nativeManifestPath = join(tempHome, '.config', 'chromium', 'NativeMessagingHosts', 'com.t3tab.native.json');
+  const nativeManifestPath = join(tempHome, '.config', 'chromium', 'NativeMessagingHosts', 'com.backseatbrowser.native.json');
   const hiddenCliEnv = cleanEnv({ ...childEnv, PATH: emptyPath });
   await mkdir(emptyPath, { recursive: true });
   await mkdir(dirname(codexConfigPath), { recursive: true });
@@ -44,8 +44,8 @@ show_tooltips = true
     [cliPath, 'install', '--print'],
     { env: hiddenCliEnv, maxBuffer: 4 * 1024 * 1024 },
   );
-  assert(printed.stdout.includes('Claude Code: would register t3-tab'), `Install --print did not describe Claude Code:\n${printed.stdout}`);
-  assert(printed.stdout.includes('Codex: would register t3-tab'), `Install --print did not describe Codex:\n${printed.stdout}`);
+  assert(printed.stdout.includes('Claude Code: would register backseat-browser'), `Install --print did not describe Claude Code:\n${printed.stdout}`);
+  assert(printed.stdout.includes('Codex: would register backseat-browser'), `Install --print did not describe Codex:\n${printed.stdout}`);
   assert((await readFile(claudeConfigPath, 'utf8')) === claudeOriginal, 'Install --print changed the Claude Code config');
   assert((await readFile(codexConfigPath, 'utf8')) === codexOriginal, 'Install --print changed the Codex config');
   assert(!(await fileExists(nativeManifestPath)), 'Install --print installed a native host manifest');
@@ -61,8 +61,8 @@ show_tooltips = true
   const claudeInstalled = JSON.parse(claudeInstalledText);
   assert(claudeInstalled.existing?.keep === true, 'Install dropped an existing Claude Code key');
   assert(claudeInstalled.mcpServers?.other?.command === 'other-mcp', 'Install dropped another Claude Code MCP server');
-  const claudeServer = claudeInstalled.mcpServers?.['t3-tab'];
-  assert(claudeServer?.type === 'stdio', `Claude Code did not get a stdio t3-tab server: ${claudeInstalledText}`);
+  const claudeServer = claudeInstalled.mcpServers?.['backseat-browser'];
+  assert(claudeServer?.type === 'stdio', `Claude Code did not get a stdio backseat-browser server: ${claudeInstalledText}`);
   assert(claudeServer.command === process.execPath, `Claude Code server does not use the absolute node path: ${claudeInstalledText}`);
   assert(
     JSON.stringify(claudeServer.args) === JSON.stringify([cliPath, 'mcp']),
@@ -71,7 +71,7 @@ show_tooltips = true
 
   const codexInstalledText = await readFile(codexConfigPath, 'utf8');
   assert(codexInstalledText.startsWith(codexOriginal), 'Codex install changed or dropped existing content');
-  assert(countMatches(codexInstalledText, /^\[mcp_servers\.t3-tab\]$/gm) === 1, `Codex install did not add exactly one server:\n${codexInstalledText}`);
+  assert(countMatches(codexInstalledText, /^\[mcp_servers\.backseat-browser\]$/gm) === 1, `Codex install did not add exactly one server:\n${codexInstalledText}`);
   assert(codexInstalledText.includes(`command = ${JSON.stringify(process.execPath)}`), 'Codex server does not use the absolute node path');
   assert(codexInstalledText.includes(`args = [${JSON.stringify(cliPath)}, "mcp"]`), 'Codex server does not use the absolute CLI path');
   assert(countMatches(codexInstalledText, /^tool_timeout_sec = 330$/gm) === 1, `Codex server has no 330-second tool timeout:\n${codexInstalledText}`);
@@ -86,7 +86,7 @@ show_tooltips = true
   assert(second.stdout.includes('with file edit'), `Second install did not use the file-edit path:\n${second.stdout}`);
   assert((await readFile(claudeConfigPath, 'utf8')) === claudeInstalledText, 'Second install changed the Claude Code config');
   assert((await readFile(codexConfigPath, 'utf8')) === codexInstalledText, 'Second install changed the Codex config');
-  assert(countMatches(await readFile(codexConfigPath, 'utf8'), /^\[mcp_servers\.t3-tab\]$/gm) === 1, 'Second install left more than one Codex server');
+  assert(countMatches(await readFile(codexConfigPath, 'utf8'), /^\[mcp_servers\.backseat-browser\]$/gm) === 1, 'Second install left more than one Codex server');
   console.log('Install idempotency: second run left one entry in each config');
 
   const uninstall = await execFileAsync(
@@ -94,11 +94,11 @@ show_tooltips = true
     [cliPath, 'uninstall'],
     { env: hiddenCliEnv, maxBuffer: 4 * 1024 * 1024 },
   );
-  assert(uninstall.stdout.includes('removed t3-tab'), `Uninstall did not report removal:\n${uninstall.stdout}`);
+  assert(uninstall.stdout.includes('removed backseat-browser'), `Uninstall did not report removal:\n${uninstall.stdout}`);
   const claudeRemaining = JSON.parse(await readFile(claudeConfigPath, 'utf8'));
   assert(claudeRemaining.existing?.keep === true, 'Uninstall dropped an existing Claude Code key');
   assert(claudeRemaining.mcpServers?.other?.command === 'other-mcp', 'Uninstall dropped another Claude Code MCP server');
-  assert(!Object.hasOwn(claudeRemaining.mcpServers ?? {}, 't3-tab'), 'Uninstall left the Claude Code server');
+  assert(!Object.hasOwn(claudeRemaining.mcpServers ?? {}, 'backseat-browser'), 'Uninstall left the Claude Code server');
   assert((await readFile(codexConfigPath, 'utf8')) === codexOriginal, 'Uninstall did not restore the rest of the Codex config');
   assert(!(await fileExists(nativeManifestPath)), 'Uninstall left the native host manifest');
   console.log('Install uninstall: both servers and the native host removed; other config preserved');
@@ -122,8 +122,8 @@ show_tooltips = true
     execFileAsync(claudeCli, ['mcp', 'list'], { env: cliEnv, timeout: 30_000, maxBuffer: 4 * 1024 * 1024 }),
     execFileAsync(codexCli, ['mcp', 'list'], { env: cliEnv, timeout: 30_000, maxBuffer: 4 * 1024 * 1024 }),
   ]);
-  assert(claudeList.stdout.includes('t3-tab'), `claude mcp list does not show t3-tab:\n${claudeList.stdout}`);
-  assert(codexList.stdout.includes('t3-tab'), `codex mcp list does not show t3-tab:\n${codexList.stdout}`);
+  assert(claudeList.stdout.includes('backseat-browser'), `claude mcp list does not show backseat-browser:\n${claudeList.stdout}`);
+  assert(codexList.stdout.includes('backseat-browser'), `codex mcp list does not show backseat-browser:\n${codexList.stdout}`);
   const codexViaCli = await readFile(codexConfigPath, 'utf8');
   assert(countMatches(codexViaCli, /^tool_timeout_sec = 330$/gm) === 1, `codex mcp add left no single 330-second tool timeout:\n${codexViaCli}`);
   await execFileAsync(
@@ -131,7 +131,7 @@ show_tooltips = true
     [cliPath, 'uninstall'],
     { env: cliEnv, timeout: 30_000, maxBuffer: 4 * 1024 * 1024 },
   );
-  console.log('Install CLI path: claude mcp add/codex mcp add registered t3-tab; both mcp list commands showed it');
+  console.log('Install CLI path: claude mcp add/codex mcp add registered backseat-browser; both mcp list commands showed it');
 }
 
 async function fileExists(path) {

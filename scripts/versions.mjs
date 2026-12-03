@@ -34,8 +34,8 @@ export const places = [
   {
     file: 'packages/server/src/mcp.ts',
     expected: (version) => version,
-    read: (text) => /new McpServer\(\{ name: 't3-tab', version: '([^']*)' \}\)/.exec(text)?.[1],
-    write: (text, value) => text.replace(/(new McpServer\(\{ name: 't3-tab', version: ')[^']*(' \}\))/, `$1${value}$2`),
+    read: (text) => /new McpServer\(\{ name: 'backseat-browser', version: '([^']*)' \}\)/.exec(text)?.[1],
+    write: (text, value) => text.replace(/(new McpServer\(\{ name: 'backseat-browser', version: ')[^']*(' \}\))/, `$1${value}$2`),
   },
 ];
 

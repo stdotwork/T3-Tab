@@ -29,7 +29,7 @@ export interface Capture {
 /** Why the browser refused the microphone, in words. */
 export function micError(error: unknown): string {
   const name = error instanceof DOMException ? error.name : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') return "The browser did not let T3-Tab use the microphone. Allow it for this extension in the browser's settings, then try again.";
+  if (name === 'NotAllowedError' || name === 'SecurityError') return "The browser did not let Backseat Browser use the microphone. Allow it for this extension in the browser's settings, then try again.";
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone was found.';
   if (name === 'NotReadableError') return 'The microphone is in use by something else, or the system did not let the browser use it.';
   return 'The microphone could not be started.';
@@ -46,7 +46,7 @@ export async function startCapture(onChunk: (samples: Float32Array) => void, onL
     context = new AudioContext({ sampleRate: VOICE_SAMPLE_RATE });
     await context.audioWorklet.addModule(chrome.runtime.getURL('/pcm-capture.js'));
     const source = context.createMediaStreamSource(stream);
-    const node = new AudioWorkletNode(context, 't3-tab-pcm-capture', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' });
+    const node = new AudioWorkletNode(context, 'backseat-browser-pcm-capture', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' });
     let stopped: (() => void) | undefined;
     node.port.onmessage = ({ data }: MessageEvent<unknown>) => {
       if (data instanceof Float32Array) onChunk(data);

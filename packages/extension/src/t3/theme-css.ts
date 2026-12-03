@@ -1,5 +1,5 @@
 // Copied from T3 Code (https://github.com/pingdotgg/t3code), apps/web/src/themeCss.ts, revision fb23f12f1f.
-// MIT License, Copyright (c) 2026 T3 Tools Inc. Changed for T3-Tab: see THIRD_PARTY_NOTICES.md.
+// MIT License, Copyright (c) 2026 T3 Tools Inc. Changed for Backseat Browser: see THIRD_PARTY_NOTICES.md.
 import { themeCssValueFetches } from "./theme-css-rules";
 
 // Theme CSS comes from imported files and from agents, so it must not fetch: a

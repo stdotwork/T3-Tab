@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ElicitRequestSchema, LATEST_PROTOCOL_VERSION, type ElicitRequest, type ElicitResult } from '@modelcontextprotocol/sdk/types.js';
-import { PROTOCOL_VERSION, type ElicitedDecision, type PromptNotice } from '@t3-tab/protocol';
+import { PROTOCOL_VERSION, type ElicitedDecision, type PromptNotice } from '@backseat-browser/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ThreadPrompts } from '../src/prompt-elicitation.js';
@@ -26,7 +26,7 @@ async function connected(respond: Respond | undefined): Promise<{
   asked: ElicitRequest['params'][];
   server: McpServer;
 }> {
-  const server = new McpServer({ name: 't3-tab', version: '0' });
+  const server = new McpServer({ name: 'backseat-browser', version: '0' });
   const client = new Client({ name: 'agent', version: '0' }, { capabilities: respond === undefined ? {} : { elicitation: {} } });
   clients.push(client);
   const asked: ElicitRequest['params'][] = [];
@@ -50,7 +50,7 @@ describe('a permission prompt put to the agent\'s thread', () => {
     const { prompts, answers, asked } = await connected(() => ({ action: 'accept', content: {} }));
     prompts.handle(opened(prompt()));
     await settle();
-    expect(asked).toEqual([{ mode: 'form', message: 'Allow T3-Tab to read https://example.com in tab “Example”? Allow covers this one request only.', requestedSchema: { type: 'object', properties: {} } }]);
+    expect(asked).toEqual([{ mode: 'form', message: 'Allow Backseat Browser to read https://example.com in tab “Example”? Allow covers this one request only.', requestedSchema: { type: 'object', properties: {} } }]);
     expect(answers).toEqual([['p1', 'allow-once']]);
   });
 
@@ -122,7 +122,7 @@ describe('a client that declares a bare elicitation capability', () => {
   // The specification defines `elicitation: {}` as form support. This client speaks the protocol directly, as a client
   // that is not built on the SDK would, and the SDK's server reads its bare capability as form support.
   it('is asked, and its accept answers allow-once', async () => {
-    const server = new McpServer({ name: 't3-tab', version: '0' });
+    const server = new McpServer({ name: 'backseat-browser', version: '0' });
     const [near, far] = InMemoryTransport.createLinkedPair();
     const seen: Array<Record<string, unknown>> = [];
     far.onmessage = (message) => {
@@ -155,7 +155,7 @@ describe('a client that declares a bare elicitation capability', () => {
 
 describe('what the thread is asked', () => {
   it('says plainly what the agent wants and names the tab by title, like the side panel', () => {
-    expect(elicitationMessage(prompt('x', { tool: 'act' }))).toBe('Allow T3-Tab to act on https://example.com in tab “Example”? Allow covers this one request only.');
+    expect(elicitationMessage(prompt('x', { tool: 'act' }))).toBe('Allow Backseat Browser to act on https://example.com in tab “Example”? Allow covers this one request only.');
     // An act names its steps as the server described them; a typed value or a character key never reaches the summary.
     const steps = [
       { action: 'fill', target: { role: 'textbox', name: 'Email' } },
@@ -163,13 +163,13 @@ describe('what the thread is asked', () => {
       { action: 'click', target: { role: 'button', name: 'Sign in' } },
     ];
     expect(elicitationMessage(prompt('x', { tool: 'act', steps: steps as NonNullable<PromptNotice['steps']> }))).toBe(
-      'Allow T3-Tab to fill “Email”, press a key, click “Sign in” on https://example.com in tab “Example”? Allow covers this one request only.',
+      'Allow Backseat Browser to fill “Email”, press a key, click “Sign in” on https://example.com in tab “Example”? Allow covers this one request only.',
     );
     expect(elicitationMessage(prompt('x', { tool: 'run_js' }))).toContain('run JavaScript on https://example.com');
     expect(elicitationMessage(prompt('x', { tool: 'open' }))).toContain('open https://example.com');
     // A page being opened has no tab yet: the question names the address.
     const { tab: _none, ...noTab } = prompt('x', { tool: 'open' });
-    expect(elicitationMessage({ ...noTab, url: 'https://example.com/a?b=1' })).toBe('Allow T3-Tab to open https://example.com/a?b=1? Allow covers this one request only.');
+    expect(elicitationMessage({ ...noTab, url: 'https://example.com/a?b=1' })).toBe('Allow Backseat Browser to open https://example.com/a?b=1? Allow covers this one request only.');
   });
 
   it('shows a page\'s own title as one short plain line', () => {

@@ -1,4 +1,4 @@
-import { EXTENSION_OUTDATED, HELPER_OUTDATED, PROTOCOL_MISMATCH, PROTOCOL_VERSION } from '@t3-tab/protocol';
+import { EXTENSION_OUTDATED, HELPER_OUTDATED, PROTOCOL_MISMATCH, PROTOCOL_VERSION } from '@backseat-browser/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {

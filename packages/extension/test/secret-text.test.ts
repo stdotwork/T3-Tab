@@ -217,7 +217,7 @@ describe('what is remembered about a tab', () => {
       try {
         tree(70, 71);
         await Promise.resolve();
-        expect(written.at(-1)).toEqual({ 't3tab.openerTrees': expect.objectContaining({ 70: 70, 71: 70 }) });
+        expect(written.at(-1)).toEqual({ 'backseatbrowser.openerTrees': expect.objectContaining({ 70: 70, 71: 70 }) });
       } finally {
         host.chrome = before;
       }
