@@ -15,6 +15,7 @@ import {
   sendCommand,
   setRecoveryOrigin,
 } from './cdp';
+import { armClickGuard } from './click-guard';
 import { formatChecks, formatError, SET_VALUE_IN, setFocusedValueExpression, type SetValueResult } from './field-values';
 import { noteOwnerFilled, readPage, rememberPageSecrets } from './page';
 import { originOf } from './permissions';
@@ -357,7 +358,7 @@ async function runElementStep(tabId: number, step: ActStep, backendId: number, r
   switch (actionOf(step)) {
     case 'click': {
       const point = await elementPoint(tabId, backendId, ref);
-      await clickAt(tabId, point);
+      await clickLanding(tabId, backendId, ref, point);
       return;
     }
     case 'hover': {
@@ -469,6 +470,57 @@ async function clickAt(tabId: number, point: PixelPoint): Promise<void> {
     throw error;
   }
   await moved;
+}
+
+/** How long a click keeps trying to land while the browser delivers it elsewhere. */
+const CLICK_LAND_MS = 2_000;
+const CLICK_RETRY_MS = 50;
+
+/**
+ * Clicks the element and checks, from inside the page, that the click arrived where it was sent (`click-guard.ts`).
+ * While another debugger client takes a screenshot of the tab with device emulation on (a recorder or a test tool with
+ * a device scale factor of 2, say), Chromium draws the page at that scale until the capture ends and the page gets
+ * injected input at the point divided by it: the click lands on whatever is there instead. The guard holds such a click
+ * back, and the next try is sent at the point times the scale the miss showed, which lands while the capture lasts. A
+ * try sent that way after the capture ended is held back in turn, and the one after it goes to the point again. The step
+ * fails, in one line, when no try landed within `CLICK_LAND_MS`.
+ */
+async function clickLanding(tabId: number, backendId: number, ref: string, point: PixelPoint): Promise<void> {
+  const deadline = Date.now() + CLICK_LAND_MS;
+  let send = point;
+  for (;;) {
+    const guard = await armClickGuard(tabId, backendId, point.x, point.y);
+    try {
+      await clickAt(tabId, send);
+    } catch (error) {
+      // A dialog holds the page, or the document went: the guard ends with its click, its world or its lifetime.
+      void guard?.disarm();
+      throw error;
+    }
+    const missed = await guard?.disarm();
+    if (missed === undefined) return;
+    if (Date.now() >= deadline) {
+      const at = (where: PixelPoint): string => `(${Math.round(where.x)}, ${Math.round(where.y)})`;
+      throw new Error(
+        `The click on ${ref} did not land: for ${CLICK_LAND_MS / 1_000} seconds the browser delivered it at ${at(missed)} instead of ${at(point)}, so it was held back and nothing was clicked. Another debugger client taking screenshots of this tab with device emulation (a recorder or test tool) does this; stop it and try again.`,
+      );
+    }
+    send = scaledFor(point, send, missed) ?? point;
+    await sleep(CLICK_RETRY_MS);
+  }
+}
+
+/**
+ * Where to send the next try when the page got the last one, sent at `sent`, at `arrived`: at `point` times the scale
+ * the browser divided it by. Undefined when the miss is not one uniform scale of what was sent.
+ */
+function scaledFor(point: PixelPoint, sent: PixelPoint, arrived: PixelPoint): PixelPoint | undefined {
+  if (!(sent.x >= 1 && sent.y >= 1 && arrived.x >= 1 && arrived.y >= 1)) return undefined;
+  const scaleX = sent.x / arrived.x;
+  const scaleY = sent.y / arrived.y;
+  if (Math.abs(scaleX / scaleY - 1) > 0.05) return undefined;
+  const scale = (scaleX + scaleY) / 2;
+  return { x: point.x * scale, y: point.y * scale };
 }
 
 async function focusElement(tabId: number, backendId: number, ref: string): Promise<void> {

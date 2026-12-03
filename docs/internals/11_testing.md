@@ -43,7 +43,9 @@ secret passed on through a label and a button, one echoed in the page's text, sp
 upper-cased or taken from a hidden field no name was built from, a password a GET form puts in the address, also of a
 new tab it opens, of a tab a link opened earlier that the form names as its target, and of a new tab a `select`'s
 change sends the form into (the reply header, a read and `tabs list` leave it out), and a page of 3,000 masked fields
-with 200 buttons named from them read in bounded time.
+with 200 buttons named from them read in bounded time. It also clicks a button three times while another debugger
+client takes screenshots of the tab back to back with a device scale factor of 2: each click must land on the button
+and not on the button at half its point.
 
 It also fills a password from the panel's card for a `fill` with `secret` (answered over the worker as the panel
 does), a GET form then sending it in the address, a short value into a plain text field, and a declined card, and

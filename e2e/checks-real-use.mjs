@@ -153,6 +153,14 @@ const pages = (otherSite) => ({
   '/frame-alert': page('Frame alert', "<script>setTimeout(() => alert('FOREIGN-SECRET'), 50)</script>"),
   '/scroll': page('Scroll', '<div style="height:5000px">tall</div><p>end</p><script>addEventListener("wheel",()=>{window.wheels=(window.wheels||0)+1})</script>'),
   '/count': page('Count', '<button onclick="n.textContent=+n.textContent+1">Add</button><p id="n">0</p>'),
+  // The button sits where a click sent to it lands while another client's screenshot with a device scale factor of 2
+  // halves injected input (bug: the click pressed the button at half the point and was reported as done).
+  '/screenshotted': page(
+    'Screenshotted',
+    `<button style="position:absolute;left:150px;top:120px;width:220px;height:120px" onclick="d.textContent=+d.textContent+1">Delete everything</button>
+     <button style="position:absolute;left:400px;top:300px;width:100px;height:40px" onclick="n.textContent=+n.textContent+1">Add one</button>
+     <p>Added <span id="n">0</span>, deleted <span id="d">0</span></p>`,
+  ),
   '/hover': page('Hover', `<img alt="User one" width="100" height="100" src="${GIF}" onmouseover="t.textContent='hovered'"><img width="100" height="100" src="${GIF}"><p id="t">idle</p>`),
   '/frames': page(
     'Frames',
@@ -326,6 +334,26 @@ export async function checkRealUse() {
       const clicked = await act(counter, { action: 'click', ref: refFor(first.text, 'button "Add"') });
       assert(!clicked.error && clicked.ms < 2_000, `click: ${clicked.ms}ms`);
       assert((await js(counter, 'n.textContent')) === '"1"', 'one click, one count');
+    });
+
+    await check('a click lands while another debugger client takes screenshots of the tab with device emulation', async () => {
+      const tab = await open('/screenshotted');
+      // In front, as in the recording that found it: a hidden tab's screenshots stall instead of running back to back.
+      assert(!(await call('tabs', { action: 'switch', tab })).error, 'switch');
+      const ref = refFor((await read(tab)).text, 'button "Add one"');
+      const shooter = await screenshotLoop(browser.port, `${siteUrl}/screenshotted`);
+      try {
+        for (let click = 1; click <= 3; click += 1) {
+          const clicked = await act(tab, { action: 'click', ref });
+          assert(!clicked.error, `click ${click}: ${clicked.text}`);
+        }
+        const counts = await js(tab, '[n.textContent, d.textContent].join()');
+        assert(counts === '"3,0"', `added, deleted: ${counts} (${shooter.shots()} screenshots taken meanwhile)`);
+        assert(shooter.shots() >= 3, `only ${shooter.shots()} screenshots were taken during the clicks`);
+      } finally {
+        await shooter.stop();
+      }
+      await call('tabs', { action: 'close', tab });
     });
 
     await check('run_js takes statements that start with an assignment', async () => {
@@ -753,6 +781,64 @@ export async function checkRealUse() {
   }
   if (failures.length > 0) throw new Error(`Real-use checks failed:\n${failures.join('\n')}`);
   console.log('Real-use checks: all passed');
+}
+
+/**
+ * Another debugger client on the page at `url`, as a recorder or test tool is: it emulates a device scale factor of 2
+ * and takes screenshots back to back until stopped. Resolves once it has taken two.
+ */
+async function screenshotLoop(port, url) {
+  const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((response) => response.json());
+  const target = targets.find((each) => each.type === 'page' && each.url === url);
+  assert(target !== undefined, `no page target at ${url}`);
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = () => reject(new Error('Could not connect to the page target'));
+  });
+  let id = 0;
+  const waiting = new Map();
+  socket.onmessage = (message) => {
+    const reply = JSON.parse(message.data);
+    const done = waiting.get(reply.id);
+    waiting.delete(reply.id);
+    if (reply.error) done?.reject(new Error(reply.error.message));
+    else done?.resolve(reply.result);
+  };
+  socket.onclose = () => {
+    for (const done of waiting.values()) done.reject(new Error('closed'));
+    waiting.clear();
+  };
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      id += 1;
+      waiting.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
+  let shots = 0;
+  let running = true;
+  const loop = (async () => {
+    while (running) {
+      try {
+        await send('Page.captureScreenshot', { format: 'jpeg', quality: 90, optimizeForSpeed: true });
+        shots += 1;
+      } catch {
+        if (running) await sleep(30);
+      }
+    }
+  })();
+  for (let wait = 0; shots < 2 && wait < 100; wait += 1) await sleep(50);
+  assert(shots >= 2, 'the other client took no screenshots');
+  const startedAt = shots;
+  return {
+    shots: () => shots - startedAt,
+    async stop() {
+      running = false;
+      socket.close();
+      await loop;
+    },
+  };
 }
 
 if (process.argv[1]?.endsWith('checks-real-use.mjs')) await checkRealUse();

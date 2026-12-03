@@ -168,6 +168,42 @@ describe('a click', () => {
     expect(log).toEqual(['focus on', 'sent mouseMoved', 'sent mousePressed']);
   });
 
+  it('that the page got at a scaled point is held back and sent again at the point times that scale', async () => {
+    // The page reports the first press at half the point (10, 5), as while another client's screenshot with a device
+    // scale factor of 2 runs, and the second where it was meant to land.
+    const arrivals: unknown[] = [{ x: 5, y: 2.5 }, null];
+    browser.evaluateHook = (params) => (String(params.expression).includes('ClickGuard') ? arrivals.shift() : undefined);
+    const result = await clickOnce();
+    expect(result.failure).toBeUndefined();
+    const presses = browser.commands
+      .filter((command) => command.method === 'Input.dispatchMouseEvent' && command.params?.type === 'mousePressed')
+      .map((command) => [command.params?.x, command.params?.y]);
+    expect(presses).toEqual([
+      [10, 5],
+      [20, 10],
+    ]);
+  });
+
+  it('fails in one line, saying where the browser delivered it, when no try lands', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // Not a scale of the point: every try goes to the point again, until the time is up (2.1 s after three tries).
+      browser.evaluateHook = (params) => {
+        if (!String(params.expression).includes('ClickGuard')) return undefined;
+        vi.setSystemTime(Date.now() + 700);
+        return { x: 200, y: 3 };
+      };
+      const result = await clickOnce();
+      expect(result.failure).toMatchObject({ step: 1, action: 'click' });
+      expect(result.failure?.error).toMatch(/^The click on e1 did not land: for 2 seconds the browser delivered it at \(200, 3\) instead of \(10, 5\), so it was held back and nothing was clicked\./);
+      expect(result.failure?.error).not.toContain('\n');
+      const presses = browser.commands.filter((command) => command.method === 'Input.dispatchMouseEvent' && command.params?.type === 'mousePressed');
+      expect(presses.map((command) => command.params?.x)).toEqual([10, 10, 10]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops the batch when a page from another origin came and went while its input ran', async () => {
     hiddenTabInput({
       onPress: () => {

@@ -149,6 +149,35 @@ limit. The messages do not tell the agent to `tabs switch`, which moves the owne
 The settle probe runs in an isolated world (`privateWorld` in `cdp.ts`), so its observer and counter are not on the
 page.
 
+## Clicks while another debugger client takes screenshots
+
+Each `click` step checks, from inside the page, that the click arrived where it was sent (`click-guard.ts`, called
+from `clickLanding` in `actions.ts`). Before the press, a guard in Backseat Browser's own world of the top document
+listens on the window, in the capture phase, for `pointerdown`, `mousedown`, `pointerup`, `mouseup` and `click`. An
+event that arrives more than 2 pixels from the point it was sent to and not on the element is held back with
+`preventDefault` and `stopImmediatePropagation`, and so is every later event of the same click. The guard stops after
+the `click` event, or 5 seconds after it started when no `click` comes.
+
+The reason is a Chromium behaviour. When another debugger client has set a device metrics override and calls
+`Page.captureScreenshot`, Chromium sets the emulation's `scale` to the override's device scale factor divided by the
+screen's, until that capture ends (`PageHandler::CaptureScreenshot` in `content/browser/devtools/protocol/page_handler.cc`).
+While the scale is set, the page gets every injected mouse event at the sent point divided by that scale. With a
+device scale factor of 2, a click sent to (450, 320) reaches the page at (225, 160) and presses whatever is there. A
+recorder that took screenshots back to back made every click miss its button, and `act` reported the clicks as done.
+
+A click held back is sent again 50 ms later. When the miss is one scale on both axes, the next click is sent to the
+point times that scale, so it lands while the capture lasts. A click sent that way after the capture ended is held
+back in turn, and the next one goes to the point itself. After 2 seconds without a click that lands, the step fails
+in one line that gives both points. No click is sent twice: a new one goes out only after the one before it was held
+back.
+
+Not covered:
+
+- An element inside a frame is checked only in the top document. A click that lands in the wrong place inside the
+  same frame is neither seen nor held back.
+- A page listener on `window` in the capture phase that the page added earlier still gets a held-back event.
+- A `hover` step and a wheel `scroll` go through the same Chromium path and are not checked.
+
 ## Other extensions' frames
 
 Chromium drops `chrome.debugger` from a tab, and refuses to attach, while any frame in it belongs to another
