@@ -82,7 +82,11 @@ cannot tell them from names a program running as the owner made up, which is out
 [trust model](./06_secrets-and-redaction.md#trust-model). The daemon passes the steps on with the prompt, checked the
 same way (`parsePromptNotice`), so the question in the agent's thread names the action too.
 
-A prompt can time out or be declined, and one session may have at most three waiting prompts. The side panel keeps
+A prompt can time out (60 seconds by default, `permissionTimeoutMs` in `chrome.storage.local`, `runtime.ts`) or be
+declined, and one session may have at most three waiting prompts. The daemon gives up on a browser request after 30
+seconds, 300 for `page.act` (`REQUEST_TIMEOUT_MS` in `browser-link.ts`), so a read, open, `goto`, screenshot or
+`run_js` prompt left for more than 30 seconds fails the tool call while its card stays up; an answer after that still
+runs the request in the browser, and nobody gets its result. The side panel keeps
 prompt rows stable and disables a prompt's buttons for 500 ms when it appears, again whenever a row is removed or
 inserted above another, whenever it becomes the card Enter and Escape answer, and when the panel is shown again after
 it was hidden. A thread's T3 approval is in the same lock list as the browser prompts (after them), so a prompt

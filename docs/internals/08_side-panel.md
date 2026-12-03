@@ -56,9 +56,8 @@ and the toolbar button calls
 `chrome.sidePanel.setOptions({ tabId, path: 'sidepanel.html?tabId=<id>', enabled: true })` and `open` for that tab, so
 other tabs show no panel until the owner opens one there. The tab chip is always that tab. Each tab's panel keeps its
 draft, its project and the screen it was on in session storage, removed when the tab closes. Opened on a tab a thread
-holds, the panel shows that thread. Opened on any other tab it shows a new thread, with the threads working elsewhere
-listed above the composer, each saying whether it is working or needs the owner; a permission card for another tab
-says so and has a Go to tab button.
+holds, the panel shows that thread. Opened on any other tab it shows a new thread; threads working elsewhere are on
+the Threads screen, not listed there. A permission card for another tab says so and has a Go to tab button.
 
 ## The new-thread heading
 
@@ -86,8 +85,10 @@ What the mark does to an agent's calls is in
 
 The Threads screen is T3's sidebar: the search row, then the threads, each row ending in its provider's logo. Under
 it, where T3's sidebar keeps its own status, "Using the browser" lists every connected agent session in one slim row,
-named by its T3 thread when it has one and otherwise by its agent, with how many tabs it holds and a toggle that
-shares the current tab with it. The toggle is left out on a page that cannot be shared. A green dot on the Threads
+named by its T3 thread when it has one and otherwise by its agent, with how many tabs are shared with it
+(`sharedTabIds`, not the tabs it opened) and a toggle that shares the current tab with it. The toggle is left out on a
+page that is not `http:` or `https:` (`Sessions.tsx` tests only the scheme, so a Chrome Web Store tab still gets it,
+although every tool refuses that tab). A green dot on the Threads
 button says at least one session is connected.
 
 ## A thread
