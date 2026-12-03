@@ -28,12 +28,16 @@ interface Pending extends SecretRequest {
   timer: ReturnType<typeof setTimeout>;
 }
 
+/** Why a step fails whose request was withdrawn; the daemon has stopped waiting, so nobody reads it. */
+const WITHDRAWN = 'The agent stopped waiting for this batch, so the request for the value was withdrawn.';
+
 /** Most characters of a value the owner may enter; more is not a secret a field takes. */
 export const MAX_SECRET_LENGTH = 5_000;
 
 /**
  * The waiting requests for a value only the owner may enter. Each waits like a permission prompt: until the owner fills or
- * declines it in the side panel, the request times out, or the session ends. A declined or lapsed request fails the step.
+ * declines it in the side panel, the request times out, the session ends, or the daemon stops waiting for the batch. A
+ * declined, lapsed or withdrawn request fails the step.
  */
 export class SecretRequests {
   private readonly pending = new Map<string, Pending>();
@@ -47,16 +51,38 @@ export class SecretRequests {
     this.makeId = options.makeId ?? (() => crypto.randomUUID());
   }
 
-  /** Waits for the owner's value. Throws when the owner declines, the request times out or the session ends. */
-  async ask(request: Omit<SecretRequest, 'id'>): Promise<string> {
+  /**
+   * Waits for the owner's value. Throws when the owner declines, the request times out or the session ends, and when
+   * `signal` aborts (the daemon stopped waiting for the batch), which withdraws the request first.
+   */
+  async ask(request: Omit<SecretRequest, 'id'>, signal?: AbortSignal): Promise<string> {
     const id = this.makeId();
     const timeoutMs = typeof this.timeoutMs === 'function' ? await this.timeoutMs() : this.timeoutMs;
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('The permission timeout is invalid');
+    if (signal?.aborted === true) throw new Error(WITHDRAWN);
     return await new Promise<string>((resolve, reject) => {
+      const withdraw = (): void => {
+        if (this.remove(id) !== undefined) reject(new Error(WITHDRAWN));
+      };
+      const done = (): void => signal?.removeEventListener('abort', withdraw);
       const timer = setTimeout(() => {
+        done();
         if (this.remove(id) !== undefined) reject(new Error(`The owner did not enter the value on ${request.origin} in time.`));
       }, timeoutMs);
-      this.pending.set(id, { id, ...request, resolve, reject, timer });
+      this.pending.set(id, {
+        id,
+        ...request,
+        resolve: (value) => {
+          done();
+          resolve(value);
+        },
+        reject: (error) => {
+          done();
+          reject(error);
+        },
+        timer,
+      });
+      signal?.addEventListener('abort', withdraw, { once: true });
       this.emit();
     });
   }

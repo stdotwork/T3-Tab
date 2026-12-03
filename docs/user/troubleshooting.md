@@ -50,12 +50,10 @@ because the browser reports both the same way.
 
 ## A call waits, then fails
 
-A prompt was declined, or waited too long. An agent's call stops waiting after 30 seconds for a read, a screenshot,
-opening or moving a tab, or a script, and after 60 seconds for clicking and typing, when the card itself times out.
-A card for one of the first kinds stays up for 60 seconds, but an answer after the first 30 no longer reaches the
-agent: an **Allow once** then still opens the tab or runs the read, and the agent does not see the result. Answer
-sooner, or let the agent call again. The extension's toolbar badge shows how many prompts are waiting; a card for
-another tab has a **Go to tab** button.
+A prompt was declined, or waited too long: a card you leave for 60 seconds is declined, and the agent's call fails
+with it. The agent waits for the card as long as it is up. When the agent stops waiting first (its app cancelled the
+call), the card goes away and nothing runs. Let the agent call again. The extension's toolbar badge shows how many
+prompts are waiting; a card for another tab has a **Go to tab** button.
 
 ## Which version do I have?
 

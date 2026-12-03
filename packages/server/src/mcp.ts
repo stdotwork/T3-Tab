@@ -94,13 +94,16 @@ export function createMcpServer(
 export function browserToolHandler(
   control: Pick<DaemonSession, 'callTool' | 'takeReconnected'>,
   takeNotice: () => ToolContent[],
-): (method: ToolMethod) => (params: Record<string, unknown>) => Promise<{ content: ToolContent[]; isError?: true }> {
-  return (method) => async (params) => {
+): (
+  method: ToolMethod,
+) => (params: Record<string, unknown>, extra?: { signal?: AbortSignal }) => Promise<{ content: ToolContent[]; isError?: true }> {
+  return (method) => async (params, extra) => {
     const before = takeNotice();
     const restarted = (): ToolContent[] =>
       control.takeReconnected() ? [{ type: 'text', text: SESSION_RESTARTED_NOTICE }] : [];
     try {
-      const content = await control.callTool(method, params);
+      // The client's cancel reaches the browser, which withdraws a prompt still waiting for this call.
+      const content = await control.callTool(method, params, extra?.signal);
       return { content: [...restarted(), ...before, ...content] };
     } catch (error) {
       const failed = failure(error);

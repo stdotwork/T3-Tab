@@ -191,6 +191,50 @@ describe('a permission prompt in the thread of the session that asked', () => {
   });
 });
 
+describe('a tool call the MCP server stops waiting for', () => {
+  it('tells the browser to drop the request the call was waiting on', async () => {
+    const handle = await start();
+    // An extension that registers sessions and leaves every other request waiting, as one with a prompt up does.
+    const browser = await open(handle, true);
+    const fromDaemon = listen(browser);
+    browser.on('message', (data) => {
+      const message = JSON.parse(data.toString()) as Record<string, unknown>;
+      if (message.type === 'browser.request' && message.method === 'session.register') {
+        browser.send(JSON.stringify({ type: 'browser.response', protocolVersion: PROTOCOL_VERSION, requestId: message.requestId, ok: true, result: { registered: true } }));
+      }
+    });
+    const caller = await agent(handle, 'Codex CLI');
+    caller.socket.send(JSON.stringify({ type: 'control.request', protocolVersion: PROTOCOL_VERSION, requestId: 'call-1', method: 'read', session: caller.session, params: {} }));
+    await until(() => fromDaemon.some((message) => message.method === 'page.read'), 'the read request');
+    const read = fromDaemon.find((message) => message.method === 'page.read');
+
+    caller.socket.send(JSON.stringify({ type: 'control.cancel', protocolVersion: PROTOCOL_VERSION, requestId: 'call-1' }));
+    await until(() => fromDaemon.some((message) => message.type === 'browser.cancel'), 'the cancel');
+    expect(fromDaemon.filter((message) => message.type === 'browser.cancel')).toEqual([
+      { type: 'browser.cancel', protocolVersion: PROTOCOL_VERSION, requestId: read?.requestId },
+    ]);
+  });
+
+  it('ignores a cancel for a call of another connection', async () => {
+    const handle = await start();
+    const browser = await open(handle, true);
+    const fromDaemon = listen(browser);
+    browser.on('message', (data) => {
+      const message = JSON.parse(data.toString()) as Record<string, unknown>;
+      if (message.type === 'browser.request' && message.method === 'session.register') {
+        browser.send(JSON.stringify({ type: 'browser.response', protocolVersion: PROTOCOL_VERSION, requestId: message.requestId, ok: true, result: { registered: true } }));
+      }
+    });
+    const caller = await agent(handle, 'Codex CLI');
+    const other = await agent(handle, 'Claude Code');
+    caller.socket.send(JSON.stringify({ type: 'control.request', protocolVersion: PROTOCOL_VERSION, requestId: 'call-1', method: 'read', session: caller.session, params: {} }));
+    await until(() => fromDaemon.some((message) => message.method === 'page.read'), 'the read request');
+    other.socket.send(JSON.stringify({ type: 'control.cancel', protocolVersion: PROTOCOL_VERSION, requestId: 'call-1' }));
+    await settle();
+    expect(fromDaemon.filter((message) => message.type === 'browser.cancel')).toEqual([]);
+  });
+});
+
 describe('the panel\'s setup and pairing requests', () => {
   async function ask(browser: WebSocket, method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
     const received = listen(browser);

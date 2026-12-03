@@ -54,6 +54,25 @@ describe('a request for a value only the owner enters', () => {
     expect(requests.list()).toEqual([]);
   });
 
+  it('withdraws the request when the daemon stops waiting for the batch, so a value entered after that types nothing', async () => {
+    const batch = new AbortController();
+    const value = requests.ask(ask, batch.signal);
+    value.catch(() => undefined);
+    const id = await waiting();
+    batch.abort();
+    expect(requests.list()).toEqual([]);
+    expect(changes.at(-1)).toEqual([]);
+    expect(() => requests.fill(id, 'hunter2-long')).toThrow('That request is no longer waiting');
+    await expect(value).rejects.toThrow('The agent stopped waiting for this batch, so the request for the value was withdrawn.');
+  });
+
+  it('shows nothing for a batch the daemon stopped waiting for before it asked', async () => {
+    const batch = new AbortController();
+    batch.abort();
+    await expect(requests.ask(ask, batch.signal)).rejects.toThrow('withdrawn');
+    expect(changes).toEqual([]);
+  });
+
   it('refuses an empty value or one already answered, and leaves the request waiting on an empty one', async () => {
     const value = requests.ask(ask);
     const id = await waiting();

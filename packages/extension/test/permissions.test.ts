@@ -277,6 +277,36 @@ describe('per-site permission prompts', () => {
     expect(prompts.list()).toEqual([]);
   });
 
+  it('withdraws a waiting prompt when the daemon stops waiting for its request, so a late answer runs nothing', async () => {
+    const events: string[] = [];
+    const prompts = new PermissionPrompts(new MemorySites(), {
+      makeId: () => 'p1',
+      onOpen: ({ id }, requestId) => void events.push(`open ${id} for ${requestId}`),
+      onClose: (id) => void events.push(`close ${id}`),
+    });
+    const request = new AbortController();
+    const waiting = prompts.authorize('https://gone.test', 'read', session, tab, undefined, undefined, { requestId: 'r1', signal: request.signal });
+    waiting.catch(() => undefined);
+    await until(() => prompts.list().length === 1);
+    request.abort();
+    expect(prompts.list()).toEqual([]);
+    expect(events).toEqual(['open p1 for r1', 'close p1']);
+    await expect(prompts.decide('p1', 'allow-once')).rejects.toThrow('That permission request is no longer waiting');
+    await expect(waiting).rejects.toThrow('The agent stopped waiting for this request, so its permission prompt was withdrawn.');
+  });
+
+  it('shows no prompt for a request the daemon stopped waiting for before it was asked', async () => {
+    const opened: string[] = [];
+    const prompts = new PermissionPrompts(new MemorySites(), { onOpen: ({ id }) => void opened.push(id) });
+    const request = new AbortController();
+    request.abort();
+    await expect(
+      prompts.authorize('https://gone.test', 'act', session, tab, undefined, undefined, { requestId: 'r1', signal: request.signal }),
+    ).rejects.toThrow('withdrawn');
+    expect(prompts.list()).toEqual([]);
+    expect(opened).toEqual([]);
+  });
+
   it('reports decisions for prompts that are no longer waiting', async () => {
     const prompts = new PermissionPrompts(new MemorySites());
     await expect(prompts.decide('missing', 'allow-once')).rejects.toThrow('no longer waiting');

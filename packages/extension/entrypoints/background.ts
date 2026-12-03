@@ -1,6 +1,7 @@
 import {
   NATIVE_HOST_NAME,
   PROTOCOL_VERSION,
+  type BrowserCancelMessage,
   type BrowserHelloMessage,
   type BrowserPingMessage,
   type BrowserRequestMessage,
@@ -57,10 +58,16 @@ export default defineBackground(() => {
     socket.send(JSON.stringify(message));
   };
 
-  const answer = async (current: WebSocket, request: BrowserRequestMessage): Promise<void> => {
+  /**
+   * Runs a request and answers it on the link it came from. `running` holds the request's abort controller until it
+   * finishes, so the background program can cancel it and a link that closes cancels it.
+   */
+  const answer = async (current: WebSocket, request: BrowserRequestMessage, running: Map<string, AbortController>): Promise<void> => {
+    const call = new AbortController();
+    running.set(request.requestId, call);
     let response: BrowserResponseMessage;
     try {
-      const result = await handleRequest(request);
+      const result = await handleRequest(request, call.signal);
       response = { type: 'browser.response', protocolVersion: PROTOCOL_VERSION, requestId: request.requestId, ok: true, result };
     } catch (error) {
       response = {
@@ -70,6 +77,8 @@ export default defineBackground(() => {
         ok: false,
         error: error instanceof Error ? error.message : String(error),
       };
+    } finally {
+      running.delete(request.requestId);
     }
     if (current.readyState === WebSocket.OPEN) current.send(JSON.stringify(response));
   };
@@ -98,6 +107,9 @@ export default defineBackground(() => {
       const current = new WebSocket(url);
       socket = current;
       let wasOpen = false;
+      // The requests from this link still running. Nobody waits for them once the link closes or the background
+      // program cancels one, so a prompt still waiting for one is withdrawn.
+      const running = new Map<string, AbortController>();
       current.addEventListener('open', () => {
         wasOpen = true;
         reconnectAttempt = 0;
@@ -120,10 +132,16 @@ export default defineBackground(() => {
       current.addEventListener('message', (event) => {
         const value = parseMessage(event.data);
         if (handleDaemonReply(value)) return;
+        const cancelled = parseCancel(value);
+        if (cancelled !== undefined) {
+          running.get(cancelled)?.abort();
+          return;
+        }
         const request = parseRequest(value);
-        if (request !== undefined) void answer(current, request);
+        if (request !== undefined) void answer(current, request, running);
       });
       current.addEventListener('close', (event) => {
+        for (const call of running.values()) call.abort();
         if (socket === current) {
           noteDaemonClose(event.code, event.reason);
           noteSocketClosed(event.code, event.reason, wasOpen);
@@ -237,6 +255,14 @@ function parseMessage(data: unknown): unknown {
   } catch {
     return undefined;
   }
+}
+
+/** The request id of a `browser.cancel` from the background program. */
+function parseCancel(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const candidate = value as Partial<BrowserCancelMessage>;
+  if (candidate.type !== 'browser.cancel' || candidate.protocolVersion !== PROTOCOL_VERSION) return undefined;
+  return typeof candidate.requestId === 'string' ? candidate.requestId : undefined;
 }
 
 function parseRequest(value: unknown): BrowserRequestMessage | undefined {
