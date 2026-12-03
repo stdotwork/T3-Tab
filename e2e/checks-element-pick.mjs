@@ -109,6 +109,18 @@ export async function checkElementPick({ livePanel, sitePage, siteUrl, serviceWo
   assert(images.length === 2 && images.every((image) => image.source?.media_type === 'image/jpeg' && image.source.data.length > 100), `Image blocks: ${JSON.stringify(images.map((image) => image.source?.media_type))}`);
   console.log(`Element pick: Claude Code got the message with both elements (${text.length} characters) and ${images.length} crops; no password`);
 
+  // The owner's own bubble shows their words and each element by its label, as a T3 thread does, and names each crop
+  // once: the block the agent got stays out of it.
+  const bubble = livePanel.locator('[data-user-message-bubble]').first();
+  await bubble.waitFor();
+  const shown = (await bubble.textContent()) ?? '';
+  const cropNames = shown.match(/element-[0-9a-f]{8}\.jpg/g) ?? [];
+  assert(
+    /^Why is this button grey\?\n\nbutton “Add to cart”\n\nform “Sign in”\n\n\[image: element-[0-9a-f]{8}\.jpg\] \[image: element-[0-9a-f]{8}\.jpg\]$/.test(shown) && new Set(cropNames).size === 2,
+    `The owner's message shows:\n${shown}`,
+  );
+  console.log("Element pick: the owner's message shows the words, both elements by label and each crop once");
+
   // T3 connected: the launch carries T3's element record, the text its link, and the crop goes as an upload. The panel's
   // T3 client records the commands instead of sending them.
   await livePanel.locator('#btn-new').click();

@@ -9,6 +9,7 @@ import type { PanelTab, TabThread } from '../../../src/panel';
 import type { StoredSession } from '../../../src/sessions';
 import { BUILD_ID } from '../../../src/build-id';
 import { panelTabKey } from '../../../src/panel-tab';
+import { restrictedPageReason } from '../../../src/permissions';
 import { errorText, panel, readStored, readTabStored, removeStored, writeStored, writeTabStored } from './api';
 import type { SetupAgent } from './catalog';
 
@@ -341,10 +342,15 @@ export interface ShareTargets {
   groupTitle?: string;
 }
 
+/** Whether the panel may offer to share this tab: any page a tool may read, so not a `chrome:` page or the Chrome Web Store. */
+export function canShareTab(tab: PanelTab | undefined): tab is PanelTab {
+  return tab !== undefined && restrictedPageReason(tab.url) === undefined;
+}
+
 /** Follows what sending now would share. Empty on a page that cannot be shared. */
 export function useShareTargets(tab: PanelTab | undefined, changes: number): ShareTargets {
   const [targets, setTargets] = useState<ShareTargets>({ tabs: [] });
-  const shareable = tab !== undefined && /^https?:/.test(tab.url);
+  const shareable = canShareTab(tab);
   const id = tab?.id;
   useEffect(() => {
     if (!shareable || id === undefined) {

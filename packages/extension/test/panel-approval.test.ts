@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { approvalKey, BUTTON_DELAY_MS, KeyGate, keyedCard, lockAll, promptApproval, secretApproval, t3Approval, updateLocks, type ApprovalModel } from '../entrypoints/sidepanel/approval-model';
+import { approvalKey, BUTTON_DELAY_MS, KeyGate, keyedCard, lockAll, menuPlace, promptApproval, secretApproval, t3Approval, updateLocks, type ApprovalModel } from '../entrypoints/sidepanel/approval-model';
 import { t3ThreadView, type PendingApproval } from '../entrypoints/sidepanel/lib/thread-model';
 import type { PermissionPrompt } from '../src/permissions';
 
@@ -286,5 +286,28 @@ describe('the keys that answer a card', () => {
     const elsewhere = element('BUTTON', (selector) => selector.startsWith('button'));
     expect(approvalKey(key('Escape', { target: elsewhere }), card)).toBeUndefined();
     expect(approvalKey(key('Escape', { target: elsewhere }), null)).toBeUndefined();
+  });
+});
+
+describe('where the More menu opens', () => {
+  // Measured in a headless panel before the fix: the More button of a browser prompt's card stood at 228 to 256 px across
+  // a 400 px panel (191 to 219 at 320 px), and the 272 px menu, right-aligned to it, began at -16 px (-53 px).
+  it('keeps a menu wider than the room left of its button inside the panel', () => {
+    expect(menuPlace({ right: 256, top: 400, bottom: 428 }, { width: 272, height: 94 }, { width: 400, height: 760 }).left).toBe(12);
+    expect(menuPlace({ right: 219, top: 400, bottom: 428 }, { width: 272, height: 94 }, { width: 320, height: 760 }).left).toBe(12);
+  });
+
+  it('keeps a menu right-aligned to its button when that fits, and clear of the right edge when the button is past it', () => {
+    expect(menuPlace({ right: 380, top: 400, bottom: 428 }, { width: 272, height: 94 }, { width: 400, height: 760 }).left).toBe(108);
+    expect(menuPlace({ right: 399, top: 400, bottom: 428 }, { width: 272, height: 94 }, { width: 400, height: 760 }).left).toBe(116);
+    expect(menuPlace({ right: 460, top: 400, bottom: 428 }, { width: 272, height: 94 }, { width: 400, height: 760 }).left).toBe(116);
+  });
+
+  it('opens above its button, or below it when the room above is too small, and never past the top or the bottom', () => {
+    expect(menuPlace({ right: 256, top: 400, bottom: 428 }, { width: 272, height: 94 }, { width: 400, height: 760 }).top).toBe(302);
+    expect(menuPlace({ right: 256, top: 60, bottom: 88 }, { width: 272, height: 94 }, { width: 400, height: 760 }).top).toBe(92);
+    // 300 px tall below a button at 88 px in a 380 px panel: 68 px, so that it ends 12 px above the bottom.
+    expect(menuPlace({ right: 256, top: 60, bottom: 88 }, { width: 272, height: 300 }, { width: 400, height: 380 }).top).toBe(68);
+    expect(menuPlace({ right: 256, top: 60, bottom: 88 }, { width: 272, height: 400 }, { width: 400, height: 380 }).top).toBe(12);
   });
 });

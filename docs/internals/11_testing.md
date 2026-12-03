@@ -58,8 +58,9 @@ extension's worker hands its socket to the daemon.
 behind the owner's tab, that its reply carries the page (drawn by script too) and is the baseline of the next `read`,
 that `read` and `goto` with a url open a tab in an empty session behind the same prompt and take `find`, that `read`
 with the address of a tab the session has reads that tab without loading it again and opens a new tab for any other
-address, leaving the first where it was, that a load's reply leaves out a page too long for it (a page of long text
-without reading it) and a page a redirect took to an unapproved origin and names a dialog the page opened, that every
+address, leaving the first where it was, that `tabs open`, `read` with a url and `goto` still open their tab in a
+normal window, and group it, while a popup window holds the focus, that a load's reply leaves out a page too long for
+it (a page of long text without reading it) and a page a redirect took to an unapproved origin and names a dialog the page opened, that every
 tool works on that hidden tab, that the session's group is created collapsed and a click, a scroll and a screenshot
 work in it while it stays collapsed, that a new tab leaves a group the owner expanded open and the owner's own groups
 as they were, redirects, `find` past a display cut, link addresses, key spellings, `goto`, `back`, `forward` and a
@@ -139,7 +140,8 @@ the page also echoes into attributes) with the panel's control and a real click 
 the control again stop the picker, a click after that reaches the page and the picking click does not, the chips read
 `button “Add to cart”` and `form “Sign in”`, the page has no new global and an unchanged DOM, the fake Claude Code
 gets the message with both blocks (address, title, the lines as `read` prints them with `value=<redacted>`, selector,
-HTML) and two JPEG image blocks, and, with the panel's T3 client recording its commands, the launch carries one
+HTML) and two JPEG image blocks while the owner's message in the thread shows the words, both labels and each crop's
+name once, and, with the panel's T3 client recording its commands, the launch carries one
 `element` record referenced from its text, the crop as an upload and a claim for the tab; the password is in none of
 it.
 
@@ -174,6 +176,10 @@ It fails when:
 - one bar's icons, or the composer row's glyphs, are drawn at different sizes or stroke weights;
 - an approval card's ink is over 160 px tall or its three answers are not on one row of one-line 28 px buttons inside
   it;
+- an approval card's More menu, opened on each card of a T3 approval (at its work-log row and above the composer) and
+  of the three browser prompts, has any edge of its box outside the panel (the page's own width and height), is not
+  opaque, or is painted over; a card asking for a value has no More menu, and the check fails if one is drawn or if
+  a card that should have a menu opens none;
 - the setup card or the Connect row is not in the composer's column between the heading and the composer, cuts off any
   of its content, or is over 260 px tall (the Connect row: over 42 px or more than one line);
 - a failed automatic attempt leaves error text on the Connect row;

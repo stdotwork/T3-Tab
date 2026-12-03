@@ -279,3 +279,22 @@ export class KeyGate {
     this.armed = true;
   }
 }
+
+/** The least room the open More menu leaves between itself and the panel's edges (the panel's `--gutter`), and its gap to the button. */
+const MENU_EDGE = 12;
+const MENU_GAP = 4;
+
+/**
+ * Where the open More menu stands, in the panel's viewport: its right edge on the button's right edge, above the button
+ * (below it when the room above is too small), then moved to keep `MENU_EDGE` clear of every edge of the panel. The
+ * button sits wherever the card's answers end, not at the panel's right edge, so the menu's own width decides whether
+ * a right-aligned menu would leave the panel.
+ */
+export function menuPlace(button: { right: number; top: number; bottom: number }, menu: { width: number; height: number }, viewport: { width: number; height: number }): { left: number; top: number } {
+  const inside = (value: number, size: number, room: number): number => Math.max(MENU_EDGE, Math.min(value, room - MENU_EDGE - size));
+  const above = button.top - MENU_GAP - menu.height;
+  return {
+    left: inside(button.right - menu.width, menu.width, viewport.width),
+    top: inside(above >= MENU_EDGE ? above : button.bottom + MENU_GAP, menu.height, viewport.height),
+  };
+}

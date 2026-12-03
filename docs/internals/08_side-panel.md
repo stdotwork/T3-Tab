@@ -87,8 +87,9 @@ The Threads screen is T3's sidebar: the search row, then the threads, each row e
 it, where T3's sidebar keeps its own status, "Using the browser" lists every connected agent session in one slim row,
 named by its T3 thread when it has one and otherwise by its agent, with how many tabs are shared with it
 (`sharedTabIds`, not the tabs it opened) and a toggle that shares the current tab with it. The toggle is left out on a
-page that is not `http:` or `https:` (`Sessions.tsx` tests only the scheme, so a Chrome Web Store tab still gets it,
-although every tool refuses that tab). A green dot on the Threads
+page every tool refuses (`canShareTab` in `lib/store.ts`, which asks `restrictedPageReason`: a `chrome:` page, another
+extension's page, the Chrome Web Store, anything that is not `http:` or `https:`). The tab chip, the "Using the
+browser" toggles, what a message shares and "Pick element" all use that one test. A green dot on the Threads
 button says at least one session is connected.
 
 ## A thread
@@ -113,6 +114,14 @@ starts at its `tab <id>` or `Opened tab <id>` line (a failed step's error before
 names start again with a load, a document the session sees for the first time (its head names title and address) or a
 whole read, so a ref of an earlier page is not named after the page changed.
 
+Only a finished step is in the past tense (`browserStepLabel` in `lib/thread-model.ts`). A step still running, which is
+also a step waiting on the owner's answer to a browser prompt, says what it is doing (`Clicking “Add to cart”`), so the
+work log never reports an action the permission card is still asking about. A step whose reply is the extension's
+"Permission … declined" or "The owner declined …" error reads `Not allowed to click “Add to cart”`, naming the site
+from that error when nothing else does; another failed step reads `Couldn't click “Add to cart”`, and a T3 step T3
+marks `interrupted` or `cancelled` reads `Stopped while clicking “Add to cart”`. A T3 step counts as running while T3
+marks it `running`, `pending` or `waiting`; a direct run's step while the helper marks it `running`.
+
 Each step's reply is taken apart once, not again on every event that redraws the thread. T3 leaves a tool's reply out
 of the thread it streams, so the panel fetches each finished Backseat Browser step's reply with
 `orchestration.getTurnItem`, as T3's own client fetches a step's detail: at most four at a time, each given up after
@@ -133,6 +142,10 @@ the action's names use, its own quote marks turned into `'` and its bidirectiona
 
 More holds the other answers with what each grants: for a browser prompt the lasting choice and Manage sites, for T3
 its own (such as Always allow this session and Cancel), with T3's warning on an answer shown as T3 shows it.
+The menu opens above its button (below it when there is no room above), with its right edge on the button's right
+edge, then moves so that it stays 12 px (the panel's gutter) inside every edge of the panel; the button sits where the
+card's answers end, so on a narrow panel the menu is placed by its own 272 px width, not by the button. It is placed
+again when the panel is resized while it is open (`menuPlace` in `approval-model.ts`).
 
 A T3 approval draws only the answers T3 offers: with no `accept` there is no primary answer, with no `decline` no
 Decline; with no options at all it offers T3's own defaults. Unless T3 reports the request's `responseCapability` as
@@ -228,8 +241,9 @@ provider's prompt (checked against T3 0.1.14-nightly.20261130 with a recording p
 image. The read lines go at the head of the record's `htmlPreview` as an HTML comment, since the record has no field
 for them. A direct run gets a block of text after the message (`Picked element:`, `url:`, `title:`, `as read:`,
 `selector:`, `html:`) and the crop as an image (`lib/element-context.ts`). Sending a picked element shares the tab
-with a new thread or a T3 thread, as the tab chip does; a direct run's later turn keeps the tabs it had. The thread
-shows a context link as its label.
+with a new thread or a T3 thread, as the tab chip does; a direct run's later turn keeps the tabs it had. The owner's
+message in the thread shows each element as its label: a T3 thread's context link, and a direct run's blocks at the
+end of the message (`withoutElementBlocks`), so the crop is named once, on the helper's `[image: …]` line.
 
 Not covered: an attribute value that holds a secret in another form than the field showed it (HTML-escaped, say), and
 a crop that shows what the page draws, a filled field included.
