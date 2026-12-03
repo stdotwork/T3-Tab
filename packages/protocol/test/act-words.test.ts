@@ -11,12 +11,15 @@ describe('act steps in words', () => {
     ] as const;
     expect(actStepsText(steps, 'done')).toBe('Filled “Name” and “Email”, clicked “Create account”');
     expect(actStepsText(steps, 'ask')).toBe('fill “Name” and “Email”, click “Create account”');
+    expect(actStepsText(steps, 'doing')).toBe('Filling “Name” and “Email”, clicking “Create account”');
   });
 
   it('uses the role when an element has no name, and says what a step did when its element is not known', () => {
     expect(actStepsText([{ action: 'click', target: { role: 'image', name: '' } }], 'done')).toBe('Clicked an image');
     expect(actStepsText([{ action: 'click' }, { action: 'scroll' }, { action: 'type' }], 'ask')).toBe('click an element, scroll the page, type');
     expect(actStepsText([], 'done')).toBe('Acted');
+    expect(actStepsText([{ action: 'click' }, { action: 'scroll' }, { action: 'type' }], 'doing')).toBe('Clicking an element, scrolling the page, typing');
+    expect(actStepsText([], 'doing')).toBe('Acting');
   });
 
   it('names a key only when it is not a character, so typing letter by letter shows nothing', () => {

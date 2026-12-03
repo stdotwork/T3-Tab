@@ -114,6 +114,14 @@ starts at its `tab <id>` or `Opened tab <id>` line (a failed step's error before
 names start again with a load, a document the session sees for the first time (its head names title and address) or a
 whole read, so a ref of an earlier page is not named after the page changed.
 
+Only a finished step is in the past tense (`browserStepLabel` in `lib/thread-model.ts`). A step still running, which is
+also a step waiting on the owner's answer to a browser prompt, says what it is doing (`Clicking “Add to cart”`), so the
+work log never reports an action the permission card is still asking about. A step whose reply is the extension's
+"Permission … declined" or "The owner declined …" error reads `Not allowed to click “Add to cart”`, naming the site
+from that error when nothing else does; another failed step reads `Couldn't click “Add to cart”`, and a T3 step T3
+marks `interrupted` or `cancelled` reads `Stopped while clicking “Add to cart”`. A T3 step counts as running while T3
+marks it `running`, `pending` or `waiting`; a direct run's step while the helper marks it `running`.
+
 Each step's reply is taken apart once, not again on every event that redraws the thread. T3 leaves a tool's reply out
 of the thread it streams, so the panel fetches each finished Backseat Browser step's reply with
 `orchestration.getTurnItem`, as T3's own client fetches a step's detail: at most four at a time, each given up after
