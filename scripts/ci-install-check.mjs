@@ -53,10 +53,13 @@ if (windows) {
 }
 
 const quote = (value) => `"${value}"`;
-/** Runs a program; on Windows through the shell, because `npm` and `npx` are `.cmd` files there. */
+/**
+ * Runs a program; on Windows through the shell, because `npm` and `npx` are `.cmd` files there. A path with a space
+ * (the helper folder, `%LOCALAPPDATA%\Backseat Browser`) is quoted so the shell does not split it.
+ */
 function run(command, args, options = {}) {
   const result = windows
-    ? spawnSync([command, ...args.map(quote)].join(' '), { cwd: options.cwd ?? runDir, env, shell: true, encoding: 'utf8', timeout: 180_000 })
+    ? spawnSync([command.includes(' ') ? quote(command) : command, ...args.map(quote)].join(' '), { cwd: options.cwd ?? runDir, env, shell: true, encoding: 'utf8', timeout: 180_000 })
     : spawnSync(command, args, { cwd: options.cwd ?? runDir, env, encoding: 'utf8', timeout: 180_000 });
   return { code: result.status, out: `${result.stdout ?? ''}${result.stderr ?? ''}`, error: result.error };
 }
