@@ -138,7 +138,8 @@ the page also echoes into attributes) with the panel's control and a real click 
 the control again stop the picker, a click after that reaches the page and the picking click does not, the chips read
 `button “Add to cart”` and `form “Sign in”`, the page has no new global and an unchanged DOM, the fake Claude Code
 gets the message with both blocks (address, title, the lines as `read` prints them with `value=<redacted>`, selector,
-HTML) and two JPEG image blocks, and, with the panel's T3 client recording its commands, the launch carries one
+HTML) and two JPEG image blocks while the owner's message in the thread shows the words, both labels and each crop's
+name once, and, with the panel's T3 client recording its commands, the launch carries one
 `element` record referenced from its text, the crop as an upload and a claim for the tab; the password is in none of
 it.
 

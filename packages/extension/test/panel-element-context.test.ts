@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PickedElement } from '../src/element-pick';
 import { directElementsText, elementImages, t3Context, t3References, withoutContextLinks, type DraftElement } from '../entrypoints/sidepanel/lib/element-context';
+import { directThreadView } from '../entrypoints/sidepanel/lib/thread-model';
 
 const element: PickedElement = {
   tabId: 7,
@@ -60,5 +61,34 @@ describe('a picked element for a direct run', () => {
       '\n\nPicked element: button “Add to cart”\nurl: https://shop.test/cart\ntitle: Cart\nas read:\n  button "Add to cart"\nselector: #add\nhtml:\n  <button id="add">Add to cart</button>\nimage: element-89abcdef.jpg',
     );
     expect(elementImages([draft])).toEqual([{ name: 'element-89abcdef.jpg', mimeType: 'image/jpeg', data: 'AAAA' }]);
+  });
+});
+
+describe("a direct run's thread", () => {
+  /** The owner's row, for a user item as the helper stores it: the text the agent got, then the images' names. */
+  const ownerRow = (text: string): string => {
+    const view = directThreadView({ id: 'c', via: 'claude', title: 'T', status: 'idle', messages: [], updatedAt: 0, items: [{ id: 'u', kind: 'user', text }] });
+    const row = view.rows[0];
+    return row?.kind === 'user' ? row.text : '';
+  };
+  const form: DraftElement = {
+    key: 'backseatbrowser-element-fedcba9876543210',
+    element: { ...element, label: 'form “Sign in”', tagName: 'form', lines: ['form "Sign in"', '', '  textbox "Password" value=<redacted>'], selector: '#signin', html: '<form id="signin">\n\n  <input type="password">\n</form>' },
+  };
+
+  it("shows the owner's words and each picked element as its label, and each crop once", () => {
+    const sent = `Why is this button grey?${directElementsText([draft, form])}\n\n[image: shot.png] [image: element-89abcdef.jpg] [image: element-76543210.jpg]`;
+    expect(ownerRow(sent)).toBe('Why is this button grey?\n\nbutton “Add to cart”\n\nform “Sign in”\n\n[image: shot.png] [image: element-89abcdef.jpg] [image: element-76543210.jpg]');
+  });
+
+  it('shows a picked element without a title, a reading or a crop as its label', () => {
+    const { image: _crop, ...uncropped } = element;
+    const plain: DraftElement = { key: draft.key, element: { ...uncropped, title: '', lines: [] } };
+    expect(ownerRow(`Look${directElementsText([plain])}`)).toBe('Look\n\nbutton “Add to cart”');
+  });
+
+  it("keeps the owner's own words that only look like a block", () => {
+    const typed = 'Picked element: my notes\nurl: https://x.test\n\nwhat do you think?';
+    expect(ownerRow(typed)).toBe(typed);
   });
 });
