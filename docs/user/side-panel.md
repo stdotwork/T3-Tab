@@ -29,8 +29,9 @@ keeps the tabs it started with. A thread's view lists the tabs it holds, and eac
 the thread.
 
 While a turn runs, the header counts the time ("Working for 7s") and each browser step shows as a line, such as
-`Clicked “Add to cart”`. Text typed into a field and options chosen are not shown. **Stop** ends the turn. A T3 Code
-thread queues the messages you send meanwhile; a direct run asks you to wait.
+`Clicking “Add to cart”` while it runs or waits for your answer, and `Clicked “Add to cart”` once done. A step you
+declined reads `Not allowed to click “Add to cart”`. Text typed into a field and options chosen are not shown. **Stop**
+ends the turn. A T3 Code thread queues the messages you send meanwhile; a direct run asks you to wait.
 
 ## Questions and approvals
 

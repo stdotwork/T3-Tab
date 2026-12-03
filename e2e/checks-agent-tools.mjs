@@ -257,6 +257,41 @@ export async function checkAgentTools() {
       await closeTab(painted);
     });
 
+    await check('tabs open, goto and read with a url open in a normal window and join the group while a popup window has the focus', async () => {
+      const windowOf = (tab) => browser.worker(`chrome.tabs.get(${tab}).then((t) => chrome.windows.get(t.windowId).then((w) => ({ type: w.type, id: w.id, groupId: t.groupId })))`);
+      const popup = await browser.worker(`chrome.windows.create({ url: 'about:blank', type: 'popup', focused: true }).then((w) => w.id)`);
+      try {
+        const focused = await browser.worker('chrome.windows.getLastFocused().then((w) => ({ id: w.id, type: w.type }))');
+        assert(focused.type === 'popup' && focused.id === popup, `the popup did not take the focus, so this check says nothing: ${JSON.stringify(focused)}`);
+        const via = {
+          'tabs open': () => call('tabs', { action: 'open', url: `${urls.allowed}/start` }),
+          'read with a url': () => call('read', { url: `${urls.allowed}/landing` }),
+        };
+        for (const [name, run] of Object.entries(via)) {
+          const reply = await run();
+          assert(!reply.error, `${name} from a popup window: ${reply.text}`);
+          const tab = Number(/^(?:Opened tab|tab) (\d+)/.exec(reply.text)?.[1]);
+          assert(Number.isInteger(tab), `${name}: no tab in the reply: ${reply.text}`);
+          const where = await windowOf(tab);
+          assert(where.type === 'normal', `${name} opened the tab in a ${where.type} window`);
+          assert(where.groupId !== -1, `${name}: the new tab did not join the session group`);
+          await closeTab(tab);
+        }
+        // Every tab of the session is gone, so `goto` without a tab opens one, as the other two do.
+        const goto = await call('tabs', { action: 'goto', url: `${urls.allowed}/one` });
+        assert(!goto.error, `goto from a popup window: ${goto.text}`);
+        const gotoTab = Number(/(?:Opened tab|tab) (\d+)/.exec(goto.text)?.[1]);
+        assert(Number.isInteger(gotoTab), `goto: no tab in the reply: ${goto.text}`);
+        const gotoWhere = await windowOf(gotoTab);
+        assert(gotoWhere.type === 'normal' && gotoWhere.groupId !== -1, `goto opened the tab in ${JSON.stringify(gotoWhere)}`);
+        await closeTab(gotoTab);
+        const types = await browser.worker(`chrome.windows.getAll({ populate: true }).then((all) => all.filter((w) => w.type !== 'normal').flatMap((w) => w.tabs.map((t) => t.groupId)))`);
+        assert(types.every((groupId) => groupId === -1), `a tab of the popup window is in a group: ${types}`);
+      } finally {
+        await browser.worker(`chrome.windows.remove(${popup})`).catch(() => undefined);
+      }
+    });
+
     await check('a session that reached for the tools by itself gets a collapsed group, and act, scroll and screenshot work in it', async () => {
       const group = (tab) => browser.worker(`chrome.tabs.get(${tab}).then((t) => t.groupId < 0 ? undefined : chrome.tabGroups.get(t.groupId)).then((g) => g && { id: g.id, collapsed: g.collapsed, title: g.title })`);
       const front = await frontTab();
