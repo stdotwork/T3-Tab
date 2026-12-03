@@ -18,7 +18,8 @@
 // - an approval card (a browser prompt or a T3 approval) is more than 160 px tall, its answers are not on one row of
 //   one-line buttons inside the card, or a card on the new-thread screen moves the hero or the composer or covers it; a
 //   card asking the owner for a value (`fill` with `secret`) is held to the same, with Decline and Fill as its two answers
-//   and its masked input 28 px tall on their row, inside the card;
+//   and its masked input 28 px tall on their row, inside the card; an open More menu on such a card must stay inside the
+//   panel's viewport (`moreMenuProblems`: no edge of its box outside it, and it is opaque and on top);
 // - the new-thread screen's setup card (helper missing) or Connect row (T3 Code running, not connected) is not in the
 //   composer's column above it and below the heading, cuts off any of its content, is over 260 px tall, or, for the
 //   Connect row, is more than one line or 42 px;
@@ -547,6 +548,41 @@ async function popoverProblems(page, where) {
 }
 
 /**
+ * Opens the More menu of every approval card on the screen, one at a time, and returns what is wrong with it: any edge
+ * of its box outside the panel's viewport (the page's own size, which is the panel's), or what `popoverProblems` finds
+ * (translucent, painted over). Also returns how many menus it opened, so a screen that should have some can fail when it
+ * found none. Each menu is closed again with Escape; the pointer ends off every control.
+ */
+async function moreMenuProblems(page, where) {
+  const triggers = page.locator('.approval-card [aria-label="More approval options"][aria-haspopup="menu"]');
+  const count = await triggers.count();
+  const out = [];
+  for (let index = 0; index < count; index += 1) {
+    const label = `${where}, More menu of card ${index + 1}`;
+    await triggers.nth(index).scrollIntoViewIfNeeded();
+    await triggers.nth(index).click();
+    const menu = page.locator('.approval-menu');
+    await menu.waitFor();
+    await sleep(150);
+    const box = await page.evaluate(() => {
+      const rect = document.querySelector('.approval-menu').getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: window.innerWidth, height: window.innerHeight };
+    });
+    const outside = [];
+    if (box.left < 0) outside.push(`${fixed(-box.left)} px past the left edge`);
+    if (box.right > box.width) outside.push(`${fixed(box.right - box.width)} px past the right edge`);
+    if (box.top < 0) outside.push(`${fixed(-box.top)} px past the top`);
+    if (box.bottom > box.height) outside.push(`${fixed(box.bottom - box.height)} px past the bottom`);
+    if (outside.length > 0) out.push(`${label}: the open menu (${fixed(box.left)} to ${fixed(box.right)} across, ${fixed(box.top)} to ${fixed(box.bottom)} down) leaves the ${box.width} x ${box.height} px panel: ${outside.join(', ')}`);
+    out.push(...(await popoverProblems(page, label)).out);
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+  }
+  await page.mouse.move(page.viewportSize().width - 1, page.viewportSize().height - 1);
+  return { out, count };
+}
+
+/**
  * A thread whose reply holds a long TypeScript block, a block with no language and a wide table. Returns what is wrong
  * with them at the page's current width and scheme, and the colours the TypeScript block is drawn in.
  */
@@ -656,6 +692,12 @@ async function checkScreen(page, screen, shotsDir, bars, expect, headings, codeC
         measured += 1;
       }
       if (shotsDir !== undefined) await page.screenshot({ path: join(shotsDir, `layout-${screen}-${width}-${scheme}.png`), animations: 'disabled' });
+      if (expect?.moreMenus !== undefined) {
+        const menus = await moreMenuProblems(page, `${screen} @${width} ${scheme}`);
+        failures.push(...menus.out);
+        measured += menus.count;
+        if (menus.count !== expect.moreMenus) failures.push(`${screen} @${width} ${scheme}: ${menus.count} More menus opened, expected ${expect.moreMenus}`);
+      }
     }
   }
   return { failures, measured };
@@ -748,6 +790,12 @@ async function checkOverlayScenario(page, shotsDir, scenario) {
       failures.push(...problems(where, { ...found, bars: [], composer: null, hero: null }));
       for (const [index, card] of found.approvals.entries()) if (card.askHidden > 1) failures.push(`${where}: card ${index + 1} hides ${card.askHidden} px of its ask line, the site among it`);
       if (shotsDir !== undefined) await page.screenshot({ path: join(shotsDir, `layout-${scenario}-new-thread-${width}-${scheme}.png`), animations: 'disabled' });
+      // A browser prompt's More menu (the lasting answer and Manage sites) opens inside the panel; a card asking for a value has none.
+      const menus = await moreMenuProblems(page, where);
+      failures.push(...menus.out);
+      measured += menus.count;
+      const wanted = scenario === 'secrets' ? 0 : cards.length;
+      if (menus.count !== wanted) failures.push(`${where}: ${menus.count} More menus opened, expected ${wanted}`);
     }
   }
   await show([]);
@@ -865,14 +913,14 @@ export async function checkLayout({ livePanel, serviceWorker, panelPage, screens
   await page.locator('#btn-threads').click();
   await page.locator('.thread-row').filter({ hasText: 'Pick a colour' }).first().click();
   await page.locator('.work-entries .approval-card.inline').waitFor();
-  await run('approval-inline', { approvals: 1 });
+  await run('approval-inline', { approvals: 1, moreMenus: 1 });
   await page.evaluate(() => {
     const watch = window.__backseatBrowserT3.watches.get('layout-approval');
     watch.view = window.__layoutApproval(false);
     for (const listener of watch.listeners) listener(watch.view);
   });
   await page.locator('.dock .approval-card.dock').waitFor();
-  await run('approval-dock', { approvals: 1 });
+  await run('approval-dock', { approvals: 1, moreMenus: 1 });
   // A running thread: the composer's Stop stands where send does and is drawn at the other icons' size.
   await page.evaluate(() => {
     const watch = window.__backseatBrowserT3.watches.get('layout-approval');
