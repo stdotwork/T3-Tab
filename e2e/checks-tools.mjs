@@ -40,7 +40,16 @@ export async function checkBrowserTools({ mcpClient, page, siteUrl }) {
     assert(text(boxes).split('\n').some((line) => line.endsWith(expected)), `read does not join ${expected} as laid out:\n${text(boxes)}`);
   }
   assert(!/^\s*"Cart ?0"$/m.test(text(boxes)), `read repeats the cart link's name as text:\n${text(boxes)}`);
-  await call(mcpClient, 'tabs', { action: 'close', tab: Number(/^Opened tab (\d+)/.exec(text(boxes))?.[1]) });
+  // A passphrase with a space, echoed in two blocks the reader keeps apart by a space, is taken out however it is joined.
+  const boxesId = Number(/^Opened tab (\d+)/.exec(text(boxes))?.[1]);
+  const boxesPage = page.context().pages().find((candidate) => candidate.url().endsWith('/boxes'));
+  assert(boxesPage !== undefined, 'The boxes tab is not among the browser pages');
+  await boxesPage.getByLabel('Passphrase').fill('correct horse');
+  const boxesRead = await call(mcpClient, 'read', { tab: boxesId, full: true });
+  show('read (boxes, passphrase filled)', boxesRead);
+  assert(!/correct|horse/i.test(text(boxesRead)), `A passphrase split over blocks came back:\n${text(boxesRead)}`);
+  assert(text(boxesRead).includes('"see <redacted> now"') && text(boxesRead).includes('Lasts all week ★★★★★'), `read of the boxes page:\n${text(boxesRead)}`);
+  await call(mcpClient, 'tabs', { action: 'close', tab: boxesId });
   const refusedOpen = await call(mcpClient, 'tabs', { action: 'open', url: 'chrome://settings' });
   assert(refusedOpen.isError === true && /restricted/.test(text(refusedOpen)), `tabs open chrome://: ${text(refusedOpen)}`);
   const switched = await call(mcpClient, 'tabs', { action: 'switch', tab: frontId });

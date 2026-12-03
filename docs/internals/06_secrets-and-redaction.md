@@ -136,10 +136,16 @@ upper-cases its text is caught), overlapping matches joined into one marker, nev
 characters is found by its first 256 and then hidden as far as the text follows it.
 
 **Text is matched as a stream**: the lines of text of the page in document order are joined with nothing between, as
-the reader joins sibling text, so a value a page wrote one element per character, or with its first letters in a
+the reader joins inline text, so a value a page wrote one element per character, or with its first letters in a
 `<b>`, is found, and every line it covers loses its part (the first keeps the marker, the rest go empty). This also
 joins text across blocks, so two separate lines that together spell a value are hidden too (a rare false positive, on
-purpose).
+purpose). The reader does not always join pieces with nothing: it puts a space between boxes side by side and around a
+block or flex item ([joining text](./03_reading-pages.md#joining-text)), so `correct` and `horse` in two blocks print as
+`correct horse`. A value with whitespace in it is therefore also looked for with its whitespace taken out, in the stream
+with its whitespace taken out (`spacedForms` and `bareRanges` in `password.ts`): it is found whether its pieces were
+joined with a space, with none, or with both, and every line it covers loses its part, the spaces in it too. The same
+characters with other spacing (`correcthorse`) are hidden too, the same kind of false positive. A value that has fewer
+than four characters once its whitespace is taken out is only looked for as it is.
 
 A link address is also matched in these forms of a value (`addressForms`): as it is, `encodeURIComponent`,
 `encodeURI`, the form encoding a GET form uses (which also encodes `!'()~`), and the last two with `+` for a space; an
