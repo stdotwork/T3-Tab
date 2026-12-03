@@ -136,29 +136,29 @@ export function namedKey(key: string): string | undefined {
   return chord && /^[A-Za-z0-9]$/.test(last) ? parts.join('+') : undefined;
 }
 
-type Mood = 'done' | 'ask';
+type Mood = 'done' | 'doing' | 'ask';
 
-const VERBS: Record<ActAction, { done: string; ask: string }> = {
-  click: { done: 'clicked', ask: 'click' },
-  fill: { done: 'filled', ask: 'fill' },
-  type: { done: 'typed in', ask: 'type in' },
-  select: { done: 'chose an option in', ask: 'choose an option in' },
-  hover: { done: 'hovered over', ask: 'hover over' },
-  scroll: { done: 'scrolled', ask: 'scroll' },
-  press: { done: 'pressed', ask: 'press' },
-  wait: { done: 'waited', ask: 'wait' },
+const VERBS: Record<ActAction, Record<Mood, string>> = {
+  click: { done: 'clicked', doing: 'clicking', ask: 'click' },
+  fill: { done: 'filled', doing: 'filling', ask: 'fill' },
+  type: { done: 'typed in', doing: 'typing in', ask: 'type in' },
+  select: { done: 'chose an option in', doing: 'choosing an option in', ask: 'choose an option in' },
+  hover: { done: 'hovered over', doing: 'hovering over', ask: 'hover over' },
+  scroll: { done: 'scrolled', doing: 'scrolling', ask: 'scroll' },
+  press: { done: 'pressed', doing: 'pressing', ask: 'press' },
+  wait: { done: 'waited', doing: 'waiting', ask: 'wait' },
 };
 
 /** What a step does without its element: `clicked an element`, `scrolled the page`, `typed`, `pressed a key`. */
-const WITHOUT_TARGET: Record<ActAction, { done: string; ask: string }> = {
-  click: { done: 'clicked an element', ask: 'click an element' },
-  fill: { done: 'filled a field', ask: 'fill a field' },
-  type: { done: 'typed', ask: 'type' },
-  select: { done: 'chose an option', ask: 'choose an option' },
-  hover: { done: 'hovered over an element', ask: 'hover over an element' },
-  scroll: { done: 'scrolled the page', ask: 'scroll the page' },
-  press: { done: 'pressed a key', ask: 'press a key' },
-  wait: { done: 'waited', ask: 'wait' },
+const WITHOUT_TARGET: Record<ActAction, Record<Mood, string>> = {
+  click: { done: 'clicked an element', doing: 'clicking an element', ask: 'click an element' },
+  fill: { done: 'filled a field', doing: 'filling a field', ask: 'fill a field' },
+  type: { done: 'typed', doing: 'typing', ask: 'type' },
+  select: { done: 'chose an option', doing: 'choosing an option', ask: 'choose an option' },
+  hover: { done: 'hovered over an element', doing: 'hovering over an element', ask: 'hover over an element' },
+  scroll: { done: 'scrolled the page', doing: 'scrolling the page', ask: 'scroll the page' },
+  press: { done: 'pressed a key', doing: 'pressing a key', ask: 'press a key' },
+  wait: { done: 'waited', doing: 'waiting', ask: 'wait' },
 };
 
 const ARTICLE = /^[aeiou]/i;
@@ -179,9 +179,10 @@ export function fieldWords(target: ActTarget | undefined, nameMax = NAME_MAX): s
 const joinAnd = (items: readonly string[]): string => (items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
 /**
- * The steps in words. `done` is for the work log, capitalised (`Filled “Name” and “Email”, clicked “Create account”`);
- * `ask` is for a prompt, after "wants to" (`fill “Name” and “Email”, click “Create account”`). Steps in a row with the same
- * verb share it; past three phrases the rest are "and more".
+ * The steps in words. `done` is for a finished step in the work log, capitalised (`Filled “Name” and “Email”, clicked
+ * “Create account”`); `doing` for one still running or waiting on the owner, capitalised (`Filling “Name” and “Email”,
+ * clicking “Create account”`); `ask` is for a prompt, after "wants to" (`fill “Name” and “Email”, click “Create account”`).
+ * Steps in a row with the same verb share it; past three phrases the rest are "and more".
  */
 export function actStepsText(steps: readonly ActStepSummary[], mood: Mood, limits: { phrases?: number; name?: number } = {}): string {
   const phrasesMax = limits.phrases ?? PHRASES_MAX;
@@ -223,7 +224,7 @@ export function actStepsText(steps: readonly ActStepSummary[], mood: Mood, limit
     }
   }
   flush();
-  if (phrases.length === 0) return mood === 'done' ? 'Acted' : 'act';
+  if (phrases.length === 0) return { done: 'Acted', doing: 'Acting', ask: 'act' }[mood];
   const text = phrases.length > phrasesMax ? `${phrases.slice(0, Math.max(1, phrasesMax - 1)).join(', ')} and more` : phrases.join(', ');
-  return mood === 'done' ? `${text[0]?.toUpperCase() ?? ''}${text.slice(1)}` : text;
+  return mood === 'ask' ? text : `${text[0]?.toUpperCase() ?? ''}${text.slice(1)}`;
 }
