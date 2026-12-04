@@ -72,7 +72,9 @@ node loses its children, because the bullets the browser draws for a password ar
 length. A field that cannot be checked (the browser could not resolve it, or the batch failed) is redacted too, and
 its value is looked for like a secret's; a dialog that opens during the read stops the read instead. When the private
 world was destroyed by a navigation, it is made again and the batch asked once more. `slimAxNodes` keeps a node's
-value only for the roles the reader prints one for, so no other role's value leaves the extension.
+value only for the roles the reader prints one for, so no other role's value leaves the extension. The layout snapshot a
+read takes to join text ([joining text](./03_reading-pages.md#joining-text)) holds every field's value too; only the ids
+of the elements laid out as boxes are kept from it.
 
 A standalone script making the calls of the first version of this check in headless Chromium (median of 5 alternating
 runs, Chromium 159, Node 26.12) took 12 ms instead of 9 ms for 30 fields, 80 ms instead of 58 ms for 260, and 0.76 s
@@ -134,10 +136,16 @@ upper-cases its text is caught), overlapping matches joined into one marker, nev
 characters is found by its first 256 and then hidden as far as the text follows it.
 
 **Text is matched as a stream**: the lines of text of the page in document order are joined with nothing between, as
-the reader joins sibling text, so a value a page wrote one element per character, or with its first letters in a
+the reader joins inline text, so a value a page wrote one element per character, or with its first letters in a
 `<b>`, is found, and every line it covers loses its part (the first keeps the marker, the rest go empty). This also
 joins text across blocks, so two separate lines that together spell a value are hidden too (a rare false positive, on
-purpose).
+purpose). The reader does not always join pieces with nothing: it puts a space between boxes side by side and around a
+block or flex item ([joining text](./03_reading-pages.md#joining-text)), so `correct` and `horse` in two blocks print as
+`correct horse`. A value with whitespace in it is therefore also looked for with its whitespace taken out, in the stream
+with its whitespace taken out (`spacedForms` and `bareRanges` in `password.ts`): it is found whether its pieces were
+joined with a space, with none, or with both, and every line it covers loses its part, the spaces in it too. The same
+characters with other spacing (`correcthorse`) are hidden too, the same kind of false positive. A value that has fewer
+than four characters once its whitespace is taken out is only looked for as it is.
 
 A link address is also matched in these forms of a value (`addressForms`): as it is, `encodeURIComponent`,
 `encodeURI`, the form encoding a GET form uses (which also encodes `!'()~`), and the last two with `+` for a space; an

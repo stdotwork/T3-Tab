@@ -713,7 +713,8 @@ function visibleChildren(node: AxNode, byId: Map<string, AxNode>, depth = 0): Ax
  * Pieces run together with no space added where they flow as one line of text: Chromium keeps the real spaces of
  * inline text in the text itself (`$<span>1,284</span>.50` is "$", "1,284", ".50"). They flow when the node holds text
  * of its own beside them, or when both are text-level elements (`<em>`, `<sub>`). Boxes side by side with nothing
- * between them (flex items, block `<div>`s, inline blocks: "Price" and "$5") are apart by a space, as on screen.
+ * between them (flex items, block `<div>`s, inline blocks: "Price" and "$5") are apart by a space, as on screen, and so
+ * is a node the extension marked a `box` (laid out as a block or flex item), even beside its parent's own text.
  */
 function inlineText(
   byId: Map<string, AxNode>,
@@ -769,6 +770,9 @@ function inlineText(
       result = text.trim().length > MAX_TEXT ? undefined : plainInline(escapeMarks(text));
     } else if (role === 'link') result = inFlow ? linkInline(node, contents(node, depth, false), linkMark) : undefined;
     else if (classify(node, all) === 'hoist') result = contents(node, depth, inFlow);
+    // A box of its own (a block, a flex item) is apart from the text beside it, even in a node that holds text: a space
+    // at each end, which the line joining keeps at a joint and the printed line trims at its ends.
+    if (result !== undefined && node.box === true) result = { ...result, text: ` ${result.text.trim()} ` };
     busy.delete(node.id);
     memo.set(key, result ?? null);
     return result;

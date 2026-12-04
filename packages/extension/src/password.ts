@@ -223,6 +223,7 @@ export async function redactPasswordValues(
   const live = nodes.filter((node) => node.ignored !== true && !gone.has(String(node.nodeId)));
   const text = textOf(live, nodes, byNodeId, parents);
   const net = matcher(long);
+  const spaced = matcher(spacedForms(long));
   const address = matcher(addressForms(long));
   const shortNames = allShort;
   const shortAll = shortScrubber(shortNames);
@@ -234,10 +235,10 @@ export async function redactPasswordValues(
   try {
     if (budget <= 0) throw new BudgetExceeded();
     scrubFollowing();
-    scrubEverywhere(net, address, live, text, tick);
+    scrubEverywhere(net, spaced, address, live, text, tick);
   } catch (error) {
     if (!(error instanceof BudgetExceeded)) throw error;
-    hideEverything(net, address, shortAll, live, text, budget);
+    hideEverything(net, spaced, address, shortAll, live, text, budget);
   }
   return result();
 
@@ -358,6 +359,7 @@ export async function redactPasswordValues(
 /** The values, addresses and every line of text on the page, with the values taken out, also when split over elements. */
 function scrubEverywhere(
   net: Matcher,
+  spaced: Matcher,
   address: Matcher,
   live: RawNode[],
   text: RawNode[],
@@ -379,17 +381,20 @@ function scrubEverywhere(
       });
     }
   }
-  scrubText(net, text, tick);
+  scrubText(net, spaced, text, tick);
 }
 
 /**
  * The page's text, as a stream: the lines of text in document order joined with nothing between, so a value the page split
  * over elements (a span per character, the first letters in a `<b>`) is found, and every line it covers loses that part.
+ * A value with whitespace in it is also looked for with its whitespace taken out, in the stream with its whitespace taken
+ * out (`spaced`), because the reader puts a space between some pieces (boxes side by side) and none between others: so
+ * `correct horse` written as two blocks is found whichever way they are joined.
  */
-function scrubText(net: Matcher, text: RawNode[], tick: () => void): void {
+function scrubText(net: Matcher, spaced: Matcher, text: RawNode[], tick: () => void): void {
   const pieces = text.map((node) => axString(node.name).replace(/\s+/g, ' '));
   const stream = pieces.join('');
-  const found = net.ranges(stream);
+  const found = joinRanges([...net.ranges(stream), ...bareRanges(spaced, stream)]);
   if (found.length === 0) return;
   let range = 0;
   let from = 0;
@@ -418,6 +423,41 @@ function scrubText(net: Matcher, text: RawNode[], tick: () => void): void {
     }
     if (changed) setName(node, out + piece.slice(at - start));
   });
+}
+
+/** The values with whitespace in them, with their whitespace taken out: how `scrubText` looks for them in a bare stream. */
+function spacedForms(values: Iterable<string>): string[] {
+  const forms: string[] = [];
+  for (const value of values) if (/\s/.test(value)) forms.push(value.replace(/\s+/g, ''));
+  return forms;
+}
+
+/**
+ * Where the `spaced` matcher finds a value in the stream with its spaces taken out (the stream's whitespace is already one
+ * space), as positions in the stream itself: from the value's first character to its last, the spaces between included.
+ */
+function bareRanges(spaced: Matcher, stream: string): Array<[number, number]> {
+  if (spaced.size === 0) return [];
+  const kept: string[] = [];
+  const at: number[] = [];
+  for (let index = 0; index < stream.length; index += 1) {
+    if (stream.charCodeAt(index) === 32) continue;
+    kept.push(stream[index] ?? '');
+    at.push(index);
+  }
+  return spaced.ranges(kept.join('')).map(([start, end]): [number, number] => [at[start] ?? 0, (at[end - 1] ?? 0) + 1]);
+}
+
+/** Ranges in order, those that overlap joined into one. */
+function joinRanges(ranges: Array<[number, number]>): Array<[number, number]> {
+  const sorted = [...ranges].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const joined: Array<[number, number]> = [];
+  for (const [start, end] of sorted) {
+    const last = joined[joined.length - 1];
+    if (last !== undefined && start < last[1]) last[1] = Math.max(last[1], end);
+    else joined.push([start, end]);
+  }
+  return joined;
 }
 
 /** The lines of text of the page in document order: the nodes the reader prints as plain text. */
@@ -452,6 +492,7 @@ function textOf(live: RawNode[], all: RawNode[], byNodeId: Map<string, RawNode>,
  */
 function hideEverything(
   net: Matcher,
+  spaced: Matcher,
   address: Matcher,
   short: (text: string) => string | undefined,
   live: RawNode[],
@@ -479,7 +520,7 @@ function hideEverything(
       });
     }
   }
-  scrubText(net, text, () => undefined);
+  scrubText(net, spaced, text, () => undefined);
 }
 
 /** Whether the browser built the node's name from its content or from other nodes. */
