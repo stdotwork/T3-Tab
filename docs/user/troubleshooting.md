@@ -57,6 +57,15 @@ agent: an **Allow once** then still opens the tab or runs the read, and the agen
 sooner, or let the agent call again. The extension's toolbar badge shows how many prompts are waiting; a card for
 another tab has a **Go to tab** button.
 
+## "The click on e5 did not land"
+
+Another program connected to the browser's debugger, such as a screen recorder or a test tool, is taking screenshots of
+that tab with a device scale factor other than the screen's. While each screenshot is taken, Chromium sends clicks
+from other debugger clients to the wrong place on the page. Backseat Browser holds such a click back, so nothing else
+on the page is pressed, and tries again for 2 seconds before it gives up with this error. Stop the other program's
+screenshots, then let the agent try again. When part of the click had already reached the page, the error says it
+"reached it only in part" and the click is not tried again, because the page may have acted on that part.
+
 ## Which version do I have?
 
 Run the helper's launcher with `--version` (on Linux, `~/.local/share/backseat-browser/backseat-browser --version`),

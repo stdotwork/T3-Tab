@@ -100,6 +100,29 @@ async function clickOnce(steps: ActStep[] = [click]): Promise<PageActionResult> 
   return await actOnPage(session, tabId, steps, steps.map(() => 7), documentEpoch(tabId), A, reload);
 }
 
+/** The presses sent, as [x, y]. */
+function presses(): unknown[][] {
+  return browser.commands
+    .filter((command) => command.method === 'Input.dispatchMouseEvent' && command.params?.type === 'mousePressed')
+    .map((command) => [command.params?.x, command.params?.y]);
+}
+
+let inTopDocument = true;
+
+/** The page's guard, as the browser answers it: armed in the top document, then what each try's events did, in order. */
+function pageReports(...verdicts: unknown[]): void {
+  inTopDocument = true;
+  browser.commandHook = (_id, method, params) => {
+    if (method === 'DOM.resolveNode') return { object: { objectId: 'element' } };
+    if (method !== 'Runtime.callFunctionOn') return undefined;
+    const body = String(params?.functionDeclaration);
+    if (body.includes('this.inDocument')) return { result: { value: inTopDocument } };
+    if (body.includes('this.stop()')) return { result: { value: verdicts.shift() ?? { landed: true, missed: null } } };
+    if (body.includes('lifetimeMs')) return { result: { objectId: 'guard' } };
+    return undefined;
+  };
+}
+
 beforeAll(() => {
   browser.install();
   initCdp();
@@ -166,6 +189,60 @@ describe('a click', () => {
     expect(result.dialog).toMatch(/waiting on a JavaScript alert: "Hovered"/);
     // The browser queues the press behind the dialog: the page gets it once the dialog is answered.
     expect(log).toEqual(['focus on', 'sent mouseMoved', 'sent mousePressed']);
+  });
+
+  it('that the page got none of, at a scaled point, is sent again at the point times that scale', async () => {
+    // The page got the first try at half the point (10, 5), as while another client's screenshot with a device scale
+    // factor of 2 runs, and the second where it was meant to land.
+    pageReports({ landed: false, missed: { x: 5, y: 2.5 } }, { landed: true, missed: null });
+    const result = await clickOnce();
+    expect(result.failure).toBeUndefined();
+    expect(presses()).toEqual([
+      [10, 5],
+      [20, 10],
+    ]);
+  });
+
+  it('that the page got part of is not sent again, and fails in one line', async () => {
+    // The press landed, then the scale came on and the release went to half the point.
+    pageReports({ landed: true, missed: { x: 5, y: 2.5 } });
+    const result = await clickOnce();
+    expect(result.failure).toMatchObject({ step: 1, action: 'click' });
+    expect(result.failure?.error).toMatch(/^The click on e1 reached it only in part: the browser delivered the rest at \(5, 3\) instead of \(10, 5\), so that was held back\. It was not sent again/);
+    expect(result.failure?.error).not.toContain('\n');
+    expect(presses()).toEqual([[10, 5]]);
+  });
+
+  it('fails in one line, saying where the browser delivered it, when no try lands', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // Not the point divided by a scale: every try goes to the point again, until the time is up (2.1 s after three).
+      pageReports(...Array.from({ length: 3 }, () => ({ landed: false, missed: { x: 200, y: 3 } })));
+      browser.beforeCommand = (_id, method, params) => {
+        if (method === 'Runtime.callFunctionOn' && String(params?.functionDeclaration).includes('this.stop()')) vi.setSystemTime(Date.now() + 700);
+      };
+      const result = await clickOnce();
+      expect(result.failure).toMatchObject({ step: 1, action: 'click' });
+      expect(result.failure?.error).toMatch(/^The click on e1 did not land: for 2 seconds the browser delivered it at \(200, 3\) instead of \(10, 5\), so it was held back and nothing was clicked\./);
+      expect(result.failure?.error).not.toContain('\n');
+      expect(presses()).toEqual([
+        [10, 5],
+        [10, 5],
+        [10, 5],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('inside a frame that cannot be watched is not sent, and fails in one line', async () => {
+    // The element is not in the top document, and no frame of the page shows its document.
+    pageReports();
+    inTopDocument = false;
+    const result = await clickOnce();
+    expect(result.failure).toMatchObject({ step: 1, action: 'click' });
+    expect(result.failure?.error).toMatch(/^The click on e1 was not sent: where it lands cannot be checked inside its frame \(its frame was not found\)\. Read the page again\.$/);
+    expect(presses()).toEqual([]);
   });
 
   it('stops the batch when a page from another origin came and went while its input ran', async () => {
