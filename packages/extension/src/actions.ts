@@ -15,7 +15,7 @@ import {
   sendCommand,
   setRecoveryOrigin,
 } from './cdp';
-import { armClickGuard } from './click-guard';
+import { armClickGuard, type GuardVerdict } from './click-guard';
 import { formatChecks, formatError, SET_VALUE_IN, setFocusedValueExpression, type SetValueResult } from './field-values';
 import { noteOwnerFilled, readPage, rememberPageSecrets } from './page';
 import { originOf } from './permissions';
@@ -477,30 +477,35 @@ const CLICK_LAND_MS = 2_000;
 const CLICK_RETRY_MS = 50;
 
 /**
- * Clicks the element and checks, from inside the page, that the click arrived where it was sent (`click-guard.ts`).
- * While another debugger client takes a screenshot of the tab with device emulation on (a recorder or a test tool with
- * a device scale factor of 2, say), Chromium draws the page at that scale until the capture ends and the page gets
- * injected input at the point divided by it: the click lands on whatever is there instead. The guard holds such a click
- * back, and the next try is sent at the point times the scale the miss showed, which lands while the capture lasts. A
- * try sent that way after the capture ended is held back in turn, and the one after it goes to the point again. The step
- * fails, in one line, when no try landed within `CLICK_LAND_MS`.
+ * Clicks the element and checks, from inside the page, where the click arrived (`click-guard.ts`). While another
+ * debugger client takes a screenshot of the tab with device emulation on (a recorder or a test tool with a device scale
+ * factor of 2, say), Chromium draws the page at that scale until the capture ends and the page gets injected input at
+ * the point divided by it, so the click would press whatever is there. The guard holds such a try back. A try that the
+ * page got none of is sent again, at the point times the scale the miss showed, which lands while the capture lasts; a
+ * try sent that way after the capture ended is held back in turn, and the next goes to the point again. A try that the
+ * page got part of (a press that landed before the scale came on) is never sent again, since the page may have acted on
+ * that part: the step fails. So does a click no try of which landed within `CLICK_LAND_MS`.
  */
 async function clickLanding(tabId: number, backendId: number, ref: string, point: PixelPoint): Promise<void> {
   const deadline = Date.now() + CLICK_LAND_MS;
+  const at = (where: PixelPoint): string => `(${Math.round(where.x)}, ${Math.round(where.y)})`;
   let send = point;
   for (;;) {
-    const guard = await armClickGuard(tabId, backendId, point.x, point.y);
+    const guard = await armClickGuard(tabId, backendId, ref, send, point);
+    let verdict: GuardVerdict | undefined;
     try {
       await clickAt(tabId, send);
-    } catch (error) {
-      // A dialog holds the page, or the document went: the guard ends with its click, its world or its lifetime.
-      void guard?.disarm();
-      throw error;
+    } finally {
+      verdict = await guard?.disarm();
     }
-    const missed = await guard?.disarm();
+    const missed = verdict?.missed;
     if (missed === undefined) return;
+    if (verdict?.landed === true) {
+      throw new Error(
+        `The click on ${ref} reached it only in part: the browser delivered the rest at ${at(missed)} instead of ${at(point)}, so that was held back. It was not sent again, as the page may have acted on the part it got; read the page before trying again.`,
+      );
+    }
     if (Date.now() >= deadline) {
-      const at = (where: PixelPoint): string => `(${Math.round(where.x)}, ${Math.round(where.y)})`;
       throw new Error(
         `The click on ${ref} did not land: for ${CLICK_LAND_MS / 1_000} seconds the browser delivered it at ${at(missed)} instead of ${at(point)}, so it was held back and nothing was clicked. Another debugger client taking screenshots of this tab with device emulation (a recorder or test tool) does this; stop it and try again.`,
       );
@@ -512,14 +517,14 @@ async function clickLanding(tabId: number, backendId: number, ref: string, point
 
 /**
  * Where to send the next try when the page got the last one, sent at `sent`, at `arrived`: at `point` times the scale
- * the browser divided it by. Undefined when the miss is not one uniform scale of what was sent.
+ * the browser divided it by. Undefined when the miss is not the sent point divided by one scale above 1.
  */
 function scaledFor(point: PixelPoint, sent: PixelPoint, arrived: PixelPoint): PixelPoint | undefined {
-  if (!(sent.x >= 1 && sent.y >= 1 && arrived.x >= 1 && arrived.y >= 1)) return undefined;
-  const scaleX = sent.x / arrived.x;
-  const scaleY = sent.y / arrived.y;
-  if (Math.abs(scaleX / scaleY - 1) > 0.05) return undefined;
-  const scale = (scaleX + scaleY) / 2;
+  const length = arrived.x * arrived.x + arrived.y * arrived.y;
+  if (length < 1) return undefined;
+  const scale = (sent.x * arrived.x + sent.y * arrived.y) / length;
+  if (!(scale > 1 && scale <= 8)) return undefined;
+  if (Math.abs(sent.x / scale - arrived.x) > 2 || Math.abs(sent.y / scale - arrived.y) > 2) return undefined;
   return { x: point.x * scale, y: point.y * scale };
 }
 
