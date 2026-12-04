@@ -144,6 +144,9 @@ export async function checkPermissions({ mcpClient, mcpClientB, page, serviceWor
   await serviceWorker.evaluate(() => chrome.storage.local.remove('permissionTimeoutMs'));
   console.log(`Prompt timeout: declined after ${timeoutElapsed} ms`);
 
+  await checkPromptOutlivesRequestTimeout({ mcpClient, serviceWorker, sessionA, tabA });
+  await checkCancelledCallWithdrawsPrompt({ mcpClient, serviceWorker, sessionA, tabA, actionRef });
+
   await panelRequest(serviceWorker, { type: 'panel.shareTab', sessionId: sessionA.id, tabId: ownerTab.id });
   const unsharedWhileWaiting = rawCall(mcpClient, 'act', { tab: ownerTab.id, steps: [{ action: 'scroll', dy: 1 }] });
   const unsharePrompt = await waitForPrompt(serviceWorker, (prompt) => prompt.session.id === sessionA.id && prompt.tool === 'act');
@@ -673,6 +676,59 @@ async function waitForSessions(serviceWorker, minimum) {
     await sleep(100);
   }
   throw new Error(`The panel did not list ${minimum} MCP sessions`);
+}
+
+/** The daemon gives a request 30 seconds of its own; a prompt answered after that still gets the agent its result. */
+async function checkPromptOutlivesRequestTimeout({ mcpClient, serviceWorker, sessionA, tabA }) {
+  const slowAnswer = rawCall(mcpClient, 'run_js', { tab: tabA, expression: 'document.title' });
+  const prompt = await waitForPrompt(serviceWorker, (waiting) => waiting.session.id === sessionA.id && waiting.tool === 'run_js');
+  const waitedFrom = Date.now();
+  await sleep(32_000);
+  await decidePrompt(serviceWorker, prompt.id, 'allow-once');
+  const result = await slowAnswer;
+  assert(result.isError !== true && text(result) === '"Permission A"', `A prompt answered after 30 seconds did not reach the agent: ${text(result)}`);
+  console.log(`Prompt answered after ${Math.round((Date.now() - waitedFrom) / 1_000)} s: run_js still returned ${text(result)}`);
+}
+
+/** A tool call the agent's client cancels withdraws its prompt, and an answer after that runs nothing. */
+async function checkCancelledCallWithdrawsPrompt({ mcpClient, serviceWorker, sessionA, tabA, actionRef }) {
+  // The page counts clicks on its button, so a click the cancelled call made would show.
+  const clicks = async () => await serviceWorker.evaluate(async (id) => {
+    const [frame] = await chrome.scripting.executeScript({
+      target: { tabId: id },
+      world: 'MAIN',
+      func: () => {
+        if (window.__clicksCounted !== true) {
+          window.__clicksCounted = true;
+          window.__clicks = 0;
+          document.getElementById('act-a')?.addEventListener('click', () => { window.__clicks += 1; });
+        }
+        return window.__clicks;
+      },
+    });
+    return frame?.result;
+  }, tabA);
+  const clicksBefore = await clicks();
+  assert(clicksBefore === 0, `The click counter did not start at 0: ${clicksBefore}`);
+  const call = new AbortController();
+  const cancelled = mcpClient.callTool({ name: 'act', arguments: { tab: tabA, steps: [{ action: 'click', ref: actionRef }] } }, undefined, { signal: call.signal });
+  cancelled.catch(() => undefined);
+  const prompt = await waitForPrompt(serviceWorker, (waiting) => waiting.session.id === sessionA.id && waiting.tool === 'act');
+  call.abort();
+  for (let attempt = 0; attempt < 50 && (await pendingPrompts(serviceWorker)).some((waiting) => waiting.id === prompt.id); attempt += 1) await sleep(100);
+  const left = await pendingPrompts(serviceWorker);
+  assert(!left.some((waiting) => waiting.id === prompt.id), `The cancelled call's prompt is still waiting: ${JSON.stringify(left)}`);
+  let late;
+  try {
+    await decidePrompt(serviceWorker, prompt.id, 'allow-once');
+  } catch (error) {
+    late = error;
+  }
+  assert(late !== undefined && /no longer waiting/.test(late.message), `A late Allow once on a withdrawn prompt was accepted: ${late?.message}`);
+  await sleep(500);
+  const clicksAfter = await clicks();
+  assert(clicksAfter === clicksBefore, `The cancelled act ran: ${clicksBefore} completions before, ${clicksAfter} after`);
+  console.log('Cancelled act: its prompt was withdrawn, a late Allow once was refused and nothing was clicked');
 }
 
 async function waitForPrompt(serviceWorker, match) {

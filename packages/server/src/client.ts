@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   PROTOCOL_VERSION,
   type ClaimFileProblem,
+  type ControlCancelMessage,
   type ControlEvent,
   type ControlRequest,
   type ControlResponse,
@@ -24,6 +25,7 @@ const LOCK_STALE_MS = 30_000;
 const CONTROL_TIMEOUT_MS = 5_000;
 // Longer than the daemon waits on the browser, so the daemon's own error arrives first.
 export const TOOL_TIMEOUT_MS = 310_000;
+const TOOL_CANCELLED = 'The tool call was cancelled';
 const CONNECTION_CLOSED =
   'The Backseat Browser session connection closed, so this call did not finish and its result is unknown. The next tool call starts a new session.';
 
@@ -135,8 +137,13 @@ export class DaemonSession {
     }
   }
 
-  async callTool(method: ToolMethod, params: Record<string, unknown>): Promise<ToolContent[]> {
+  /**
+   * Runs a browser tool. When `signal` aborts (the agent's client cancelled the call) or the call times out, the daemon
+   * is told, so the browser withdraws a prompt still waiting for it.
+   */
+  async callTool(method: ToolMethod, params: Record<string, unknown>, signal?: AbortSignal): Promise<ToolContent[]> {
     const session = await this.register();
+    if (signal?.aborted === true) throw new Error(TOOL_CANCELLED);
     const response = await this.request(
       {
         type: 'control.request',
@@ -147,6 +154,7 @@ export class DaemonSession {
         params,
       },
       TOOL_TIMEOUT_MS,
+      { signal },
     );
     if (!response.ok) throw new Error(response.error);
     if (!('content' in response.result)) throw new Error('Backseat Browser daemon returned an unexpected reply');
@@ -202,22 +210,54 @@ export class DaemonSession {
     }
   }
 
-  private async request(request: ControlRequest, timeoutMs: number): Promise<ControlResponse> {
+  /**
+   * Sends a request and waits for its answer. With `cancellable`, a request this side stops waiting for (it timed out,
+   * or the signal aborted) is cancelled at the daemon too.
+   */
+  private async request(
+    request: ControlRequest,
+    timeoutMs: number,
+    cancellable?: { signal: AbortSignal | undefined },
+  ): Promise<ControlResponse> {
     const socket = this.socket;
     if (socket === undefined || socket.readyState !== WebSocket.OPEN) {
       throw new Error(CONNECTION_CLOSED);
     }
+    const signal = cancellable?.signal;
     return await new Promise<ControlResponse>((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const giveUp = (error: Error): void => {
+        const waiting = this.pending.get(request.requestId);
+        if (waiting === undefined) return;
         this.pending.delete(request.requestId);
-        reject(new Error('Backseat Browser daemon did not answer the control request'));
-      }, timeoutMs);
-      this.pending.set(request.requestId, { resolve, reject, timer });
+        clearTimeout(waiting.timer);
+        if (cancellable !== undefined && socket.readyState === WebSocket.OPEN) {
+          const cancel: ControlCancelMessage = { type: 'control.cancel', protocolVersion: PROTOCOL_VERSION, requestId: request.requestId };
+          socket.send(JSON.stringify(cancel));
+        }
+        waiting.reject(error);
+      };
+      const onAbort = (): void => giveUp(new Error(TOOL_CANCELLED));
+      const timer = setTimeout(() => giveUp(new Error('Backseat Browser daemon did not answer the control request')), timeoutMs);
+      const settled = (): void => signal?.removeEventListener('abort', onAbort);
+      this.pending.set(request.requestId, {
+        resolve: (response) => {
+          settled();
+          resolve(response);
+        },
+        reject: (error) => {
+          settled();
+          reject(error);
+        },
+        timer,
+      });
+      signal?.addEventListener('abort', onAbort, { once: true });
       socket.send(JSON.stringify(request), (error?: Error | null) => {
         if (error === undefined || error === null) return;
+        const waiting = this.pending.get(request.requestId);
+        if (waiting === undefined) return;
         clearTimeout(timer);
         this.pending.delete(request.requestId);
-        reject(error);
+        waiting.reject(error);
       });
     });
   }

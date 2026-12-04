@@ -89,10 +89,39 @@ cannot tell them from names a program running as the owner made up, which is out
 same way (`parsePromptNotice`), so the question in the agent's thread names the action too.
 
 A prompt can time out (60 seconds by default, `permissionTimeoutMs` in `chrome.storage.local`, `runtime.ts`) or be
-declined, and one session may have at most three waiting prompts. The daemon gives up on a browser request after 30
-seconds, 300 for `page.act` (`REQUEST_TIMEOUT_MS` in `browser-link.ts`), so a read, open, `goto`, screenshot or
-`run_js` prompt left for more than 30 seconds fails the tool call while its card stays up; an answer after that still
-runs the request in the browser, and nobody gets its result. The side panel keeps
+declined, and one session may have at most three waiting prompts.
+
+The daemon gives a browser request 30 seconds of its own, 300 for `page.act` (`REQUEST_TIMEOUT_MS` in
+`browser-link.ts`), and does not count the time one of its prompts waits: the extension names the request in its
+`browser.promptOpened` notice, and the request's own time starts again when its last prompt closes. No request
+waits more than 300 seconds in all, prompts included (`MAX_REQUEST_MS`), which is under the MCP server's 310
+(`TOOL_TIMEOUT_MS` in `client.ts`), so the daemon's error comes first.
+
+When the daemon stops waiting for a request, it sends the extension `browser.cancel`: the request ran out of time, or
+the MCP server cancelled its tool call, because the agent's client sent `notifications/cancelled` or the call passed the
+MCP server's 310 seconds (`control.cancel`). The extension then withdraws a prompt or a
+[request for a value](./06_secrets-and-redaction.md#the-card) still waiting for that request (`requester` in
+`PermissionPrompts.authorize`), its question in the agent's thread closes, and a later answer finds nothing to decide.
+A control connection that closes cancels its tool calls the same way, a link to the daemon that closes cancels the
+requests that came over it, and a session that ends cancels its own prompts (`cancelSession`).
+
+A cancelled request sends the page no command it has not sent yet (`assertStillWanted` in `src/cancel.ts`), whether a
+prompt, a site setting or Full access let it through, and also when the owner's Allow once was applied just before the
+cancel arrived. The check runs after `authorize`, and again immediately before each command that changes or reads the
+page, with no wait in between: the load (`Page.navigate`, a reload or a step through history, in `navigated` in
+`tabs.ts`), the start of a read (`readPage`), `Page.captureScreenshot`, the `run_js` script's `Runtime.evaluate`, closing
+a tab, and in each `act` step every scroll into view, focus, value set, click, mouse move, key, typed text, wheel scroll
+and dialog answer, typing a value the owner entered included. A request Full access let through is listed among the
+requests it allowed only once it passes that check. Not covered: a command already sent runs to its end and is not
+taken back (a click's press and release, a key's down and up, a wheel scroll, a script; a read or screenshot already
+under way finishes and its result is dropped). A tab already created for an open whose load was cancelled is closed
+again.
+
+Both ends must have this change: an extension without it sends no request id, so the prompts of a read, a screenshot, a
+load and `run_js` still count against their request's 30 seconds (an `act` keeps its 300), and a daemon without it
+never cancels. `PROTOCOL_VERSION` was not raised for it.
+
+The side panel keeps
 prompt rows stable and disables a prompt's buttons for 500 ms when it appears, again whenever a row is removed or
 inserted above another, whenever it becomes the card Enter and Escape answer, and when the panel is shown again after
 it was hidden. A thread's T3 approval is in the same lock list as the browser prompts (after them), so a prompt

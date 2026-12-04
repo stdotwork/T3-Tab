@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   PROTOCOL_VERSION,
+  type ControlCancelMessage,
   type ControlResponse,
   type ToolMethod,
   type ToolSession,
@@ -11,7 +12,7 @@ import { WebSocket, type RawData } from 'ws';
 import { CLAIM_CODE } from './agents/claim-file.js';
 import type { Agents } from './agents/conversations.js';
 import { t3ThreadOfPeer, type ControlPeer } from './agents/t3-thread-identity.js';
-import type { BrowserConnection } from './browser-link.js';
+import { withSignal, type BrowserConnection } from './browser-link.js';
 import {
   isControlRequest,
   makeSessionName,
@@ -39,6 +40,8 @@ export interface ControlState {
   peers: Map<WebSocket, ControlPeer>;
   /** The T3 thread each connection's process was shown to run for, settled once per connection. */
   t3Threads: Map<WebSocket, Promise<string | undefined>>;
+  /** The tool calls each connection is waiting on, by its request id, so it can cancel them. */
+  calls: Map<WebSocket, Map<string, AbortController>>;
   /** Why the extension's last connection was refused (another protocol version), until one is accepted. */
   browserRefused?: { reason: string; at: number };
 }
@@ -66,6 +69,11 @@ export function handleControlMessage(
 ): void {
   const { sessions } = control;
   const value = parseJson(data);
+  if (isControlCancel(value)) {
+    // The MCP server stopped waiting: the browser withdraws a prompt still waiting for this call.
+    control.calls.get(webSocket)?.get(value.requestId)?.abort();
+    return;
+  }
   if (!isControlRequest(value)) {
     sendControlError(webSocket, null, 'Invalid control request');
     return;
@@ -146,6 +154,10 @@ async function answerTool(
   agents: Agents,
   request: { requestId: string; method: string; session?: unknown; params?: unknown },
 ): Promise<void> {
+  const call = new AbortController();
+  const calls = control.calls.get(webSocket) ?? new Map<string, AbortController>();
+  control.calls.set(webSocket, calls);
+  calls.set(request.requestId, call);
   try {
     const registered = control.sessions.get(webSocket);
     if (registered === undefined) throw new Error('Session is not registered on this control connection');
@@ -162,7 +174,7 @@ async function answerTool(
     // Register only the session making this request. A new extension connection never learns other sessions.
     await connection.request(registered, 'session.register', registerParams(await control.t3Threads.get(webSocket)));
     await redeemClaim(webSocket, connection, registered, control, agents);
-    const content = await runTool(connection, registered, request.method as ToolMethod, request.params as Record<string, unknown>);
+    const content = await runTool(withSignal(connection, call.signal), registered, request.method as ToolMethod, request.params as Record<string, unknown>);
     if (webSocket.readyState !== WebSocket.OPEN) return;
     const response: ControlResponse = {
       type: 'control.response',
@@ -176,7 +188,16 @@ async function answerTool(
     if (webSocket.readyState === WebSocket.OPEN) {
       sendControlError(webSocket, request.requestId, error instanceof Error ? error.message : String(error));
     }
+  } finally {
+    calls.delete(request.requestId);
+    if (calls.size === 0 && control.calls.get(webSocket) === calls) control.calls.delete(webSocket);
   }
+}
+
+function isControlCancel(value: unknown): value is ControlCancelMessage {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return candidate.type === 'control.cancel' && candidate.protocolVersion === PROTOCOL_VERSION && typeof candidate.requestId === 'string';
 }
 
 /**

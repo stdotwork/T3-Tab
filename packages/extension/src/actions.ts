@@ -1,5 +1,6 @@
 import { actStepRef, type ActAction, type ActFailure, type ActStep, type PageActionResult } from '@backseat-browser/protocol';
 
+import { assertStillWanted, RequestCancelledError } from './cancel';
 import {
   answerDialog,
   blockedLoadCount,
@@ -74,9 +75,12 @@ export async function actOnPage(
   expectedOrigin: string,
   reloadSession: () => Promise<StoredSession>,
   askSecret?: AskSecret,
+  /** Aborts when the background program stops waiting for the batch: no step starts after that. */
+  signal?: AbortSignal,
 ): Promise<PageActionResult> {
   setRecoveryOrigin(tabId, expectedOrigin);
   await ensureAttached(tabId);
+  const stillWanted = (): void => assertStillWanted(signal);
   let releaseFocus: (() => Promise<void>) | undefined;
   try {
     return await runSteps();
@@ -145,6 +149,8 @@ export async function actOnPage(
     const step = steps[index];
     if (step === undefined) continue;
     const action = actionOf(step);
+    // Nobody waits for the batch any more: the steps already sent stay done, the rest do not start.
+    assertStillWanted(signal);
 
     // Field changes since the last settle may have started work the page answers a moment later: a debounced check
     // that enables Submit, a navigation on a timer. Settle once before a step that acts on the page's answer, not
@@ -173,6 +179,8 @@ export async function actOnPage(
         // A tab the owner took while the batch ran: the step stops here, without asking them for a value.
         await assertNotOwnerUsing(tabId);
         secretValue = await askSecret(index);
+        // A value entered as the batch was given up is never typed.
+        assertStillWanted(signal);
         // Remembered before it is typed, so the page's reads, title and address hide it whatever happens next.
         rememberSecrets(tabId, [secretValue]);
         const filledId = backendIds[index];
@@ -194,7 +202,7 @@ export async function actOnPage(
         fieldsChanged = false;
       }
       if (dialog !== undefined) {
-        await answerDialogStep(tabId, step, expectedOrigin);
+        await answerDialogStep(tabId, step, expectedOrigin, stillWanted);
       } else if (ref !== undefined) {
         releaseFocus ??= await holdInputFocus(tabId);
         // Live, not the value kept after the last settle: a step that skipped its settle may have replaced the document.
@@ -204,19 +212,20 @@ export async function actOnPage(
         }
         const backendId = backendIds[index];
         if (backendId === undefined || backendId === null) throw staleRef(ref, 'the ref has no DOM node id');
-        await runElementStep(tabId, run, backendId, ref);
+        await runElementStep(tabId, run, backendId, ref, stillWanted);
       } else if (waitMs !== undefined) {
         // Waited out by the settle below, which watches the page meanwhile.
         settleMinMs = waitMs;
       } else {
         if (action !== 'wait') releaseFocus ??= await holdInputFocus(tabId);
-        await runPageStep(tabId, step);
+        await runPageStep(tabId, step, stillWanted);
       }
       // CDP input goes to whatever document is current, with or without a ref. A new document on the
       // approved origin is fine (a key press that submits a form replaces it); one from another origin
       // may have taken the input, so the batch stops.
       if (action !== 'wait') assertSameOriginSince(tabId, epoch, expectedOrigin, action);
     } catch (error) {
+      if (error instanceof RequestCancelledError) throw error;
       // The step ran and the page opened a dialog; the next step can answer it.
       if (!(error instanceof DialogOpenError)) {
         const message = error instanceof Error ? error.message : String(error);
@@ -308,7 +317,7 @@ function changesNoField(action: ActAction): boolean {
 }
 
 /** While a dialog is open: Enter accepts it, Escape dismisses it, and `type` holds a prompt's text. */
-async function answerDialogStep(tabId: number, step: ActStep, expectedOrigin: string): Promise<void> {
+async function answerDialogStep(tabId: number, step: ActStep, expectedOrigin: string, before: BeforeInput): Promise<void> {
   const dialog = openDialog(tabId);
   if (dialog === undefined) return;
   const sameSite = originOf(dialog.url) === expectedOrigin && !dialogNotice(tabId, dialog).includes('another site');
@@ -322,10 +331,12 @@ async function answerDialogStep(tabId: number, step: ActStep, expectedOrigin: st
   }
   const answer = 'press' in step ? plainKeyName(step.press.key) : undefined;
   if (answer === 'Escape') {
+    before();
     await answerDialog(tabId, false, undefined, dialog);
     return;
   }
   if (answer === 'Enter' && sameSite) {
+    before();
     await answerDialog(tabId, true, dialog.type === 'prompt' ? (dialog.input ?? dialog.defaultPrompt) : undefined, dialog);
     return;
   }
@@ -354,45 +365,60 @@ async function assertActAccess(session: StoredSession, tabId: number, expectedOr
   await assertNotOwnerUsing(tabId);
 }
 
-async function runElementStep(tabId: number, step: ActStep, backendId: number, ref: string): Promise<void> {
+/** Called right before each command that changes the page; throws once nobody waits for the batch. */
+type BeforeInput = () => void;
+
+async function runElementStep(tabId: number, step: ActStep, backendId: number, ref: string, before: BeforeInput): Promise<void> {
   switch (actionOf(step)) {
     case 'click': {
+      before();
       const point = await elementPoint(tabId, backendId, ref);
-      await clickLanding(tabId, backendId, ref, point);
+      await clickLanding(tabId, backendId, ref, point, before);
       return;
     }
     case 'hover': {
+      before();
       const point = await elementPoint(tabId, backendId, ref);
+      before();
       await sendCommand(tabId, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
       return;
     }
     case 'fill':
       if (!('fill' in step)) return;
       if (!('value' in step.fill)) throw new Error('The owner has not entered the value');
+      before();
       await scrollElementIntoView(tabId, backendId, ref);
+      before();
       await focusElement(tabId, backendId, ref);
       // A date, a time, a color or a range takes its value whole; any other field is selected for the text to replace.
-      if ((await setValueOrSelect(tabId, backendId, ref, step.fill.value)) === 'set') return;
+      if ((await setValueOrSelect(tabId, backendId, ref, step.fill.value, before)) === 'set') return;
+      before();
       if (step.fill.value === '') await pressKey(tabId, 'Backspace');
       else await sendCommand(tabId, 'Input.insertText', { text: step.fill.value });
       return;
     case 'type':
       if (!('type' in step)) return;
       if (step.type.ref !== undefined) {
+        before();
         await scrollElementIntoView(tabId, backendId, ref);
+        before();
         await focusElement(tabId, backendId, ref);
       }
       // A date, a time, a color or a range takes the text as its whole value; it is the focused element after a click
       // on one of its parts as well as after a focus.
+      before();
       if ((await setFocusedValue(tabId, step.type.text, step.type.ref === undefined ? 'The focused field' : ref)) === 'set') return;
+      before();
       await sendCommand(tabId, 'Input.insertText', { text: step.type.text });
       return;
     case 'select':
       if (!('select' in step)) return;
+      before();
       await scrollElementIntoView(tabId, backendId, ref);
-      await selectOption(tabId, backendId, ref, step.select.value);
+      await selectOption(tabId, backendId, ref, step.select.value, before);
       return;
     case 'scroll':
+      before();
       await scrollElementIntoView(tabId, backendId, ref);
       return;
     default:
@@ -400,21 +426,25 @@ async function runElementStep(tabId: number, step: ActStep, backendId: number, r
   }
 }
 
-async function runPageStep(tabId: number, step: ActStep): Promise<void> {
+async function runPageStep(tabId: number, step: ActStep, before: BeforeInput): Promise<void> {
   switch (actionOf(step)) {
     case 'type':
       if (!('type' in step)) return;
       // Typed into the focused element: a date, a time, a color or a range there (a click on one of its parts focuses it)
       // takes the text as its whole value.
+      before();
       if ((await setFocusedValue(tabId, step.type.text, 'The focused field')) === 'set') return;
+      before();
       await sendCommand(tabId, 'Input.insertText', { text: step.type.text });
       return;
     case 'press':
       if (!('press' in step)) return;
+      before();
       await pressKey(tabId, step.press.key);
       return;
     case 'scroll':
       if (!('scroll' in step)) return;
+      before();
       await scrollPage(tabId, step.scroll.dx ?? 0, step.scroll.dy ?? 0);
       return;
     case 'wait':
@@ -486,7 +516,7 @@ const CLICK_RETRY_MS = 50;
  * page got part of (a press that landed before the scale came on) is never sent again, since the page may have acted on
  * that part: the step fails. So does a click no try of which landed within `CLICK_LAND_MS`.
  */
-async function clickLanding(tabId: number, backendId: number, ref: string, point: PixelPoint): Promise<void> {
+async function clickLanding(tabId: number, backendId: number, ref: string, point: PixelPoint, before: BeforeInput): Promise<void> {
   const deadline = Date.now() + CLICK_LAND_MS;
   const at = (where: PixelPoint): string => `(${Math.round(where.x)}, ${Math.round(where.y)})`;
   let send = point;
@@ -494,6 +524,8 @@ async function clickLanding(tabId: number, backendId: number, ref: string, point
     const guard = await armClickGuard(tabId, backendId, ref, send, point);
     let verdict: GuardVerdict | undefined;
     try {
+      // Each attempt, the first and one after a miss, is a new click.
+      before();
       await clickAt(tabId, send);
     } finally {
       verdict = await guard?.disarm();
@@ -541,7 +573,7 @@ async function focusElement(tabId: number, backendId: number, ref: string): Prom
  * focuses it and selects what it holds for the text that replaces it. Fails with the format the input takes
  * when the value does not fit it.
  */
-async function setValueOrSelect(tabId: number, backendId: number, ref: string, value: string): Promise<'set' | 'text'> {
+async function setValueOrSelect(tabId: number, backendId: number, ref: string, value: string, before: BeforeInput): Promise<'set' | 'text'> {
   let resolved: ResolvedNode;
   try {
     resolved = await sendCommand<ResolvedNode>(tabId, 'DOM.resolveNode', { backendNodeId: backendId });
@@ -551,6 +583,7 @@ async function setValueOrSelect(tabId: number, backendId: number, ref: string, v
   const objectId = resolved.object?.objectId;
   if (objectId === undefined) throw staleRef(ref, 'the element has no JavaScript object');
   const wanted = value.trim();
+  before();
   const answer = await sendCommand<EvaluateResult>(tabId, 'Runtime.callFunctionOn', {
     objectId,
     functionDeclaration: SET_VALUE_IN,
@@ -579,7 +612,7 @@ function setValueOutcome(answer: EvaluateResult, ref: string, wanted: string): '
   return result !== undefined && 'set' in result ? 'set' : 'text';
 }
 
-async function selectOption(tabId: number, backendId: number, ref: string, value: string): Promise<void> {
+async function selectOption(tabId: number, backendId: number, ref: string, value: string, before: BeforeInput): Promise<void> {
   let resolved: ResolvedNode;
   try {
     resolved = await sendCommand<ResolvedNode>(tabId, 'DOM.resolveNode', { backendNodeId: backendId });
@@ -588,6 +621,7 @@ async function selectOption(tabId: number, backendId: number, ref: string, value
   }
   const objectId = resolved.object?.objectId;
   if (objectId === undefined) throw staleRef(ref, 'the element has no JavaScript object');
+  before();
   const selected = await sendCommand<{ result?: { value?: unknown } }>(tabId, 'Runtime.callFunctionOn', {
     objectId,
     functionDeclaration: `function (wanted) {

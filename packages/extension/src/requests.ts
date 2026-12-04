@@ -11,13 +11,14 @@ import type {
 import { summaryForSteps } from '@backseat-browser/protocol';
 
 import { actOnPage } from './actions';
+import { assertStillWanted } from './cancel';
 import { claimTabs } from './claims';
 import { ensureAttached, setRecoveryOrigin } from './cdp';
 import { evaluatePage } from './evaluate';
 import { openedMark, openedSince, type OpenedTab } from './opened-tabs';
 import { readPage } from './page';
 import { assertNotOwnerUsing } from './owner-use';
-import { originOf, promptAddress, restrictedPageError, type AuthorizeResult, type PromptTab } from './permissions';
+import { originOf, promptAddress, restrictedPageError, type AuthorizeResult, type PromptRequester, type PromptTab } from './permissions';
 import { claimStore, permissionPrompts, secretRequests, sessionStore, siteStore } from './runtime';
 import { captureViewport } from './screenshot';
 import { pageTextLength, settleSnapshot, sleep, type SettleSnapshot } from './settle';
@@ -66,8 +67,12 @@ async function recordApproval(pass: AuthorizeResult, sessionId: string, tabId: n
   if (pass !== 'full-access') await sessionStore.approveOrigin(sessionId, tabId, origin);
 }
 
-/** Runs one request from the background program and returns its result. Throws a readable message on failure. */
-export async function handleRequest(request: BrowserRequestMessage): Promise<unknown> {
+/**
+ * Runs one request from the background program and returns its result. Throws a readable message on failure. `signal`
+ * aborts when the background program stops waiting for the request: a prompt still waiting for it is withdrawn.
+ */
+export async function handleRequest(request: BrowserRequestMessage, signal?: AbortSignal): Promise<unknown> {
+  const requester: PromptRequester | undefined = signal === undefined ? undefined : { requestId: request.requestId, signal };
   if (request.method === 'session.register') {
     await sessionStore.register(request.session, request.params.t3ThreadId);
     return { registered: true } satisfies BrowserMethods['session.register']['result'];
@@ -80,6 +85,7 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
   }
 
   const session = await registeredSession(request.session);
+  assertStillWanted(signal);
   switch (request.method) {
     case 'session.claim': {
       const shared = await claimTabs(claimStore, sessionStore, session.id, request.params.code, request.params.route);
@@ -99,27 +105,30 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
     case 'tabs.list':
       return { tabs: await listTabs(session, tabAccess(session)) } satisfies BrowserMethods['tabs.list']['result'];
     case 'tabs.open':
-      return await openOrReuse(session, request.params);
+      return await openOrReuse(session, request.params, requester);
     case 'tabs.navigate':
-      return await navigateTab(session, request.params);
+      return await navigateTab(session, request.params, requester);
     case 'tabs.switch': {
       const tab = await switchSessionTab(session, request.params.tab, tabAccess(session));
       await sessionStore.setCurrentTab(session.id, tab.id);
       return { tab } satisfies BrowserMethods['tabs.switch']['result'];
     }
     case 'tabs.close':
-      return { closed: await closeSessionTab(session, request.params.tab) } satisfies BrowserMethods['tabs.close']['result'];
+      return { closed: await closeSessionTab(session, request.params.tab, signal) } satisfies BrowserMethods['tabs.close']['result'];
     case 'page.read': {
-      const access = await authorizeRead(session, request.params.tab, request.params.ifReadable === true);
+      const access = await authorizeRead(session, request.params.tab, request.params.ifReadable === true, requester);
+      assertStillWanted(signal);
       return await readPage(access.session, access.tab.id, access.origin, async () => await registeredSession(session));
     }
     case 'page.screenshot': {
-      const access = await authorizeRead(session, request.params.tab);
+      const access = await authorizeRead(session, request.params.tab, false, requester);
       const tab = await resolveSessionTab(access.session, access.tab.id);
       assertSameOrigin(tab, access.origin);
       const tabId = tab.id ?? -1;
+      assertStillWanted(signal);
       return await captureViewport(tabId, request.params.maxEdge, {
         origin: access.origin,
+        signal,
         currentUrl: async () => {
           const latest = await resolveSessionTab(await registeredSession(session), tabId);
           return latest.url ?? latest.pendingUrl ?? '';
@@ -135,7 +144,7 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
       // What the batch does, as the MCP server described it from its own redacted read, for the prompt to name; only when
       // it describes these very steps.
       const summary = summaryForSteps(request.params.summary, request.params.steps);
-      const pass = await permissionPrompts.authorize(origin, 'act', session, promptTab(tab), undefined, summary);
+      const pass = await permissionPrompts.authorize(origin, 'act', session, promptTab(tab), undefined, summary, requester);
       await registeredSession(session);
       await recordApproval(pass, session.id, tab.id ?? -1, origin);
       const currentSession = await registeredSession(session);
@@ -144,6 +153,7 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
       const tabId = tab.id ?? -1;
       // Again after the wait: the owner may have taken the tab while the prompt was open. Each step checks it too.
       await assertNotOwnerUsing(tabId);
+      assertStillWanted(signal);
       const mark = openedMark();
       const page = await actOnPage(
         currentSession,
@@ -157,8 +167,9 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
         async (index) => {
           const latest = await resolveSessionTab(await registeredSession(session), tabId);
           const field = summary?.[index]?.target;
-          return await secretRequests.ask({ origin, session, tab: promptTab(latest), ...(field === undefined ? {} : { field }) });
+          return await secretRequests.ask({ origin, session, tab: promptTab(latest), ...(field === undefined ? {} : { field }) }, signal);
         },
+        signal,
       );
       const opened = await describeOpenedTabs(session, origin, openedSince(tabId, mark), loadOptions(request.params));
       return { ...page, ...opened } satisfies BrowserMethods['page.act']['result'];
@@ -168,15 +179,20 @@ export async function handleRequest(request: BrowserRequestMessage): Promise<unk
       await assertNotOwnerUsing(tab.id ?? -1);
       const origin = tabOrigin(tab);
       await sessionStore.observeTabOrigin(tab.id ?? -1, origin);
-      const pass = await permissionPrompts.authorize(origin, 'run_js', session, promptTab(tab));
+      const pass = await permissionPrompts.authorize(origin, 'run_js', session, promptTab(tab), undefined, undefined, requester);
       await registeredSession(session);
       await recordApproval(pass, session.id, tab.id ?? -1, origin);
       const currentSession = await registeredSession(session);
       tab = await resolveSessionTab(currentSession, tab.id);
       assertSameOrigin(tab, origin);
       await assertNotOwnerUsing(tab.id ?? -1);
-      return await evaluatePage(currentSession, tab.id, request.params.expression, origin, async () =>
-        await registeredSession(session),
+      return await evaluatePage(
+        currentSession,
+        tab.id,
+        request.params.expression,
+        origin,
+        async () => await registeredSession(session),
+        signal,
       );
     }
     default:
@@ -363,15 +379,18 @@ function loadableOrigin(url: string): string {
 async function openOrReuse(
   session: StoredSession,
   params: BrowserMethods['tabs.open']['params'],
+  requester?: PromptRequester,
 ): Promise<BrowserMethods['tabs.open']['result']> {
   loadableOrigin(params.url);
   const options: LoadOptions = params.skipReadOver === undefined ? {} : { skipReadOver: params.skipReadOver };
-  if (params.reuse !== true) return await openTabForSession(session, params.url, options);
+  if (params.reuse !== true) return await openTabForSession(session, params.url, options, requester);
   const found = await sessionTabAt(session, params.url, params.tab, tabAccess(session));
-  if (found?.id === undefined) return await openTabForSession(session, params.url, options);
-  const access = await authorizeRead(session, found.id);
+  if (found?.id === undefined) return await openTabForSession(session, params.url, options, requester);
+  const access = await authorizeRead(session, found.id, false, requester);
   const tabId = access.tab.id ?? -1;
+  assertStillWanted(requester?.signal);
   await sessionStore.setCurrentTab(session.id, tabId);
+  assertStillWanted(requester?.signal);
   const page = await readPage(access.session, tabId, access.origin, async () => await registeredSession(session));
   const tab = await describeSessionTab(await registeredSession(session), tabId, tabAccess(session));
   return { tab, page, reused: true };
@@ -382,10 +401,13 @@ async function openTabForSession(
   session: StoredSession,
   url: string,
   options: LoadOptions = {},
+  requester?: PromptRequester,
 ): Promise<TabLoadResult> {
   const origin = loadableOrigin(url);
-  const pass = await permissionPrompts.authorize(origin, 'open', session, undefined, promptAddress(url));
-  const { tabId, ...landing } = await openSessionTab(await registeredSession(session), url, sessionStore, claimStore);
+  const pass = await permissionPrompts.authorize(origin, 'open', session, undefined, promptAddress(url), undefined, requester);
+  const current = await registeredSession(session);
+  assertStillWanted(requester?.signal);
+  const { tabId, ...landing } = await openSessionTab(current, url, sessionStore, claimStore, requester?.signal);
   try {
     return await describeLanding(session, tabId, origin, pass, landing, options);
   } catch (failure) {
@@ -403,11 +425,12 @@ async function openTabForSession(
 async function navigateTab(
   session: StoredSession,
   params: BrowserMethods['tabs.navigate']['params'],
+  requester?: PromptRequester,
 ): Promise<BrowserMethods['tabs.navigate']['result']> {
   const { action } = params;
   if (action === 'goto' && params.tab === undefined && (await sessionCurrentTab(session)) === undefined) {
     if (params.url === undefined) throw new Error('goto needs a url');
-    return { ...(await openTabForSession(session, params.url, loadOptions(params))), opened: true };
+    return { ...(await openTabForSession(session, params.url, loadOptions(params), requester)), opened: true };
   }
   const tab = await resolveSessionTab(session, params.tab);
   const tabId = tab.id ?? -1;
@@ -432,16 +455,17 @@ async function navigateTab(
   const revisit = action !== 'goto' && approved && target === origin;
   const pass: AuthorizeResult = revisit
     ? 'approved'
-    : await permissionPrompts.authorize(target, 'open', session, promptTab(tab), promptAddress(url));
+    : await permissionPrompts.authorize(target, 'open', session, promptTab(tab), promptAddress(url), undefined, requester);
 
   const current = await resolveSessionTab(await registeredSession(session), tabId);
   // Only a move from the page that was asked about: the tab may have gone elsewhere while the prompt waited.
   assertSameOrigin(current, origin);
   await assertNotOwnerUsing(tabId);
+  assertStillWanted(requester?.signal);
   let landing: Landing;
-  if (action === 'goto') landing = await loadAddress(tabId, url);
-  else if (action === 'reload') landing = await reloadTab(tabId, current.url ?? url);
-  else landing = await goToHistoryEntry(tabId, entryId ?? -1);
+  if (action === 'goto') landing = await loadAddress(tabId, url, requester?.signal);
+  else if (action === 'reload') landing = await reloadTab(tabId, current.url ?? url, requester?.signal);
+  else landing = await goToHistoryEntry(tabId, entryId ?? -1, requester?.signal);
   await sessionStore.setCurrentTab(session.id, tabId);
   return await describeLanding(session, tabId, target, pass, landing, loadOptions(params));
 }
@@ -549,6 +573,7 @@ async function authorizeRead(
   session: StoredSession,
   requestedTab: number | undefined,
   ifReadable = false,
+  requester?: PromptRequester,
 ): Promise<{ tab: chrome.tabs.Tab; session: StoredSession; origin: string }> {
   let tab = await resolveSessionTab(session, requestedTab);
   const tabId = tab.id ?? -1;
@@ -564,7 +589,7 @@ async function authorizeRead(
     const setting = await siteStore.get(origin);
     if (setting !== 'read' && setting !== 'allow') throw new Error(READ_NEEDS_PROMPT);
     pass = 'approved';
-  } else pass = await permissionPrompts.authorize(origin, 'read', session, promptTab(tab));
+  } else pass = await permissionPrompts.authorize(origin, 'read', session, promptTab(tab), undefined, undefined, requester);
   await recordApproval(pass, session.id, tabId, origin);
   const currentSession = await registeredSession(session);
   tab = await resolveSessionTab(currentSession, tabId);

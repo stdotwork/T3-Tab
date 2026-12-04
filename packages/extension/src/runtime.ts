@@ -32,8 +32,15 @@ export const permissionPrompts = new PermissionPrompts(siteStore, {
   timeoutMs: permissionTimeout,
   onChange: promptsChanged,
   // The agent's own thread can show the prompt too; the background program tells the session that asked.
-  onOpen: ({ session, ...prompt }) =>
-    sendPromptNotice({ type: 'browser.promptOpened', protocolVersion: PROTOCOL_VERSION, session, prompt }),
+  // With the request it holds up, which the background program then waits for as long as the prompt waits.
+  onOpen: ({ session, ...prompt }, requestId) =>
+    sendPromptNotice({
+      type: 'browser.promptOpened',
+      protocolVersion: PROTOCOL_VERSION,
+      session,
+      prompt,
+      ...(requestId === undefined ? {} : { requestId }),
+    }),
   onClose: (promptId) => sendPromptNotice({ type: 'browser.promptClosed', protocolVersion: PROTOCOL_VERSION, promptId }),
   fullAccess: t3FullAccess(
     async (sessionId) => await claimStore.t3ThreadsOf(sessionId, (await sessionStore.get(sessionId))?.t3ThreadId),

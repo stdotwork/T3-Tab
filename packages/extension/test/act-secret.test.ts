@@ -52,15 +52,42 @@ beforeEach(() => {
   };
 });
 
-async function run(steps: ActStep[], askSecret?: AskSecret): Promise<PageActionResult> {
+async function run(steps: ActStep[], askSecret?: AskSecret, signal?: AbortSignal): Promise<PageActionResult> {
   await ensureAttached(tabId);
   browser.reportMainDocument(tabId, `loader-${tabId}`);
-  return await actOnPage(session, tabId, steps, steps.map((_, index) => 40 + index), documentEpoch(tabId), A, reload, askSecret);
+  return await actOnPage(session, tabId, steps, steps.map((_, index) => 40 + index), documentEpoch(tabId), A, reload, askSecret, signal);
 }
 
 const typed = (): unknown[] => browser.commands.filter((command) => command.tabId === tabId && command.method === 'Input.insertText').map((command) => command.params?.text);
 
 describe('a fill whose value the owner enters', () => {
+  it('types nothing when the batch is cancelled after the value came in, before it was typed', async () => {
+    const batch = new AbortController();
+    browser.commandHook = (_id, method) => {
+      // The cancel lands while the field is scrolled into view, after the owner submitted the value.
+      if (method === 'DOM.scrollIntoViewIfNeeded') batch.abort();
+      if (method === 'DOM.resolveNode') return { object: { objectId: 'field-1' } };
+      if (method === 'Runtime.callFunctionOn') return { result: { value: fieldAnswer } };
+      return undefined;
+    };
+    const result = run([{ fill: { ref: 'e2', secret: true } }], async () => 'Owner-Secret-42', batch.signal);
+    await expect(result).rejects.toThrow('The agent stopped waiting for this request, so it was not run.');
+    expect(typed()).toEqual([]);
+    expect(browser.commands.filter((command) => command.tabId === tabId && command.method === 'Runtime.callFunctionOn')).toEqual([]);
+  });
+
+  it('types nothing when the owner submits the value as the batch is cancelled', async () => {
+    const batch = new AbortController();
+    const result = run([{ fill: { ref: 'e2', secret: true } }, { click: { ref: 'e3' } }], async () => {
+      // The value and the cancel arrive in the same turn: the value first.
+      batch.abort();
+      return 'Owner-Secret-42';
+    }, batch.signal);
+    await expect(result).rejects.toThrow('The agent stopped waiting for this request, so it was not run.');
+    expect(typed()).toEqual([]);
+    expect(browser.commands.filter((command) => command.tabId === tabId && command.method.startsWith('Input.'))).toEqual([]);
+  });
+
   it('asks for the step by its index, types what the owner entered and remembers it as a secret of the tab', async () => {
     const asked: number[] = [];
     const result = await run([{ click: { ref: 'e1' } }, { fill: { ref: 'e2', secret: true } }], async (index) => {

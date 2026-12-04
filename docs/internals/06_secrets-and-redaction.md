@@ -37,7 +37,8 @@ holds: when an earlier step of the batch replaced the page, the step fails as st
 
 ### Declining and the reply
 
-Decline, the timeout or the end of the session fails the step in one line
+Decline, the timeout, the end of the session or the daemon no longer waiting for the batch
+([withdrawn](./07_sessions-and-permissions.md#prompts)) fails the step in one line
 (`The owner declined to enter the value on <origin>.`), and nothing is typed. The reply has one line under its header,
 `e8 filled by the owner.`, and a line that only went to `value=<redacted>` is no change. The request never goes to the
 daemon, so the agent's thread is not asked; it is the same in T3 threads and direct runs.

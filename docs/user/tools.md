@@ -8,9 +8,9 @@ Every tool takes an optional `tab` (a tab id from `tabs`). Without it, a tool us
 `[current]` in `tabs list`: the tab the agent last opened or switched to, or that you handed it. Moving between tabs
 yourself does not change it.
 
-Every call is subject to [permissions](./permissions.md) and may wait for your answer to a prompt. An `act` call waits
-up to 60 seconds for it; the other tools give up after 30 seconds, while the card stays up for 60 (see
-[troubleshooting](./troubleshooting.md#a-call-waits-then-fails)). Set a client's tool timeout above 310 seconds.
+Every call is subject to [permissions](./permissions.md) and may wait for your answer to a prompt, as long as the card
+is up: 60 seconds (see [troubleshooting](./troubleshooting.md#a-call-waits-then-fails)). Set a client's tool timeout
+above 310 seconds.
 
 ## `tabs`
 

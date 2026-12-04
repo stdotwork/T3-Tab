@@ -1,5 +1,7 @@
 import type { ActStepSummary, ToolSession } from '@backseat-browser/protocol';
 
+import { assertStillWanted } from './cancel';
+
 /**
  * What the owner has granted a site: `ask` prompts for everything, `read` lets sessions read it without a
  * prompt, `allow` also lets them open pages, act and run JavaScript there.
@@ -56,11 +58,17 @@ export interface AutoAllowed {
   at: number;
 }
 
+/** The browser request a prompt is for. `signal` aborts when the daemon stops waiting for it. */
+export interface PromptRequester {
+  requestId: string;
+  signal: AbortSignal;
+}
+
 export interface PermissionPromptsOptions {
   timeoutMs?: number | (() => number | Promise<number>);
   onChange?: (pending: PermissionPrompt[]) => void;
   /** Called once when a prompt starts waiting, and once when it ends, however it ends. */
-  onOpen?: (prompt: PermissionPrompt) => void;
+  onOpen?: (prompt: PermissionPrompt, requestId?: string) => void;
   onClose?: (promptId: string) => void;
   /**
    * Whether a session's thread has full access in T3 Code, which counts as yes for a request the site's setting does
@@ -71,6 +79,8 @@ export interface PermissionPromptsOptions {
 }
 
 const MAX_PENDING_PER_SESSION = 3;
+/** Why a request fails whose prompt was withdrawn; the daemon has stopped waiting, so nobody reads it. */
+const WITHDRAWN = 'The agent stopped waiting for this request, so its permission prompt was withdrawn.';
 const MAX_AUTO_ALLOWED = 20;
 
 /** Whether a site's setting lets a tool call through without a prompt. A read grant never covers more than reading. */
@@ -81,7 +91,7 @@ function settingCovers(setting: SitePermission | undefined, tool: PromptKind): b
 /**
  * Enforces the per-origin permission and read approval. "Allow once" covers one tool call; the lasting
  * choices write the origin setting, a read prompt's only the read grant. A prompt that is declined or
- * times out rejects the call.
+ * times out rejects the call, and one whose request the daemon gave up on is withdrawn.
  */
 export class PermissionPrompts {
   private readonly pending = new Map<string, Pending>();
@@ -119,15 +129,38 @@ export class PermissionPrompts {
 
   /**
    * Lets a request through or throws. `full-access` holds for this one request: the caller must not record an origin
-   * approval for it, so later requests on the origin follow T3's live mode.
+   * approval for it, so later requests on the origin follow T3's live mode. When `requester`'s signal aborts, a prompt
+   * still waiting is withdrawn and the call throws, so an answer after that runs nothing; a signal that aborted while a
+   * request was let through without a prompt throws too.
    */
-  async authorize(origin: string, tool: PromptKind, session: ToolSession, tab: PromptTab | undefined, url?: string, steps?: ActStepSummary[]): Promise<AuthorizeResult> {
+  async authorize(
+    origin: string,
+    tool: PromptKind,
+    session: ToolSession,
+    tab: PromptTab | undefined,
+    url?: string,
+    steps?: ActStepSummary[],
+    requester?: PromptRequester,
+  ): Promise<AuthorizeResult> {
+    const pass = await this.letThrough(origin, tool, session, tab, url, steps, requester);
+    assertStillWanted(requester?.signal);
+    // Listed only once it is sure to run.
+    if (pass === 'full-access') this.noteAutoAllowed(tool, origin, tab, url);
+    return pass;
+  }
+
+  private async letThrough(
+    origin: string,
+    tool: PromptKind,
+    session: ToolSession,
+    tab: PromptTab | undefined,
+    url: string | undefined,
+    steps: ActStepSummary[] | undefined,
+    requester: PromptRequester | undefined,
+  ): Promise<AuthorizeResult> {
     const setting = await this.store.get(origin);
     if (settingCovers(setting, tool)) return 'approved';
-    if (await this.hasFullAccess(session.id)) {
-      this.noteAutoAllowed(tool, origin, tab, url);
-      return 'full-access';
-    }
+    if (await this.hasFullAccess(session.id)) return 'full-access';
     if (this.pendingFor(session.id).length >= MAX_PENDING_PER_SESSION) {
       throw new Error(`Too many permission requests for this session (maximum ${MAX_PENDING_PER_SESSION}). Decide one first.`);
     }
@@ -136,15 +169,39 @@ export class PermissionPrompts {
     const id = this.makeId();
     const timeoutMs = typeof this.timeoutMs === 'function' ? await this.timeoutMs() : this.timeoutMs;
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('The permission timeout is invalid');
+    const signal = requester?.signal;
+    // Nobody waits for the answer any more: no prompt is shown.
+    if (signal?.aborted === true) throw new Error(WITHDRAWN);
     await new Promise<void>((resolve, reject) => {
+      const withdraw = (): void => {
+        if (this.remove(id) !== undefined) reject(new Error(WITHDRAWN));
+      };
+      const done = (): void => signal?.removeEventListener('abort', withdraw);
       const timer = setTimeout(() => {
         this.settle(id);
+        done();
         reject(new Error(`Permission for ${origin} timed out and was declined.`));
       }, timeoutMs);
       const target = { ...(tab === undefined ? {} : { tab }), ...(url === undefined ? {} : { url }), ...(steps === undefined || steps.length === 0 ? {} : { steps }) };
-      this.pending.set(id, { id, origin, tool, session, ...target, resolve, reject, timer });
+      this.pending.set(id, {
+        id,
+        origin,
+        tool,
+        session,
+        ...target,
+        resolve: () => {
+          done();
+          resolve();
+        },
+        reject: (error) => {
+          done();
+          reject(error);
+        },
+        timer,
+      });
+      signal?.addEventListener('abort', withdraw, { once: true });
       this.emit();
-      this.notify(() => this.options.onOpen?.({ id, origin, tool, session, ...target }));
+      this.notify(() => this.options.onOpen?.({ id, origin, tool, session, ...target }, requester?.requestId));
     });
     return 'approved';
   }

@@ -99,6 +99,10 @@ Three act prompts are answered from the panel's own card: Enter allows once and 
 key typed in the composer answered nothing), and the More menu's "Always allow everything on this site" sets the site
 to `allow`. Other tool checks run with the site still set to ask and the harness answering prompts with Allow once.
 
+A `run_js` prompt answered after 32 seconds still returns its result to the agent, past the daemon's 30 seconds for a
+request of its own. An `act` call the MCP client cancels while its prompt waits has its prompt withdrawn: a later
+Allow once is refused and the page counts no click.
+
 The action run fills and submits the test form, checks a stale ref after navigation, evaluates page JavaScript and
 waits past the extension worker's idle timeout, then asks the daemon whether the browser is still connected and makes
 another `tabs` call.

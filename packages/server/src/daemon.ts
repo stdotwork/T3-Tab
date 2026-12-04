@@ -61,7 +61,7 @@ export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle>
   const roles = new WeakMap<IncomingMessage, ConnectionRole>();
   const browsers = new Map<WebSocket, BrowserConnection>();
   const sessions = new Map<WebSocket, ToolSession>();
-  const control: ControlState = { sessions, claims: new Map(), redeeming: new Map(), prompts: new Map(), peers: new Map(), t3Threads: new Map() };
+  const control: ControlState = { sessions, claims: new Map(), redeeming: new Map(), prompts: new Map(), peers: new Map(), t3Threads: new Map(), calls: new Map() };
   const server = runningMcpCommand();
   const agents = options.agents ?? new Agents({ env: process.env, stateDir, server });
   const setup = options.setup ?? new Setup({ env: process.env, server, agents });
@@ -121,6 +121,9 @@ export async function startDaemon(options: DaemonOptions): Promise<DaemonHandle>
       else if (role === 'control') handleControlMessage(webSocket, browsers, control, agents, data);
     });
     const forget = (): void => {
+      // A control connection that closed waits for none of its tool calls: the browser drops what they wait on.
+      for (const call of control.calls.get(webSocket)?.values() ?? []) call.abort();
+      control.calls.delete(webSocket);
       browsers.delete(webSocket);
       connection?.close();
       browserPromptsGone(control, webSocket);
@@ -234,8 +237,12 @@ function handleBrowserMessage(
     // The activity itself keeps the extension's service worker alive.
   } else if (message.type === 'browser.promptOpened') {
     promptOpened(control, webSocket, message);
+    // The request the prompt holds up waits as long as the prompt does.
+    const prompt: unknown = message.prompt;
+    connection.promptOpened(message.requestId, typeof prompt === 'object' && prompt !== null ? (prompt as { id?: unknown }).id : undefined);
   } else if (message.type === 'browser.promptClosed') {
     promptClosed(control, message.promptId);
+    connection.promptClosed(message.promptId);
   } else if (message.type === 'browser.tabClosed') {
     if (Number.isInteger(message.tabId)) connection.forgetTab(message.tabId);
   } else if (message.type === 'browser.hello') {

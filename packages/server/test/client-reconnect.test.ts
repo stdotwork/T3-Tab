@@ -20,6 +20,8 @@ interface FakeDaemon {
   holdTools: boolean;
   /** Make the next registrations fail with this error. */
   refuseRegistration: string | undefined;
+  /** Every message the fake received, in order. */
+  received: Array<Record<string, unknown>>;
   stop(): Promise<void>;
 }
 
@@ -56,6 +58,7 @@ async function startFake(): Promise<FakeDaemon> {
     sockets,
     holdTools: false,
     refuseRegistration: undefined,
+    received: [],
     stop: async () => {
       for (const socket of sockets) socket.terminate();
       wss.close();
@@ -69,6 +72,8 @@ async function startFake(): Promise<FakeDaemon> {
     socket.on('close', () => sockets.delete(socket));
     socket.on('message', (data) => {
       const request = JSON.parse(data.toString()) as Record<string, unknown> & { requestId: string; method: string };
+      daemon.received.push(request);
+      if (request.type === 'control.cancel') return;
       const reply = (ok: boolean, result: unknown): void => {
         socket.send(
           JSON.stringify({ type: 'control.response', protocolVersion: PROTOCOL_VERSION, requestId: request.requestId, ok, ...(ok ? { result } : { error: result }) }),
@@ -193,6 +198,46 @@ describe('DaemonSession after its connection closes', () => {
     const later = await tool({});
     expect(later.content).toHaveLength(1);
     expect(text(later.content)).not.toContain(SESSION_RESTARTED_NOTICE);
+  });
+});
+
+describe('a tool call the agent stops waiting for', () => {
+  it('tells the daemon when the agent\'s client cancels it, and fails the call', async () => {
+    const daemon = await startFake();
+    daemon.holdTools = true;
+    const session = new DaemonSession(env());
+    const tool = browserToolHandler(session, () => [])('read');
+    const call = new AbortController();
+    const result = tool({}, { signal: call.signal });
+    await waitFor(() => daemon.received.some((message) => message.method === 'read'));
+    call.abort();
+    const reply = await result;
+    expect(reply).toMatchObject({ isError: true, content: [{ type: 'text', text: 'The tool call was cancelled' }] });
+    const toolCall = daemon.received.find((message) => message.method === 'read');
+    await waitFor(() => daemon.received.some((message) => message.type === 'control.cancel'));
+    expect(daemon.received.filter((message) => message.type === 'control.cancel')).toEqual([
+      { type: 'control.cancel', protocolVersion: PROTOCOL_VERSION, requestId: toolCall?.requestId },
+    ]);
+  });
+
+  it('cancels only the call that was cancelled, not one that was answered before', async () => {
+    const daemon = await startFake();
+    const session = new DaemonSession(env());
+    const answered = new AbortController();
+    expect(text(await session.callTool('tabs', {}, answered.signal))).toMatch(/^ok from /);
+    answered.abort();
+    daemon.holdTools = true;
+    const held = new AbortController();
+    const result = session.callTool('read', {}, held.signal);
+    result.catch(() => undefined);
+    await waitFor(() => daemon.received.some((message) => message.method === 'read'));
+    held.abort();
+    await expect(result).rejects.toThrow('The tool call was cancelled');
+    await waitFor(() => daemon.received.some((message) => message.type === 'control.cancel'));
+    const heldCall = daemon.received.find((message) => message.method === 'read');
+    expect(daemon.received.filter((message) => message.type === 'control.cancel')).toEqual([
+      { type: 'control.cancel', protocolVersion: PROTOCOL_VERSION, requestId: heldCall?.requestId },
+    ]);
   });
 });
 

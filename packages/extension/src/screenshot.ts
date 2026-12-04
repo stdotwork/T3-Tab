@@ -1,5 +1,6 @@
 import type { ScreenshotResult } from '@backseat-browser/protocol';
 
+import { assertStillWanted } from './cancel';
 import { CommandTimeoutError, documentEpoch, ensureAttached, holdInputFocus, sendCommand, setRecoveryOrigin } from './cdp';
 import { originOf } from './permissions';
 import { tabHiddenFromOwner } from './visibility';
@@ -20,6 +21,8 @@ interface LayoutMetrics {
 export interface CaptureGuard {
   origin: string;
   currentUrl(): Promise<string>;
+  /** Aborts when nobody waits for the screenshot any more: it is not taken after that. */
+  signal?: AbortSignal | undefined;
 }
 
 /**
@@ -48,6 +51,7 @@ export async function captureViewport(
   const release = await holdInputFocus(tabId);
   let captured: { data?: unknown };
   try {
+    assertStillWanted(guard.signal);
     captured = await sendCommand<{ data?: unknown }>(
       tabId,
       'Page.captureScreenshot',

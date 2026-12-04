@@ -66,6 +66,11 @@ export interface BrowserPromptOpenedMessage {
   /** The session the prompt belongs to; only that session's control connection is told. */
   session: ToolSession;
   prompt: PromptNotice;
+  /**
+   * The browser request the prompt holds up. The daemon does not count the time it waits against that request's
+   * timeout; an older extension leaves it out.
+   */
+  requestId?: string;
 }
 
 /** Sent when a permission prompt is decided, times out or is cancelled, wherever it was answered. */
@@ -359,6 +364,16 @@ export interface BrowserResponseErrorMessage {
 
 export type BrowserResponseMessage = BrowserResponseOkMessage | BrowserResponseErrorMessage;
 
+/**
+ * Sent by the daemon when it no longer waits for a browser request: it timed out, or the tool call it was for was
+ * cancelled. The extension withdraws any prompt the request is waiting on, so a later answer runs nothing. No reply.
+ */
+export interface BrowserCancelMessage {
+  type: 'browser.cancel';
+  protocolVersion: typeof PROTOCOL_VERSION;
+  requestId: string;
+}
+
 /** How a side-panel conversation runs: as a T3 Code thread, or as Claude Code or Codex started directly. */
 export type AgentVia = 't3' | 'claude' | 'codex';
 
@@ -616,6 +631,16 @@ export interface ControlToolRequest {
   method: ToolMethod;
   session: ToolSession;
   params: Record<string, unknown>;
+}
+
+/**
+ * Sent by an MCP server when it stops waiting for one of its tool calls (the agent's client cancelled it, or it timed
+ * out). `requestId` is the tool call's own. No reply.
+ */
+export interface ControlCancelMessage {
+  type: 'control.cancel';
+  protocolVersion: typeof PROTOCOL_VERSION;
+  requestId: string;
 }
 
 export type ToolContent =
