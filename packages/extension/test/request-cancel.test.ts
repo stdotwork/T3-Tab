@@ -11,9 +11,13 @@ const daemon = vi.hoisted(() => ({
 vi.mock('../src/daemon-link', () => daemon);
 
 /** Settling and the page read are stand-ins, as in the other request tests: the read echoes the tab. */
+const settling = vi.hoisted(() => ({ onSettle: undefined as (() => void) | undefined }));
 vi.mock('../src/settle', () => ({
   sleep: async () => undefined,
-  settlePage: async () => ({ settled: true, timedOut: false, elapsedMs: 0 }),
+  settlePage: async () => {
+    settling.onSettle?.();
+    return { settled: true, timedOut: false, elapsedMs: 0 };
+  },
   pageTextLength: async () => 100,
   settleSnapshot: async () => ({ ready: true, revision: 0, layout: 'layout', networkRevision: 0 }),
 }));
@@ -70,6 +74,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  settling.onSettle = undefined;
 });
 
 const keyEvents = (): number => browser.commands.filter((command) => command.method === 'Input.dispatchKeyEvent').length;
@@ -108,6 +113,40 @@ describe('a request the background program stopped waiting for, on a site that n
     expect(await outcome(call('page.act', act, request.signal))).toBe(NOT_RUN);
     // Step 1 ran whole (key down and up); step 2 sent nothing.
     expect(keyEvents()).toBe(2);
+  });
+
+  it('sends no key when the batch is cancelled while the page settles before that step', async () => {
+    const { siteStore, call } = await load();
+    await siteStore.set(SHOP, 'allow');
+    const request = new AbortController();
+    // A field step leaves its settle to the next step that acts on the page's answer: the cancel arrives during it.
+    settling.onSettle = () => request.abort();
+    const typed = { tab: MINE, steps: [{ type: { text: 'abc' } }, { press: { key: 'Enter' } }], backendIds: [null, null], epoch: 0 };
+    expect(await outcome(call('page.act', typed, request.signal))).toBe(NOT_RUN);
+    expect(browser.commands.filter((command) => command.method === 'Input.insertText')).toHaveLength(1);
+    expect(keyEvents()).toBe(0);
+  });
+
+  it('does not move the tab when the load is cancelled while the extension prepares it', async () => {
+    const { siteStore, call } = await load();
+    await siteStore.set(SHOP, 'allow');
+    const request = new AbortController();
+    browser.beforeCommand = (_tab, method) => {
+      if (method === 'Emulation.setFocusEmulationEnabled') request.abort();
+    };
+    expect(await outcome(call('tabs.navigate', { tab: MINE, action: 'goto', url: `${SHOP}/next` }, request.signal))).toBe(NOT_RUN);
+    expect(browser.commands.filter((command) => command.method === 'Page.navigate')).toEqual([]);
+  });
+
+  it('takes no screenshot when it is cancelled while the extension prepares it', async () => {
+    const { siteStore, call } = await load();
+    await siteStore.set(SHOP, 'read');
+    const request = new AbortController();
+    browser.beforeCommand = (_tab, method) => {
+      if (method === 'Page.getLayoutMetrics') request.abort();
+    };
+    expect(await outcome(call('page.screenshot', { tab: MINE, maxEdge: 320 }, request.signal))).toBe(NOT_RUN);
+    expect(browser.commands.filter((command) => command.method === 'Page.captureScreenshot')).toEqual([]);
   });
 
   it('closes no tab when the close was cancelled', async () => {

@@ -54,8 +54,8 @@ example `click “Add to cart”`), on which site and in which tab. A card for a
 Enter and Escape answer only the card that shows their keys, and only when you are not typing in a text box. A card's
 buttons do nothing for half a second after it appears or moves, so a click meant for something else does not answer
 it. A prompt you leave unanswered for 60 seconds is declined. If the agent stops waiting first (its app cancelled the
-call), the card goes away and nothing more runs (see [troubleshooting](./troubleshooting.md#a-call-waits-then-fails)). One
-session can have at most three prompts waiting.
+call), the card goes away and nothing more is sent to the page for that call (see
+[troubleshooting](./troubleshooting.md#a-call-waits-then-fails)). One session can have at most three prompts waiting.
 
 Some agents also show the question in their own thread (clients that support MCP form questions). The first answer
 counts. An answer there allows only that one request; site-wide settings are made only in the side panel.

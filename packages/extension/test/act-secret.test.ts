@@ -61,6 +61,21 @@ async function run(steps: ActStep[], askSecret?: AskSecret, signal?: AbortSignal
 const typed = (): unknown[] => browser.commands.filter((command) => command.tabId === tabId && command.method === 'Input.insertText').map((command) => command.params?.text);
 
 describe('a fill whose value the owner enters', () => {
+  it('types nothing when the batch is cancelled after the value came in, before it was typed', async () => {
+    const batch = new AbortController();
+    browser.commandHook = (_id, method) => {
+      // The cancel lands while the field is scrolled into view, after the owner submitted the value.
+      if (method === 'DOM.scrollIntoViewIfNeeded') batch.abort();
+      if (method === 'DOM.resolveNode') return { object: { objectId: 'field-1' } };
+      if (method === 'Runtime.callFunctionOn') return { result: { value: fieldAnswer } };
+      return undefined;
+    };
+    const result = run([{ fill: { ref: 'e2', secret: true } }], async () => 'Owner-Secret-42', batch.signal);
+    await expect(result).rejects.toThrow('The agent stopped waiting for this request, so it was not run.');
+    expect(typed()).toEqual([]);
+    expect(browser.commands.filter((command) => command.tabId === tabId && command.method === 'Runtime.callFunctionOn')).toEqual([]);
+  });
+
   it('types nothing when the owner submits the value as the batch is cancelled', async () => {
     const batch = new AbortController();
     const result = run([{ fill: { ref: 'e2', secret: true } }, { click: { ref: 'e3' } }], async () => {

@@ -99,15 +99,21 @@ MCP server's 310 seconds (`control.cancel`). The extension then withdraws a prom
 A control connection that closes cancels its tool calls the same way, a link to the daemon that closes cancels the
 requests that came over it, and a session that ends cancels its own prompts (`cancelSession`).
 
-A cancelled request also starts no page work it has not sent yet (`assertStillWanted` in `src/cancel.ts`), whether a
+A cancelled request sends the page no command it has not sent yet (`assertStillWanted` in `src/cancel.ts`), whether a
 prompt, a site setting or Full access let it through, and also when the owner's Allow once was applied just before the
-cancel arrived: the check runs after `authorize` and again just before the work. That work is opening or moving a tab, reading,
-a screenshot, a `run_js` script, closing a tab, each `act` step, and typing a value the owner entered. Not covered: a
-step or script already sent to the page is not taken back, and a read or screenshot already under way finishes (its
-result is dropped).
+cancel arrived. The check runs after `authorize`, and again immediately before each command that changes or reads the
+page, with no wait in between: the load (`Page.navigate`, a reload or a step through history, in `navigated` in
+`tabs.ts`), the start of a read (`readPage`), `Page.captureScreenshot`, the `run_js` script's `Runtime.evaluate`, closing
+a tab, and in each `act` step every scroll into view, focus, value set, click, mouse move, key, typed text, wheel scroll
+and dialog answer, typing a value the owner entered included. A request Full access let through is listed among the
+requests it allowed only once it passes that check. Not covered: a command already sent runs to its end and is not
+taken back (a click's press and release, a key's down and up, a wheel scroll, a script; a read or screenshot already
+under way finishes and its result is dropped). A tab already created for an open whose load was cancelled is closed
+again.
 
-Both ends must have this change: an extension without it sends no request id, so its prompts still count against the
-30 seconds, and a daemon without it never cancels. `PROTOCOL_VERSION` was not raised for it.
+Both ends must have this change: an extension without it sends no request id, so the prompts of a read, a screenshot, a
+load and `run_js` still count against their request's 30 seconds (an `act` keeps its 300), and a daemon without it
+never cancels. `PROTOCOL_VERSION` was not raised for it.
 
 The side panel keeps
 prompt rows stable and disables a prompt's buttons for 500 ms when it appears, again whenever a row is removed or

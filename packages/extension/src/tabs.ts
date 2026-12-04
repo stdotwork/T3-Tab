@@ -158,6 +158,7 @@ export async function openSessionTab(
   url: string,
   store: SessionStore,
   claims: PanelStartCheck,
+  signal?: AbortSignal,
 ): Promise<Landing & { tabId: number }> {
   const restricted = restrictedPageError(url);
   if (restricted !== undefined) throw new Error(restricted);
@@ -168,7 +169,8 @@ export async function openSessionTab(
   try {
     await attachToSessionGroup(session, created.id, store, claims);
     await ensureAttached(created.id);
-    const landing = await loadAddress(created.id, url);
+    // A load cancelled before it started takes the blank tab away again, below.
+    const landing = await loadAddress(created.id, url, signal);
     await store.setCurrentTab(session.id, created.id);
     return { ...landing, tabId: created.id };
   } catch (error) {
@@ -198,8 +200,8 @@ export function isHttp(url: string): boolean {
 }
 
 /** Loads an address in the tab and waits for it. A fragment change on the same document has nothing to wait for. */
-export async function loadAddress(tabId: number, url: string): Promise<Landing> {
-  return await navigated(tabId, async () => {
+export async function loadAddress(tabId: number, url: string, signal?: AbortSignal): Promise<Landing> {
+  return await navigated(tabId, signal, async () => {
     const result = await sendCommand<{ loaderId?: string; errorText?: string }>(tabId, 'Page.navigate', { url });
     if (result.errorText !== undefined && result.errorText !== '') throw new Error(loadFailure(url, result.errorText));
     return result.loaderId !== undefined;
@@ -212,7 +214,7 @@ export async function loadAddress(tabId: number, url: string): Promise<Landing> 
  * would stay blank: the tab counts as visible until it has settled, which goes on after this returns so the agent is not
  * kept waiting, and then goes back to hidden.
  */
-async function navigated(tabId: number, go: () => Promise<boolean>, throughHistory = false): Promise<Landing> {
+async function navigated(tabId: number, signal: AbortSignal | undefined, go: () => Promise<boolean>, throughHistory = false): Promise<Landing> {
   const since = documentEpoch(tabId);
   const blocked = blockedLoadCount(tabId);
   // A history entry can belong to this same document (a fragment, `pushState`), which fires no load event.
@@ -220,6 +222,8 @@ async function navigated(tabId: number, go: () => Promise<boolean>, throughHisto
   const release = await holdInputFocus(tabId);
   let settling = false;
   try {
+    // Nobody waits for the load any more: the tab is not moved.
+    assertStillWanted(signal);
     if (!(await go())) return ARRIVED;
     await waitForDocumentLoad(tabId, since, OPEN_TIMEOUT_MS, moves);
     // A reload or a step through history has no reply of its own that says the load failed.
@@ -268,8 +272,8 @@ export async function historyTarget(tabId: number, direction: 'back' | 'forward'
   return { entryId: entry.id, url: entry.url };
 }
 
-export async function goToHistoryEntry(tabId: number, entryId: number): Promise<Landing> {
-  return await navigated(tabId, async () => {
+export async function goToHistoryEntry(tabId: number, entryId: number, signal?: AbortSignal): Promise<Landing> {
+  return await navigated(tabId, signal, async () => {
     await sendCommand(tabId, 'Page.navigateToHistoryEntry', { entryId });
     return true;
   }, true);
@@ -281,18 +285,20 @@ export async function goToHistoryEntry(tabId: number, entryId: number): Promise<
  * own world, which keeps the history as it is (`Page.navigate` and `chrome.tabs.update` each add an entry). That drops
  * the fragment, which would otherwise make it a same-document move that loads nothing.
  */
-export async function reloadTab(tabId: number, url: string): Promise<Landing> {
+export async function reloadTab(tabId: number, url: string, signal?: AbortSignal): Promise<Landing> {
   if (documentMethod(tabId) === 'GET') {
-    return await navigated(tabId, async () => {
+    return await navigated(tabId, signal, async () => {
       await sendCommand(tabId, 'Page.reload');
       return true;
     });
   }
   const address = new URL(url);
   address.hash = '';
-  return await navigated(tabId, async () => {
+  return await navigated(tabId, signal, async () => {
+    const contextId = await privateWorld(tabId);
+    assertStillWanted(signal);
     await sendCommand(tabId, 'Runtime.evaluate', {
-      contextId: await privateWorld(tabId),
+      contextId,
       expression: `location.replace(${JSON.stringify(address.href)})`,
     });
     return true;

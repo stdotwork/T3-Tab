@@ -144,6 +144,8 @@ export class PermissionPrompts {
   ): Promise<AuthorizeResult> {
     const pass = await this.letThrough(origin, tool, session, tab, url, steps, requester);
     assertStillWanted(requester?.signal);
+    // Listed only once it is sure to run.
+    if (pass === 'full-access') this.noteAutoAllowed(tool, origin, tab, url);
     return pass;
   }
 
@@ -158,10 +160,7 @@ export class PermissionPrompts {
   ): Promise<AuthorizeResult> {
     const setting = await this.store.get(origin);
     if (settingCovers(setting, tool)) return 'approved';
-    if (await this.hasFullAccess(session.id)) {
-      this.noteAutoAllowed(tool, origin, tab, url);
-      return 'full-access';
-    }
+    if (await this.hasFullAccess(session.id)) return 'full-access';
     if (this.pendingFor(session.id).length >= MAX_PENDING_PER_SESSION) {
       throw new Error(`Too many permission requests for this session (maximum ${MAX_PENDING_PER_SESSION}). Decide one first.`);
     }

@@ -128,6 +128,7 @@ export async function handleRequest(request: BrowserRequestMessage, signal?: Abo
       assertStillWanted(signal);
       return await captureViewport(tabId, request.params.maxEdge, {
         origin: access.origin,
+        signal,
         currentUrl: async () => {
           const latest = await resolveSessionTab(await registeredSession(session), tabId);
           return latest.url ?? latest.pendingUrl ?? '';
@@ -389,6 +390,7 @@ async function openOrReuse(
   const tabId = access.tab.id ?? -1;
   assertStillWanted(requester?.signal);
   await sessionStore.setCurrentTab(session.id, tabId);
+  assertStillWanted(requester?.signal);
   const page = await readPage(access.session, tabId, access.origin, async () => await registeredSession(session));
   const tab = await describeSessionTab(await registeredSession(session), tabId, tabAccess(session));
   return { tab, page, reused: true };
@@ -405,7 +407,7 @@ async function openTabForSession(
   const pass = await permissionPrompts.authorize(origin, 'open', session, undefined, promptAddress(url), undefined, requester);
   const current = await registeredSession(session);
   assertStillWanted(requester?.signal);
-  const { tabId, ...landing } = await openSessionTab(current, url, sessionStore, claimStore);
+  const { tabId, ...landing } = await openSessionTab(current, url, sessionStore, claimStore, requester?.signal);
   try {
     return await describeLanding(session, tabId, origin, pass, landing, options);
   } catch (failure) {
@@ -461,9 +463,9 @@ async function navigateTab(
   await assertNotOwnerUsing(tabId);
   assertStillWanted(requester?.signal);
   let landing: Landing;
-  if (action === 'goto') landing = await loadAddress(tabId, url);
-  else if (action === 'reload') landing = await reloadTab(tabId, current.url ?? url);
-  else landing = await goToHistoryEntry(tabId, entryId ?? -1);
+  if (action === 'goto') landing = await loadAddress(tabId, url, requester?.signal);
+  else if (action === 'reload') landing = await reloadTab(tabId, current.url ?? url, requester?.signal);
+  else landing = await goToHistoryEntry(tabId, entryId ?? -1, requester?.signal);
   await sessionStore.setCurrentTab(session.id, tabId);
   return await describeLanding(session, tabId, target, pass, landing, loadOptions(params));
 }

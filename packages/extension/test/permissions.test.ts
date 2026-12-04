@@ -319,6 +319,8 @@ describe('per-site permission prompts', () => {
     await expect(
       fullAccess.authorize('https://t3.test', 'run_js', session, tab, undefined, undefined, { requestId: 'r2', signal: later.signal }),
     ).rejects.toThrow('was not run');
+    // A request Full access let through is listed only when it went on to run.
+    expect(fullAccess.autoAllowed()).toEqual([]);
   });
 
   it('lets nothing through when the owner allows once in the same turn as the cancel', async () => {
