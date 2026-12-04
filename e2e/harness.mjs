@@ -108,6 +108,7 @@ export async function launchBrowser(home) {
  * Headless Chromium that nothing but the extension debugs. Playwright attaches to every page, answers dialogs
  * itself and makes hidden tabs act focused, which hides how a real browser treats dialogs and background tabs.
  * `panel` sends a request to the extension's side-panel handler over a connection to its service worker only.
+ * `port` is the browser's remote debugging port, for a check that plays another debugger client.
  * `httpsUpgrades: false` starts it without the browser's http-to-https upgrade (`NO_HTTPS_UPGRADE_FLAG`), for the benchmark.
  */
 export async function launchUndrivenBrowser(home, startUrl, extraExtensions = [], { httpsUpgrades = true } = {}) {
@@ -153,7 +154,7 @@ export async function launchUndrivenBrowser(home, startUrl, extraExtensions = []
       if (response?.ok === false) throw new Error(`${request.type}: ${response.error}`);
       return response;
     };
-    return { panel, worker: (expression) => evaluateOver(workerUrl, expression), close };
+    return { panel, worker: (expression) => evaluateOver(workerUrl, expression), close, port };
   } catch (error) {
     await close();
     throw error;

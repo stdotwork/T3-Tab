@@ -111,6 +111,36 @@ export function directElementsText(drafts: readonly DraftElement[]): string {
   return drafts.map((draft) => `\n\n${elementText(draft)}`).join('');
 }
 
+const BLOCK_HEAD = 'Picked element: ';
+/** A line of `elementText` after its first two: a field, a heading, or an indented line under one. */
+const BLOCK_LINE = /^(?:(?:title|selector|image): .*|as read:|html:|  .*)$/;
+/** The helper's own line naming a message's images (`withImageNames` in the server's `agents/conversations.ts`). */
+const IMAGE_NAMES = /^\[image: [^\n]*\]$/;
+
+/** The element's label when `paragraph` is one of `elementText`'s blocks. */
+function blockLabel(paragraph: string): string | undefined {
+  const lines = paragraph.split('\n');
+  const head = lines[0] ?? '';
+  if (!head.startsWith(BLOCK_HEAD) || !(lines[1] ?? '').startsWith('url: ')) return undefined;
+  return lines.slice(2).every((line) => BLOCK_LINE.test(line)) ? head.slice(BLOCK_HEAD.length) : undefined;
+}
+
+/**
+ * A direct run's message as the thread shows it: the blocks `directElementsText` put after the owner's words read as
+ * their labels, as a T3 thread shows the same pick. Only the blocks at the end count, ahead of the helper's line naming
+ * the images, which already names each crop.
+ */
+export function withoutElementBlocks(text: string): string {
+  const paragraphs = text.split('\n\n');
+  let end = paragraphs.length;
+  if (end > 1 && IMAGE_NAMES.test(paragraphs[end - 1] ?? '')) end -= 1;
+  let start = end;
+  while (start > 1 && blockLabel(paragraphs[start - 1] ?? '') !== undefined) start -= 1;
+  if (start === end) return text;
+  const labels = paragraphs.slice(start, end).map((paragraph) => blockLabel(paragraph) ?? paragraph);
+  return [...paragraphs.slice(0, start), ...labels, ...paragraphs.slice(end)].join('\n\n');
+}
+
 export function imageName(draft: DraftElement): string {
   return `element-${draft.key.slice(-8)}.jpg`;
 }

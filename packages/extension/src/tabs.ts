@@ -164,7 +164,7 @@ export async function openSessionTab(
   if (restricted !== undefined) throw new Error(restricted);
   if (!isOpenableUrl(url)) throw new Error('Only http and https URLs can be opened');
   // The debugger is on the tab before its page runs: a dialog opened earlier than that can never be answered.
-  const created = await chrome.tabs.create({ url: 'about:blank', active: false });
+  const created = await createTabInNormalWindow();
   if (created.id === undefined) throw new Error('The browser did not create a tab');
   try {
     await attachToSessionGroup(session, created.id, store, claims);
@@ -177,6 +177,44 @@ export async function openSessionTab(
     await chrome.tabs.remove(created.id).catch(() => undefined);
     throw error;
   }
+}
+
+/**
+ * Creates the blank background tab a session tab starts as, in a normal window: the browser only groups tabs of normal
+ * windows ("Grouping is not supported" for a popup or an app window), and a tab with no window named opens in the window
+ * the browser last focused, which can be a popup (an extension page, a site's popup). The window is the one the owner
+ * last focused when that is a normal window, else a normal window that is open, else a new one.
+ */
+async function createTabInNormalWindow(): Promise<chrome.tabs.Tab> {
+  const windowId = await normalWindowId();
+  if (windowId !== undefined) return await chrome.tabs.create({ url: 'about:blank', active: false, windowId });
+  const window = await chrome.windows.create({ url: 'about:blank', type: 'normal', focused: false });
+  if (window === undefined) throw new Error('The browser did not create a window');
+  const [tab] = window.tabs ?? (await chrome.tabs.query({ windowId: window.id }));
+  if (tab === undefined) throw new Error('The browser did not create a tab');
+  return tab;
+}
+
+/**
+ * The normal window a new session tab opens in, or nothing when none is open. When the last focused window is not a
+ * normal one, it is the normal window whose front tab the owner used most recently (the browser keeps no focus order
+ * of windows, but it stamps each tab with when it was last used), and the first one it lists when it gives no stamps.
+ */
+async function normalWindowId(): Promise<number | undefined> {
+  try {
+    const last = await chrome.windows.getLastFocused();
+    if (last.type === 'normal' && last.id !== undefined) return last.id;
+  } catch {
+    // No window is open: the list below is empty too.
+  }
+  const windows = await chrome.windows.getAll({ populate: true, windowTypes: ['normal'] });
+  // `windowTypes` is a filter the browser may ignore, so the type is checked here too.
+  const normal = windows.filter((window) => window.type === 'normal' && window.id !== undefined);
+  const lastUsed = (window: chrome.windows.Window): number =>
+    Math.max(0, ...(window.tabs ?? []).filter((tab) => tab.active === true).map((tab) => tab.lastAccessed ?? 0));
+  let best = normal[0];
+  for (const window of normal) if (best === undefined || lastUsed(window) > lastUsed(best)) best = window;
+  return best?.id;
 }
 
 export const HTTPS_UPGRADE_FAILED = 'the browser upgraded the address to https and the https site did not answer';
@@ -400,7 +438,10 @@ export async function attachToSessionGroup(
       }
     }
     if (groupId === undefined) {
-      groupId = await chrome.tabs.group({ tabIds: [tabId] });
+      // A new group is made in the browser's current window, the last one in use, unless one is named: a popup there
+      // (an extension page, a site's popup) fails with "Grouping is not supported", whatever window the tab is in.
+      const { windowId } = await getTab(tabId);
+      groupId = await chrome.tabs.group({ tabIds: [tabId], createProperties: { windowId } });
       created = true;
     }
     // Asked inside the serialized step, so a claim that arrives meanwhile is seen here or expands the group after.

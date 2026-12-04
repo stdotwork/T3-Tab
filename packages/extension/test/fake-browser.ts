@@ -15,11 +15,17 @@ export interface FakeTab {
   context: { id: number; uniqueId: string };
   /** Whether the tab is the active one of its window. Left out, the tab does not say. */
   active?: boolean;
+  /** The window the tab is in; window 1 unless set. */
+  windowId?: number;
+  /** When the owner last used the tab (ms since the epoch). Left out, the tab does not say. */
+  lastAccessed?: number;
   /** What the browser says of its loading: `complete` unless set. */
   status?: 'loading' | 'complete';
   /** The address a tab that has not committed yet is loading. */
   pendingUrl?: string;
 }
+
+export type FakeWindowType = 'normal' | 'popup' | 'app' | 'devtools';
 
 type EventListener = (source: { tabId?: number }, method: string, params?: unknown) => void;
 
@@ -28,7 +34,7 @@ export class FakeBrowser {
   readonly commands: Array<{ tabId: number; method: string; params: Record<string, unknown> | undefined }> = [];
   /** Every expression that actually ran, and the origin of the page it ran in. */
   readonly evaluated: Array<{ tabId: number; origin: string; expression: string }> = [];
-  readonly groupCalls: Array<{ tabIds: number[]; groupId?: number }> = [];
+  readonly groupCalls: Array<{ tabIds: number[]; groupId?: number; createProperties?: { windowId?: number } }> = [];
   /** Every `chrome.tabGroups.update`, in order. */
   readonly groupUpdates: Array<{ groupId: number; details: Record<string, unknown> }> = [];
   /** Group ids that no longer exist: grouping into one fails, as the browser's does. */
@@ -48,9 +54,16 @@ export class FakeBrowser {
   redirect: ((url: string) => string) | undefined;
   /** Addresses a `Page.navigate` fails to load, with the error the browser gives: the tab ends on its error page. */
   loadErrors = new Map<string, string>();
-  /** What the one window says about itself. */
+  /** What window 1, a normal window that exists from the start, says about itself. */
   windowFocused = true;
   windowState = 'normal';
+  /** Window 1 is closed: only the windows added with `addWindow` exist. */
+  noDefaultWindow = false;
+  /** Every window but window 1, which is always there: its id and type, in the order they were made. */
+  readonly extraWindows = new Map<number, FakeWindowType>();
+  /** The window the browser last gave the focus, which a new tab goes to when no window is named. */
+  lastFocusedWindowId = 1;
+  private nextWindowId = 100;
   private readonly listeners: EventListener[] = [];
   private contextSeq = 0;
   private nextTabId = 500;
@@ -71,9 +84,26 @@ export class FakeBrowser {
     this.loadErrors.clear();
     this.windowFocused = true;
     this.windowState = 'normal';
+    this.noDefaultWindow = false;
+    this.extraWindows.clear();
+    this.lastFocusedWindowId = 1;
+    this.nextWindowId = 100;
   }
 
-  addTab(fields: { id: number; url: string; text?: string; title?: string; groupId?: number; active?: boolean }): FakeTab {
+  /** Another window, as `chrome.windows.create` makes it; `focus` gives it the focus. */
+  addWindow(type: FakeWindowType, focus = false): number {
+    this.nextWindowId += 1;
+    this.extraWindows.set(this.nextWindowId, type);
+    if (focus) this.lastFocusedWindowId = this.nextWindowId;
+    return this.nextWindowId;
+  }
+
+  /** The type of the window, as the browser reports it. */
+  windowType(id: number): FakeWindowType {
+    return id === 1 ? 'normal' : (this.extraWindows.get(id) ?? 'normal');
+  }
+
+  addTab(fields: { id: number; url: string; text?: string; title?: string; groupId?: number; active?: boolean; windowId?: number; lastAccessed?: number }): FakeTab {
     const tab: FakeTab = {
       id: fields.id,
       groupId: fields.groupId ?? -1,
@@ -83,6 +113,8 @@ export class FakeBrowser {
       frameId: `frame-${fields.id}`,
       context: this.newContext(),
       ...(fields.active === undefined ? {} : { active: fields.active }),
+      ...(fields.windowId === undefined ? {} : { windowId: fields.windowId }),
+      ...(fields.lastAccessed === undefined ? {} : { lastAccessed: fields.lastAccessed }),
     };
     this.tabs.set(tab.id, tab);
     return tab;
@@ -163,9 +195,11 @@ export class FakeBrowser {
           return this.snapshot(tab);
         },
         query: async () => [...this.tabs.values()].map((tab) => this.snapshot(tab)),
-        create: async (options: { url?: string }) => {
+        // A new tab goes to the window it names, else to the one the browser last focused, as the real one does.
+        create: async (options: { url?: string; windowId?: number }) => {
           this.nextTabId += 1;
-          return this.snapshot(this.addTab({ id: this.nextTabId, url: options.url ?? 'about:blank' }));
+          const windowId = options.windowId ?? this.lastFocusedWindowId;
+          return this.snapshot(this.addTab({ id: this.nextTabId, url: options.url ?? 'about:blank', windowId }));
         },
         remove: async (id: number) => void this.tabs.delete(id),
         update: async (id: number, props: { active?: boolean }) => {
@@ -173,15 +207,39 @@ export class FakeBrowser {
           if (props.active === true) for (const other of this.tabs.values()) other.active = other === tab;
           return this.snapshot(tab);
         },
-        group: async (options: { tabIds: number[]; groupId?: number }) => {
+        group: async (options: { tabIds: number[]; groupId?: number; createProperties?: { windowId?: number } }) => {
           this.groupCalls.push(options);
+          // A new group is made in the window `createProperties` names, else in the current one (the last focused), as the
+          // real browser does; a popup or an app window cannot hold one, whichever window the tab is in.
+          if (options.groupId === undefined) {
+            const target = options.createProperties?.windowId ?? this.lastFocusedWindowId;
+            if (this.windowType(target) !== 'normal') throw new Error('Grouping is not supported by tabs in this window.');
+          }
           if (options.groupId !== undefined && this.goneGroups.has(options.groupId)) throw new Error(`No group with id: ${options.groupId}.`);
           const groupId = options.groupId ?? this.nextGroupId++;
           for (const id of options.tabIds) this.mustTab(id).groupId = groupId;
           return groupId;
         },
       },
-      windows: { get: async () => ({ id: 1, focused: this.windowFocused, state: this.windowState }) },
+      windows: {
+        get: async (id?: number) => this.windowInfo(id ?? 1),
+        getLastFocused: async () => this.windowInfo(this.lastFocusedWindowId),
+        getAll: async (options?: { populate?: boolean; windowTypes?: FakeWindowType[] }) =>
+          [...(this.noDefaultWindow ? [] : [1]), ...this.extraWindows.keys()]
+            .filter((id) => options?.windowTypes === undefined || options.windowTypes.includes(this.windowType(id)))
+            .map((id) => ({
+              ...this.windowInfo(id),
+              ...(options?.populate === true
+                ? { tabs: [...this.tabs.values()].filter((tab) => (tab.windowId ?? 1) === id).map((tab) => this.snapshot(tab)) }
+                : {}),
+            })),
+        create: async (options: { url?: string; type?: FakeWindowType }) => {
+          const id = this.addWindow(options.type ?? 'normal');
+          this.nextTabId += 1;
+          const tab = this.addTab({ id: this.nextTabId, url: options.url ?? 'about:blank', windowId: id });
+          return { ...this.windowInfo(id), tabs: [this.snapshot(tab)] };
+        },
+      },
       tabGroups: {
         TAB_GROUP_ID_NONE: -1,
         update: async (groupId: number, details: Record<string, unknown>) => {
@@ -306,8 +364,17 @@ export class FakeBrowser {
       title: tab.title,
       status: tab.status ?? 'complete',
       ...(tab.pendingUrl === undefined ? {} : { pendingUrl: tab.pendingUrl }),
-      ...(tab.active === undefined ? {} : { active: tab.active, windowId: 1 }),
+      ...(tab.active === undefined && tab.windowId === undefined ? {} : { windowId: tab.windowId ?? 1 }),
+      ...(tab.active === undefined ? {} : { active: tab.active }),
+      ...(tab.lastAccessed === undefined ? {} : { lastAccessed: tab.lastAccessed }),
     } as chrome.tabs.Tab;
+  }
+
+  private windowInfo(id: number): { id: number; type: FakeWindowType; focused: boolean; state: string } {
+    if (id === 1 ? this.noDefaultWindow : !this.extraWindows.has(id)) throw new Error(`No window with id: ${id}.`);
+    return id === 1
+      ? { id, type: 'normal', focused: this.windowFocused && this.lastFocusedWindowId === 1, state: this.windowState }
+      : { id, type: this.windowType(id), focused: this.lastFocusedWindowId === id, state: 'normal' };
   }
 
   private mustTab(id: number): FakeTab {

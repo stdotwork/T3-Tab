@@ -63,6 +63,8 @@ export class DialogOpenError extends Error {}
 
 const dialogs = new Map<number, OpenDialog>();
 const dialogWaiters = new Map<number, Set<() => void>>();
+/** What runs once the tab's open dialog closes; dropped when the debugger leaves the tab. */
+const dialogCloseWaiters = new Map<number, Set<() => void>>();
 /** Per tab: the main document's loader and address, to tell a reattach to the same document from a new one. */
 const mainDocuments = new Map<number, { loaderId: string; url: string; frameId?: string }>();
 /** Tabs the debugger left since their last attach. */
@@ -199,6 +201,8 @@ export function initCdp(): void {
     contexts.delete(source.tabId);
     dialogs.delete(source.tabId);
     focusReleaseDue.delete(source.tabId);
+    // What waited for the dialog needed this debugger session; the page's own timers end what it left there.
+    dialogCloseWaiters.delete(source.tabId);
     privateWorlds.delete(source.tabId);
     // A document may commit while the debugger is off, so its method is no longer known.
     pendingMethods.delete(source.tabId);
@@ -232,6 +236,7 @@ export function initCdp(): void {
     privateWorlds.delete(tabId);
     wakeLoadWaiters(tabId);
     notifyDialogWaiters(tabId);
+    dialogCloseWaiters.delete(tabId);
   });
 }
 
@@ -381,6 +386,20 @@ function trackDialog(tabId: number, params: unknown): void {
 function dialogClosed(tabId: number): void {
   dialogs.delete(tabId);
   if (focusReleaseDue.delete(tabId) && (focusHolds.get(tabId) ?? 0) === 0) void turnFocusOff(tabId);
+  runDialogCloseWaiters(tabId);
+}
+
+function runDialogCloseWaiters(tabId: number): void {
+  const waiting = dialogCloseWaiters.get(tabId);
+  dialogCloseWaiters.delete(tabId);
+  for (const run of waiting ?? []) run();
+}
+
+/** Runs `run` once the tab's open dialog closes, for a command the dialog refused; not when the debugger leaves first. */
+export function onDialogClosed(tabId: number, run: () => void): void {
+  const waiting = dialogCloseWaiters.get(tabId) ?? new Set<() => void>();
+  waiting.add(run);
+  dialogCloseWaiters.set(tabId, waiting);
 }
 
 /** A dialog that opens first pauses the page, so the release is kept for when it closes. */

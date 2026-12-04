@@ -40,7 +40,7 @@ share one from the panel.
 ## A page cannot be read
 
 Browser pages (`chrome:` and the like), other extensions' pages, `view-source:` addresses and the Chrome Web Store are
-refused by every tool. The panel can still offer to share a Chrome Web Store tab, but an agent cannot use it.
+refused by every tool, and the panel does not offer to share them.
 
 ## "The browser upgraded the address to https and the https site did not answer"
 
@@ -53,12 +53,21 @@ because the browser reports both the same way.
 A prompt was declined, or waited too long: a card you leave for 60 seconds is declined, and the agent's call fails
 with it. The agent waits for the card as long as it is up. When the agent stops waiting first (its app cancelled the
 call), the card goes away and Backseat Browser sends the page nothing more for that call. Only what it had already sent
-goes ahead: a click, a key, typed text or a script already under way is not undone. Let the agent call again. The extension's toolbar badge shows how many prompts are waiting; a card for another tab has a
-**Go to tab** button.
+goes ahead: a click, a key, typed text or a script already under way is not undone. Let the agent call again. The
+extension's toolbar badge shows how many prompts are waiting; a card for another tab has a **Go to tab** button.
 
 This needs the helper and the extension from the same build. With an older one of either, a read, a screenshot,
 opening or moving a tab, or a script still gives up after 30 seconds while its card stays up, and an answer after that
 runs without the agent seeing the result.
+
+## "The click on e5 did not land"
+
+Another program connected to the browser's debugger, such as a screen recorder or a test tool, is taking screenshots of
+that tab with a device scale factor other than the screen's. While each screenshot is taken, Chromium sends clicks
+from other debugger clients to the wrong place on the page. Backseat Browser holds such a click back, so nothing else
+on the page is pressed, and tries again for 2 seconds before it gives up with this error. Stop the other program's
+screenshots, then let the agent try again. When part of the click had already reached the page, the error says it
+"reached it only in part" and the click is not tried again, because the page may have acted on that part.
 
 ## Which version do I have?
 
