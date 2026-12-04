@@ -1,8 +1,39 @@
 import { describe, expect, it } from 'vitest';
 
-import { restrictToOriginFrames, slimAxNodes, type FramePolicy } from '../src/ax.js';
+import { boxElements, restrictToOriginFrames, slimAxNodes, type FramePolicy } from '../src/ax.js';
 
 describe('slimming the accessibility tree', () => {
+  it('marks the elements laid out as boxes of their own, and only nodes with children', () => {
+    // A snapshot as Chromium takes it of `<a style="display:flex">Cart <i style="display:inline-flex">0</i></a>
+    // <p>$<span style="display:inline-block">1</span></p>`: a flex item computes to `flex`, a text node carries its
+    // parent's style, and an inline block flows.
+    const snapshot = {
+      documents: [
+        {
+          nodes: { backendNodeId: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], nodeType: [9, 10, 1, 1, 1, 1, 3, 1, 3, 1, 3, 1, 3] },
+          layout: { nodeIndex: [0, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12], styles: [[], [6], [6], [14], [14], [14], [14], [6], [6], [24], [24]] },
+        },
+      ],
+      strings: ['', '', '', '', '', '', 'block', '', '', '', '', '', '', '', 'flex', '', '', '', '', '', '', '', '', '', 'inline-block'],
+    };
+    const boxes = boxElements(snapshot);
+    expect([...boxes].sort((a, b) => a - b)).toEqual([3, 5, 6, 8, 10]);
+    expect(boxElements(undefined).size).toBe(0);
+    expect(boxElements({ documents: [{ nodes: {} }], strings: [] }).size).toBe(0);
+
+    const node = (id: number, children: number[], ignored = false) => ({
+      nodeId: String(id),
+      ignored,
+      role: { value: ignored ? 'none' : 'generic' },
+      name: { value: '' },
+      childIds: children.map(String),
+      backendDOMNodeId: id,
+    });
+    const slim = slimAxNodes([node(6, [7]), node(8, [9], true), node(10, []), node(12, [13], true)], boxes);
+    expect(slim.map((item) => item.box)).toEqual([true, true, undefined, undefined]);
+    expect(slimAxNodes([node(6, [7])]).map((item) => item.box)).toEqual([undefined]);
+  });
+
   it('keeps role, name, value, backend id, children and the properties the reader uses', () => {
     const nodes = slimAxNodes([
       {

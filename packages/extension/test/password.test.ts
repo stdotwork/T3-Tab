@@ -684,6 +684,41 @@ describe('password redaction: text the page split, changed or hid', () => {
     expect(all).toContain(' is it');
   });
 
+  it('takes out a value with a space the page split over elements, whether the reader joins them with a space or none', async () => {
+    // Shapes as Chromium builds them: `see <b style="display:block">correct</b><b style="display:block">horse</b> now`
+    // (the reader keeps each block apart, "see correct horse now"), a link made of the same two blocks, and
+    // `<span id="a">correct</span><span id="b">horse</span>` in a div with no text of its own ("correct horse").
+    const nodes = [
+      node({ id: 'root', role: 'RootWebArea', children: ['pw', 'p', 'link', 'd', 'other'] }),
+      node({ id: 'pw', role: 'textbox', name: 'Passphrase', value: '••••••••', backend: 5 }),
+      node({ id: 'p', role: 'paragraph', children: ['see', 'b1', 'b2', 'now'] }),
+      text('see', 'see'),
+      node({ id: 'b1', children: ['t1'] }),
+      text('t1', 'correct'),
+      node({ id: 'b2', children: ['t2'] }),
+      text('t2', 'horse'),
+      text('now', 'now'),
+      node({ id: 'link', role: 'link', name: 'correct horse', contents: true, url: 'https://a.test/', children: ['b3', 'b4'] }),
+      node({ id: 'b3', children: ['t3'] }),
+      text('t3', 'correct'),
+      node({ id: 'b4', children: ['t4'] }),
+      text('t4', 'horse'),
+      node({ id: 'd', children: ['s1', 's2'] }),
+      node({ id: 's1', children: ['t5'] }),
+      text('t5', 'Correct'),
+      node({ id: 's2', children: ['t6'] }),
+      text('t6', 'Horse'),
+      text('other', 'the correct answer, a horse'),
+    ];
+    const result = await redactPasswordValues(nodes, answering({ 5: secret('correct horse') }));
+    expect(nameOf(result, 'link')).toBe('<redacted>');
+    const shown = lines(result).slice(0, -1).join('|');
+    expect(shown).not.toMatch(/correct|horse/i);
+    expect(lines(result).slice(0, 2)).toEqual(['see', '<redacted>']);
+    expect(nameOf(result, 'now')).toBe('now');
+    expect(nameOf(result, 'other')).toBe('the correct answer, a horse');
+  });
+
   it('matches whatever the case, as a page that upper-cases its text shows it', async () => {
     const nodes = [
       node({ id: 'pw', role: 'textbox', name: 'Password', value: '••••••••', backend: 5 }),

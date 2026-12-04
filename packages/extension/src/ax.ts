@@ -133,10 +133,49 @@ function originLabel(origin: string | undefined): string {
 }
 
 /**
- * Trims the nodes of `Accessibility.getFullAXTree` to what the page reader uses, so a large page
- * stays small on the link to the background program. Ignored nodes keep only their children.
+ * Computed `display` values of an element laid out as a box of its own, apart from the text beside it: block-level ones
+ * (a flex or grid item, a float and a positioned element compute to one of these too) and the parts of a table. Inline
+ * ones, inline blocks included, flow with the text around them.
  */
-export function slimAxNodes(raw: unknown): AxNode[] {
+const BOX_DISPLAY = /^(?:block|flex|grid|table|list-item|flow-root|-webkit-box)\b/;
+
+/**
+ * The DOM nodes of the elements a `DOMSnapshot.captureSnapshot` with `computedStyles: ['display']` shows laid out as
+ * boxes of their own. The accessibility tree does not say how an element is laid out, and without it the reader cannot
+ * tell `<b style="display:block">Title</b>stars` (two lines) from `$<span id="x">1,284</span>.50` (one).
+ */
+export function boxElements(snapshot: unknown): Set<number> {
+  const boxes = new Set<number>();
+  if (typeof snapshot !== 'object' || snapshot === null) return boxes;
+  const { documents, strings } = snapshot as { documents?: unknown; strings?: unknown };
+  if (!Array.isArray(documents) || !Array.isArray(strings)) return boxes;
+  for (const document of documents) {
+    if (typeof document !== 'object' || document === null) continue;
+    const { nodes, layout } = document as { nodes?: Record<string, unknown>; layout?: Record<string, unknown> };
+    const backendIds = nodes?.backendNodeId;
+    const types = nodes?.nodeType;
+    const layoutNodes = layout?.nodeIndex;
+    const styles = layout?.styles;
+    if (!Array.isArray(backendIds) || !Array.isArray(types) || !Array.isArray(layoutNodes) || !Array.isArray(styles)) continue;
+    for (let index = 0; index < layoutNodes.length && index < styles.length; index += 1) {
+      const node: unknown = layoutNodes[index];
+      // Only elements: a text node's layout carries its parent's style.
+      if (typeof node !== 'number' || types[node] !== 1) continue;
+      const style: unknown = styles[index];
+      const display: unknown = Array.isArray(style) && typeof style[0] === 'number' ? strings[style[0]] : undefined;
+      const backendId: unknown = backendIds[node];
+      if (typeof display === 'string' && BOX_DISPLAY.test(display) && typeof backendId === 'number') boxes.add(backendId);
+    }
+  }
+  return boxes;
+}
+
+/**
+ * Trims the nodes of `Accessibility.getFullAXTree` to what the page reader uses, so a large page
+ * stays small on the link to the background program. Ignored nodes keep only their children, and whether they are a
+ * box of their own (`boxes`, from `boxElements`), which only a node with children carries.
+ */
+export function slimAxNodes(raw: unknown, boxes: ReadonlySet<number> = new Set()): AxNode[] {
   if (!Array.isArray(raw)) return [];
   const nodes: AxNode[] = [];
   let textLeft = MAX_PAGE_TEXT;
@@ -147,8 +186,9 @@ export function slimAxNodes(raw: unknown): AxNode[] {
     const children = Array.isArray(node.childIds)
       ? node.childIds.filter((child): child is string => typeof child === 'string')
       : [];
+    const box = children.length > 0 && typeof node.backendDOMNodeId === 'number' && boxes.has(node.backendDOMNodeId);
     if (node.ignored === true) {
-      nodes.push({ id: node.nodeId, role: '', name: '', ignored: true, children });
+      nodes.push({ id: node.nodeId, role: '', name: '', ignored: true, children, ...(box ? { box: true as const } : {}) });
       continue;
     }
     const role = axString(node.role);
@@ -160,6 +200,7 @@ export function slimAxNodes(raw: unknown): AxNode[] {
     const value = VALUE_ROLES.has(role.toLowerCase()) ? cut(axString(node.value), MAX_VALUE) : '';
     if (value !== '') slim.value = value;
     if (typeof node.backendDOMNodeId === 'number') slim.backendId = node.backendDOMNodeId;
+    if (box) slim.box = true;
     const props = slimProps(node.properties) ?? (node.t3Password === true ? {} : undefined);
     if (props !== undefined) {
       // Set by `redactPasswordValues` on a field whose value was removed.

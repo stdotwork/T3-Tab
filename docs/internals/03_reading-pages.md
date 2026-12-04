@@ -74,7 +74,15 @@ The text of a block is run together while it fits on one 1,000-character line: w
 one line (the parent holds text of its own, or both pieces are text-level elements such as `<em>` or `<sub>`), because
 Chromium keeps the real spaces of inline text in the text (`$<span>1,284</span>.50` is `"$1,284.50"`); with a space
 between boxes side by side, such as flex items or block `<div>`s, which Chromium gives no space between
-(`"Price $5"`); a line break is a space. Each node's text is built once and never past a line, so a page of many small
+(`"Price $5"`); a line break is a space. A box of its own is apart from the text beside it even where the parent holds
+text of its own: `<b style="display:block">Title</b><span>★★★★★</span>` is `"Title ★★★★★"`, and a flex link
+`Cart <i>0</i>` is `"Cart 0"`, which then only repeats the link's name and is left out. The accessibility tree does not
+say how an element is laid out, so a read also takes the computed `display` of the page's elements in one
+`DOMSnapshot.captureSnapshot` (`boxElements` in `packages/extension/src/ax.ts`), and the extension marks each node whose
+element is block-level (a flex or grid item, a float and a positioned element compute to that too) or a table part as
+`box`. An inline block is not marked, so it flows with its parent's text (`$<span style="display:inline-block">1,284</span>.50`
+is still `"$1,284.50"`). Only those node ids leave the snapshot. When the browser cannot take it, text joins as the
+tree alone shows it. Each node's text is built once and never past a line, so a page of many small
 text nodes (highlighted code) reads in time proportional to its size. Separators with no letter or digit (`|`, `(`)
 and icon-font glyphs are left out, and so is text inside a field that only repeats the field's value (an editable
 combobox's text).
