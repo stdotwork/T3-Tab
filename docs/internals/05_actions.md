@@ -149,6 +149,54 @@ limit. The messages do not tell the agent to `tabs switch`, which moves the owne
 The settle probe runs in an isolated world (`privateWorld` in `cdp.ts`), so its observer and counter are not on the
 page.
 
+## Clicks while another debugger client takes screenshots
+
+Each `click` step checks, from inside the page, where the click arrived (`click-guard.ts`, called from `clickLanding`
+in `actions.ts`).
+
+The reason is a Chromium behaviour. When another debugger client has set a device metrics override and calls
+`Page.captureScreenshot`, Chromium sets the emulation's `scale` to the override's device scale factor divided by the
+screen's, until that capture ends (`PageHandler::CaptureScreenshot` in `content/browser/devtools/protocol/page_handler.cc`).
+While the scale is set, the page gets every injected mouse event at the sent point divided by that scale. With a
+device scale factor of 2, a click sent to (450, 320) reaches the page at (225, 160) and presses whatever is there. A
+recorder that took screenshots back to back made every click miss its button, and `act` reported the clicks as done.
+
+### The guard
+
+Before each try, a guard starts in Backseat Browser's own world of the top document and, when the element is inside a
+same-origin frame, of every frame from the top down to the element's. Each listens on its frame's window, in the
+capture phase, for `pointerdown`, `mousedown`, `pointerup`, `mouseup` and `click`, and looks only at events of this
+try: those within 2 pixels of the point sent, or of that point divided by a scale between 1 and 8 (on the line from
+the viewport's corner to it, in the top frame's coordinates). Every other event passes untouched, so the owner's own
+clicks are never held back, even in the middle of the agent's.
+
+An event of the try that arrives within 2 pixels of the element's point, or on the element, reaches the page. One that
+arrives anywhere else is held back with `preventDefault` and `stopImmediatePropagation`, and so is every later event of
+the try. A guard stops at its try's `click`, when it is stopped after the try, or 3 seconds after it started, on a
+timer in the page. A dialog that opens during the try pauses the page, so the guard is stopped again once the dialog
+closes.
+
+### Trying again
+
+- A try the page got none of is sent again 50 ms later. When the miss was the sent point divided by one scale, the next
+  try goes to the element's point times that scale, so it lands while the capture lasts. A try sent that way after the
+  capture ended is held back in turn, and the next one goes to the point itself.
+- A try the page got part of (the press landed, then the scale came on before the release) is never sent again,
+  because the page may have acted on the press. The step fails in one line that says so.
+- After 2 seconds without a try that lands, the step fails in one line that gives both points.
+- When the element is inside a frame whose guard cannot start, the click is not sent and the step fails in one line.
+
+### Not covered
+
+- An element in a frame of another origin gets no ref, so `act` never clicks inside one. A misdirected click that
+  lands in a frame of another origin, or in a same-origin frame that is not on the way to the element, is not seen.
+- A listener the page added on `window` in the capture phase before the guard started still gets a held-back event,
+  and may act on it; the next try then acts again.
+- An owner's click that happens to fall within 2 pixels of the line from the viewport's corner to the agent's point
+  during a try counts as the agent's.
+- A guard that a dialog kept from stopping, and that the debugger left before the dialog closed, stops on its timer.
+- A `hover` step and a wheel `scroll` go through the same Chromium path and are not checked.
+
 ## Other extensions' frames
 
 Chromium drops `chrome.debugger` from a tab, and refuses to attach, while any frame in it belongs to another
