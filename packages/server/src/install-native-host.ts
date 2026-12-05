@@ -22,13 +22,17 @@ const PROFILE_FOLDERS: Record<'linux' | 'darwin', Record<SupportedBrowser, strin
   linux: { chromium: 'chromium', chrome: 'google-chrome', brave: 'BraveSoftware/Brave-Browser', edge: 'microsoft-edge', vivaldi: 'vivaldi' },
   darwin: { chromium: 'Chromium', chrome: 'Google/Chrome', brave: 'BraveSoftware/Brave-Browser', edge: 'Microsoft Edge', vivaldi: 'Vivaldi' },
 };
-/** Windows: the vendor folder under %LOCALAPPDATA% (profile) and the HKCU key (native hosts). */
+/**
+ * Windows: the vendor folder under %LOCALAPPDATA% (profile) and the HKCU key (native hosts).
+ * Chromium's `launch_context_win.cc` reads `Software\Google\Chrome\NativeMessagingHosts` (plus `Software\Chromium` for
+ * Chromium-branded builds); Brave and Vivaldi do not override it, so on Windows they read Chrome's key.
+ */
 const WINDOWS: Record<SupportedBrowser, { profile: string; registry: string }> = {
   chromium: { profile: 'Chromium\\User Data', registry: 'Software\\Chromium' },
   chrome: { profile: 'Google\\Chrome\\User Data', registry: 'Software\\Google\\Chrome' },
-  brave: { profile: 'BraveSoftware\\Brave-Browser\\User Data', registry: 'Software\\BraveSoftware\\Brave-Browser' },
+  brave: { profile: 'BraveSoftware\\Brave-Browser\\User Data', registry: 'Software\\Google\\Chrome' },
   edge: { profile: 'Microsoft\\Edge\\User Data', registry: 'Software\\Microsoft\\Edge' },
-  vivaldi: { profile: 'Vivaldi\\User Data', registry: 'Software\\Vivaldi' },
+  vivaldi: { profile: 'Vivaldi\\User Data', registry: 'Software\\Google\\Chrome' },
 };
 const LINUX_EXECUTABLES: Record<SupportedBrowser, readonly string[]> = {
   chromium: ['chromium', 'chromium-browser'],
@@ -72,7 +76,15 @@ export function planRegistrations(browsers: readonly SupportedBrowser[], host: H
   const p = pathsOf(host);
   if (host.platform === 'win32') {
     const manifestPath = helperLayout(host).windowsManifest;
-    return browsers.map((browser) => ({ kind: 'registry', browser, key: `HKCU\\${WINDOWS[browser].registry}\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath }));
+    const plan: HostRegistration[] = [];
+    const seen = new Set<string>();
+    for (const browser of browsers) {
+      const key = `HKCU\\${WINDOWS[browser].registry}\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      plan.push({ kind: 'registry', browser, key, manifestPath });
+    }
+    return plan;
   }
   const plan: HostRegistration[] = browsers.map((browser) => ({ kind: 'file', browser, manifestPath: manifestIn(userDataDirectory(browser, host), p.join) }));
   for (const profile of extraProfiles) {

@@ -50,8 +50,10 @@ bundler):
   `--user-data-dir`, which a browser reads instead of its usual folder (`runningProfiles`: `/proc` on Linux, `ps` on
   macOS). Browsers running headless and profiles under a temporary folder are test browsers and are skipped;
   `--user-data-dir <folder>` names a folder to serve whatever it is, running or not. Windows adds an HKCU key per
-  browser (`Software\<vendor>\NativeMessagingHosts\com.backseatbrowser.native`, through `reg.exe`) pointing at one
-  manifest file in the helper folder. The manifest allows `EXTENSION_IDS` (the manifest `key`'s ID, plus
+  distinct native-host location (`Software\Google\Chrome\NativeMessagingHosts\com.backseatbrowser.native` for Chrome,
+  Brave and Vivaldi — Brave and Vivaldi inherit Chromium's `launch_context_win.cc` lookup and read Chrome's key on
+  Windows — `Software\Chromium\...` for Chromium, and `Software\Microsoft\Edge\...` for Edge, through `reg.exe`)
+  pointing at one manifest file in the helper folder. The manifest allows `EXTENSION_IDS` (the manifest `key`'s ID, plus
   `STORE_EXTENSION_ID` once set in `packages/protocol/src/index.ts`).
 - It stops a running daemon whose `daemon.json` shows another helper or protocol version (after an authenticated
   health check, so a reused process number is never signalled), so the browser's next connection starts the new one.

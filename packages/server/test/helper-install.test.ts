@@ -94,12 +94,19 @@ describe('native host registration on each system (planned, not run on macOS or 
     ]);
   });
 
-  it('Windows: one manifest file in the helper folder and an HKCU key per browser', () => {
+  it('Windows: one manifest file in the helper folder and deduplicated HKCU keys (Brave and Vivaldi share Chrome)', () => {
     const host = currentHost({ USERPROFILE: 'C:\\Users\\ada', LOCALAPPDATA: 'C:\\Users\\ada\\AppData\\Local' }, 'win32');
-    expect(planRegistrations(['chrome', 'edge', 'brave'], host, ['D:\\ignored'])).toEqual([
-      { kind: 'registry', browser: 'chrome', key: `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath: 'C:\\Users\\ada\\AppData\\Local\\Backseat Browser\\com.backseatbrowser.native.json' },
-      { kind: 'registry', browser: 'edge', key: `HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath: 'C:\\Users\\ada\\AppData\\Local\\Backseat Browser\\com.backseatbrowser.native.json' },
-      { kind: 'registry', browser: 'brave', key: `HKCU\\Software\\BraveSoftware\\Brave-Browser\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath: 'C:\\Users\\ada\\AppData\\Local\\Backseat Browser\\com.backseatbrowser.native.json' },
+    const manifestPath = 'C:\\Users\\ada\\AppData\\Local\\Backseat Browser\\com.backseatbrowser.native.json';
+    expect(planRegistrations(['brave'], host)).toEqual([
+      { kind: 'registry', browser: 'brave', key: `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath },
+    ]);
+    expect(planRegistrations(['vivaldi'], host)).toEqual([
+      { kind: 'registry', browser: 'vivaldi', key: `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath },
+    ]);
+    expect(planRegistrations(['chrome', 'edge', 'brave', 'vivaldi', 'chromium'], host, ['D:\\ignored'])).toEqual([
+      { kind: 'registry', browser: 'chrome', key: `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath },
+      { kind: 'registry', browser: 'edge', key: `HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath },
+      { kind: 'registry', browser: 'chromium', key: `HKCU\\Software\\Chromium\\NativeMessagingHosts\\${NATIVE_HOST_NAME}`, manifestPath },
     ]);
   });
 
