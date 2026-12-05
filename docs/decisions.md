@@ -453,7 +453,7 @@ For current behaviour, module paths and commands, see the [docs index](./README.
   too (T3 already has a structured kind for it).
 - **No Remove button for an agent in the panel.** Removing means editing the owner's Claude Code or Codex configuration,
   which the panel never does itself. It shows the command that removes the entry instead.
-- **Backseat Browser has its own icon.** A browser window with a pointer. T3 Code's mark is used only where the panel names T3 Code.
+- **Backseat Browser has its own icon.** Two stacked frameless tabs—a slate user tab with a white-rimmed black cursor and a cobalt agent tab with a sky-blue cursor and co-pilot arc—forming a subtle "B". T3 Code's mark is used only where the panel names T3 Code.
 
 ## How it is checked
 
